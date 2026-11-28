@@ -1,5 +1,5 @@
 import {gallows} from './gallows.js';
-import {detectiveInput,bindDetectiveInput} from './detective-input.js';
+import {bindDetectiveInput} from './detective-input.js';
 import {runOver} from './short-run.js';
 import { $ } from '../core/utils.js';
 import { page, session } from '../core/state.js';
@@ -23,8 +23,7 @@ export function detective() {
     <div id="detectiveDrawing"></div><p id="detectiveRound"></p>
     <div class="detective-clue"><p>Türkçe ipucu</p><h2 id="detectiveClue"></h2>
     <div class="detective-word" id="detectiveWord" aria-label="Gizli kelime"></div></div>
-    ${detectiveInput}
-    <p class="muted">İngilizcesini harf harf aç. Bir harfi seçmek için tuşla veya dokun. Her yanlış harfte çöp adama bir parça eklenir.</p>
+    <p class="muted">İngilizcesini harf harf aç. Klavyenden bir harfe bas veya aşağıdaki harflerden birine dokun. Her yanlış harfte çöp adama bir parça eklenir.</p>
     <div class="detective-keys" id="detectiveKeys"></div><p id="detectiveFeedback" role="status"></p>
     <button id="detectiveNext" class="primary" hidden></button></section>`;
   exitBind();
@@ -62,8 +61,7 @@ export function detective() {
     unbind();next.hidden=false;next.textContent=runOver(s)?'Sonucu gör':'Sıradaki kelime';
     setTimeout(()=>{if(root.isConnected&&session===s&&s.i===round)next.click()},1400);
   }
-  const input=root.querySelector('.detective-input');
-  const unbind=bindDetectiveInput(input,root,text=>{
+  const unbind=bindDetectiveInput(root,text=>{
     for(const key of text){const button=buttons.get(key);if(button&&!button.disabled)guess(key,button)}
   });
   next.onclick=()=>{if(root.isConnected&&ended){s.i++;detective()}};

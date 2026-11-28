@@ -1,5 +1,20 @@
 -- Çiz ve Bil: mevcut PvP kurulumunda kalınlık kaydırıcısı ve geri alma desteği.
 begin;
+create or replace function wordshift_private.guess_hint(guess text,target text) returns text
+language plpgsql immutable set search_path='' as $$
+declare a text:=wordshift_private.clue_text(guess); b text:=wordshift_private.clue_text(target);
+ aw text[]:=string_to_array(a,' '); bw text[]:=string_to_array(b,' '); n int:=0; i int:=1; rest int;
+begin
+ while n<cardinality(aw) and aw[n+1]=bw[n+1] loop n:=n+1;end loop;
+ rest:=cardinality(bw)-n;
+ if n>0 and rest>0 then return (case when n=1 then 'İlk kelimeyi bildin!' else 'İlk '||n||' kelimeyi bildin!' end)||' '||rest||' kelime kaldı.';end if;
+ if length(a)>=2 and length(b)>=3 and abs(length(a)-length(b))<=1 then
+  while i<=length(a) and substr(a,i,1)=substr(b,i,1) loop i:=i+1;end loop;
+  if (length(a)=length(b) and (substr(a,i+1)=substr(b,i+1) or (substr(a,i,1)=substr(b,i+1,1) and substr(a,i+1,1)=substr(b,i,1) and substr(a,i+2)=substr(b,i+2))))
+   or (length(a)<length(b) and substr(a,i)=substr(b,i+1)) or (length(a)>length(b) and substr(a,i+1)=substr(b,i)) then return 'Çok yaklaştın! Yazımı kontrol et.';end if;
+ end if;return 'Tekrar dene.';
+end $$;
+
 create or replace function wordshift_private.studio_step(r wordshift_private.rooms, me integer, action text, token integer, value integer, extra jsonb, t timestamptz)
 returns wordshift_private.rooms language plpgsql set search_path='' as $$
 declare
@@ -11,7 +26,7 @@ begin
    r.status:='finished';r.winner:=wordshift_private.score_winner(r.scores);r.reason:='Turlar tamamlandı.';
   else
    r.round_no:=r.round_no+1;r.turn_no:=3-r.turn_no;r.phase:='question';r.event:=null;
-   r.studio_log:='[]';r.answers:='[null,null]';r.starts_at:=t;r.deadline:=t+interval '75 seconds';
+   r.studio_log:='[]';r.guesses:='[[],[]]';r.answers:='[null,null]';r.starts_at:=t;r.deadline:=t+interval '75 seconds';
   end if;
   return r;
  end if;
@@ -58,7 +73,9 @@ begin
    r.scores[me]:=r.scores[me]+100;r.scores[r.turn_no]:=r.scores[r.turn_no]+50;
    r.answers:=jsonb_set(r.answers,array[(me-1)::text],jsonb_build_object('ok',true));
    r.correct_counts[me]:=r.correct_counts[me]+1;message:='Buldun! Tahmin +100 · anlatım +50.';
-  else r.event:=jsonb_build_object('text',left(trim(extra#>>'{}'),100)||' · '||wordshift_private.guess_hint(extra#>>'{}',q->>'front'));end if;
+  end if;
+  normalized:=case when message is not null then 'Doğru!' else wordshift_private.guess_hint(extra#>>'{}',q->>'front') end;
+  r.guesses:=jsonb_set(r.guesses,array[(me-1)::text],(r.guesses->(me-1))||jsonb_build_array(jsonb_build_object('text',trim(extra#>>'{}'),'hint',normalized)));
  end if;
  if message is not null then
   r.phase:='feedback';r.deadline:=t+interval '3 seconds';r.event:=jsonb_build_object('text',message||' Kelime: '||(q->>'front'));

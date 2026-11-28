@@ -8,7 +8,7 @@ import { inviteSound, toast } from '../ui/feedback.js';
 async function invitations(action,room=null,peer=null){
  const c=await client();
  const {data,error}=await c.rpc('wordshift_room_invites',{action,room_key:room,peer});
- if(error?.code==='PGRST202')throw Error(action==='send'
+ if(error?.code==='PGRST202')throw Error(action==='resend'
   ? 'Davet gönderilemedi. Oda kodunu kopyalayıp arkadaşına gönderebilirsin.'
   : 'Oyun davetleri şu anda kullanılamıyor.');
  if(error)throw Error(error.message);
@@ -19,7 +19,15 @@ export function mountInvitePicker(host,room){
  const owner=user;
  host.innerHTML='<h3>Arkadaşını davet et</h3><div class="actions"><button data-kind="following">Takip ettiklerim</button><button data-kind="followers">Takipçilerim</button></div><div data-list></div><p role="status"></p><button data-more hidden>Daha fazla göster</button>';
  const list=host.querySelector('[data-list]'),more=host.querySelector('[data-more]'),note=host.querySelector('[role=status]');
- const sent=new Map();
+ const sent=new Map(),pending=new Set();
+ function labels(){
+  for(const button of list.querySelectorAll('[data-invite-user]')){
+   const id=button.dataset.inviteUser,remaining=Math.max(0,Math.ceil(((sent.get(id)||0)-Date.now())/1000));
+   button.disabled=pending.has(id)||remaining>0;
+   button.textContent=pending.has(id)?'Gönderiliyor…':remaining?'Gönderildi ('+remaining+' sn)':sent.has(id)?'Tekrar davet et':'Davet et';
+  }
+ }
+ const clock=window.setInterval(()=>{if(host.isConnected)labels();else window.clearInterval(clock)},250);
  let tab,offset,request=0;
  async function load(kind,append=false){
   const ticket=++request;tab=kind;if(!append){offset=0;list.replaceChildren()}
@@ -33,15 +41,17 @@ export function mountInvitePicker(host,room){
     const row=document.createElement('div');row.className='invite-person';
     row.innerHTML='<span class="person-initial">'+escape(person.name?.slice(0,1))+'</span><strong>'+escape(person.name)+'</strong><small>'+escape(person.level)+'</small><button>Davet et</button>';
     const button=row.querySelector('button');
-    function label(status){button.disabled=true;button.textContent=status==='declined'?'Reddetti':'Davet gönderildi'}
-    if(sent.has(person.user_id))label(sent.get(person.user_id));
+    const id=person.user_id;button.dataset.inviteUser=id;
     button.onclick=async()=>{
-     button.disabled=true;
-     try{const status=await invitations('send',room,person.user_id);sent.set(person.user_id,status);label(status)}
-     catch(e){note.textContent=e.message;button.disabled=false}
+     if(pending.has(id)||(sent.get(id)||0)>Date.now())return;
+     pending.add(id);labels();note.textContent='';
+     try{const result=await invitations('resend',room,id);sent.set(id,Date.now()+1000*result.seconds)}
+     catch(e){note.textContent=e.message}
+     finally{pending.delete(id);labels()}
     };
     list.append(row);
    }
+   labels();
   }catch(e){if(ticket===request){note.textContent=e.message;more.hidden=false}}
  }
  host.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>void load(b.dataset.kind));
@@ -62,10 +72,10 @@ export function watchInvites(account,onJoin){
   try{
    const rows=await invitations('inbox');
    if(!live()||acting||!Array.isArray(rows))return;
-   const key=rows.map(i=>i.room).join(',');
+   const ids=rows.map(i=>i.room+'/'+i.sentAt),key=ids.join(',');
    if(key===signature)return;signature=key;host.hidden=!rows.length;
-   if(rows.some(i=>!announced.has(i.room)))inviteSound();
-   announced=new Set(rows.map(i=>i.room));
+   if(ids.some(id=>!announced.has(id)))inviteSound();
+   announced=new Set(ids);
    host.innerHTML=rows.map(i=>'<section><small>OYUN DAVETİ</small><p><strong>'+escape(i.name)+'</strong> seni '+escape(gameTitles[i.mode])+' oynamaya davet etti.</p><button class="primary" data-join="'+escape(i.room)+'">Katıl</button> <button data-decline="'+escape(i.room)+'">Reddet</button></section>').join('');
    host.querySelectorAll('button').forEach(button=>button.onclick=async()=>{
     if(acting||!live())return;
@@ -80,7 +90,7 @@ export function watchInvites(account,onJoin){
    });
   }catch{/* Retry when the connection returns. */}finally{polling=false}
  }
- const timer=window.setInterval(refresh,5000);
+ const timer=window.setInterval(refresh,1000);
  stop=()=>{closed=true;window.clearInterval(timer);host.remove()};
  void refresh();
 }

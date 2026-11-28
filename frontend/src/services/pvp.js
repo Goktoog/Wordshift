@@ -28,7 +28,8 @@ export async function room(id,action='poll',token=0,value=-1,extra=null){
  return playRpc('room',{room_id:id,action,token,value,extra});
 }
 function friendly(error){
- if(error.code==='PGRST202'||/function.*does not exist|schema cache/i.test(error.message))return Error('Çevrimiçi oyun kurulumu eksik. Site sahibi Supabase SQL Editor’da supabase/pvp.sql dosyasını çalıştırmalı.');
+ if(error.code==='PGRST202')return Error('Çevrimiçi oyun kurulumu eksik. Site sahibi Supabase SQL Editor’da supabase/pvp.sql dosyasını çalıştırmalı.');
+ if(error.code==='42883')return Error('Oyun veritabanında eksik işlev var. Güncel pvp.sql dosyasını çalıştırın. '+error.message);
  return Error(error.message||'Sunucuya ulaşılamadı. Bağlantını kontrol et.');
 }
 export async function pools(pool=''){return playRpc('pools',pool?{pool_level:pool}:{})}

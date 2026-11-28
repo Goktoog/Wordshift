@@ -252,6 +252,9 @@ const objects = new Map([["deodorant", "deodorant"],
  ["school", "okul"],
  ["garden", "bahçe"],
  ["water", "su"]]);
+export function drawingPrompt(front,translation=objects.get(front?.trim().toLowerCase())){
+ return translation?front+' ('+translation+')':front;
+}
 export function drawingWords(items){
  const chosen=new Map();
  for(const item of items){

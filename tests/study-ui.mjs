@@ -57,11 +57,10 @@ assert.equal(state.current(),own);window.requestAnimationFrame=originalFrame;
 document.querySelector('[data-action="detective"]').click();
 for(let n=0;n<4;n++){
  const word=state.session.pool[state.session.i%state.session.pool.length].front;
- const input=document.querySelector('.detective-input');assert.equal(document.activeElement,input);
+ assert.equal(document.querySelector('#detectiveGame input'),null);
  if(!n){const miss=[...document.querySelectorAll('[data-letter]')].find(b=>!word.includes(b.dataset.letter));miss.click()}
- input.dispatchEvent(new window.Event('compositionstart'));input.value=word;
- input.dispatchEvent(new window.Event('input'));assert.equal(state.session.score,n);
- input.dispatchEvent(new window.Event('compositionend'));assert.equal(state.session.lives,6);
+ for(const key of word)document.body.dispatchEvent(new window.KeyboardEvent('keydown',{key,bubbles:true}));
+ assert.equal(state.session.score,n+1);assert.equal(state.session.lives,6);
  document.querySelector('#detectiveNext').click();
 }
 const currentWord=state.session.pool[state.session.i%state.session.pool.length].front;

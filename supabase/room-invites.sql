@@ -18,7 +18,7 @@ begin
  if who is null then raise exception 'Oturum açmalısın.';end if;
  if action='inbox' then
   select coalesce(jsonb_agg(data order by created_at desc),'[]') into result from (
-   select jsonb_build_object('room',g.id,'name',g.names[1],'mode',g.mode) data,i.created_at
+   select jsonb_build_object('room',g.id,'name',g.names[1],'mode',g.mode,'sentAt',i.created_at) data,i.created_at
    from wordshift_private.room_invites i join wordshift_private.rooms g on g.id=i.room_id
    where i.recipient=who and i.status='pending' and g.status='waiting' and g.created_at>now()-interval '10 minutes'
     and g.seen[1]>now()-interval '30 seconds'
@@ -29,11 +29,17 @@ begin
  if action='accept' then perform pg_advisory_xact_lock(763091);end if;
  select * into r from wordshift_private.rooms where id=room_key for update;
  if not found then raise exception 'Oda artık açık değil.';end if;
- if action='send' then
+ if action in ('send','resend') then
   if r.status<>'waiting' or r.players[1]<>who or r.guests[1] or peer=who or r.created_at<now()-interval '10 minutes' then raise exception 'Bu odadan davet gönderilemiyor.';end if;
   if not exists(select 1 from public.wordshift_follows f where (f.follower_id=who and f.followee_id=peer) or (f.followee_id=who and f.follower_id=peer))
    then raise exception 'Takip listenden bir kişi seç.';end if;
-  insert into wordshift_private.room_invites(room_id,recipient) values(room_key,peer) on conflict do nothing;
+  insert into wordshift_private.room_invites as i(room_id,recipient) values(room_key,peer)
+   on conflict(room_id,recipient) do update set status='pending',created_at=excluded.created_at
+   where i.status in ('declined','pending') and i.created_at<=now()-interval '10 seconds';
+  if action='resend' then
+   return (select jsonb_build_object('status',i.status,'seconds',greatest(0,ceil(extract(epoch from i.created_at+interval '10 seconds'-now()))))
+      from wordshift_private.room_invites i where i.room_id=room_key and i.recipient=peer);
+  end if;
   return (select to_jsonb(i.status) from wordshift_private.room_invites i where i.room_id=room_key and i.recipient=peer);
  end if;
  if not exists(select 1 from wordshift_private.room_invites i where i.room_id=room_key and i.recipient=who and i.status='pending') then raise exception 'Davet artık geçerli değil.';end if;

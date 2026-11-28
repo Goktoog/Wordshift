@@ -1,5 +1,5 @@
 import { motion } from '../features/settings.js';
-import {bindDetectiveInput,detectiveInput} from './detective-input.js';
+import {bindDetectiveInput} from './detective-input.js';
 import {escape} from '../core/utils.js';
 export {arcadeModes} from './short-run.js';
 import {roadRenderer} from './crossing-scene.js';
@@ -10,7 +10,7 @@ import {gameTitles} from './catalog.js';
 
 
 
-export function mountArcade(host,initial,send,now,externalInput){
+export function mountArcade(host,initial,send,now){
  const {mode,round,question}=initial;
  const by=id=>host.querySelector('#'+id);
  const buttonsFor=question=>question.options.map((text,i)=>`<button data-answer data-choice="${i}">${escape(text)}</button>`).join('');
@@ -23,7 +23,7 @@ export function mountArcade(host,initial,send,now,externalInput){
    ${initial.names.map((name,i)=>`<div class="race-climber" data-seat="${i}" style="left:${i?65:35}%"><span class="race-tag ${i===initial.me-1?'mine':''}">${i===initial.me-1?'Sen':escape(name)}</span><span aria-hidden="true">🐧</span></div>`).join('')}
    </div>${clue}<div id="towerAnswers"><div class="choices">${choices}</div></div>`,
   crossing:`<p id="arcadeProgress"></p><canvas id="crossingRoad" role="img" aria-label="İkişer şeritli üç yol ve araçlar"></canvas><div id="crossingPrompt">${clue}<div class="choices">${choices}</div></div><button class="primary" id="crossingGo" hidden>Şeridi geç</button>`,
-  detective:`<div class="gallows-pair" id="duelDrawings"></div><div class="detective-clue"><p>Türkçe ipucu</p>${clue}<div class="detective-word" id="detectiveWord"></div></div>${externalInput?'':detectiveInput}<p id="arcadeProgress"></p><div class="detective-keys" id="detectiveKeys"></div>`
+  detective:`<div class="gallows-pair" id="duelDrawings"></div><div class="detective-clue"><p>Türkçe ipucu</p>${clue}<div class="detective-word" id="detectiveWord"></div></div><p id="arcadeProgress"></p><div class="detective-keys" id="detectiveKeys"></div>`
  };
  host.innerHTML=`<section class="card ${mode}-game">${title}${scenes[mode]}<p id="arcadeNote" role="status"></p></section>`;
  let state=initial,stopped=false,sending=false,animated=false,frame;
@@ -58,7 +58,7 @@ export function mountArcade(host,initial,send,now,externalInput){
    button.onclick=()=>enqueue(ch);
    letters.set(ch,button);by('detectiveKeys').append(button);
   }
-  unbindInput=bindDetectiveInput(externalInput||host.querySelector('.detective-input'),host,enqueue);
+  unbindInput=bindDetectiveInput(host,enqueue);
  }
  const reducedMotion=motion !== 'full';
  const climbers=[...host.querySelectorAll('.race-climber')];

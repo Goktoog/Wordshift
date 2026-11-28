@@ -3,13 +3,13 @@ import { session, timer, setTimer, user, page, current } from '../core/state.js'
 import { record, begin, opts, finish, topStudy, exitBind, answerMarkup, bindAnswer, equal } from '../features/session.js';
 import { toast, sound } from '../ui/feedback.js';
 
-import { shipCells as cells, canPlace, randomFleet } from './fleet-layout.js';
+import { shipCells as cells, canPlace, randomFleet, randomLayout, rotateShip, placementBoard } from './fleet-layout.js';
 import { botProfile, answerChance, chooseShot } from './bot-skill.js';
 import { turnTimer, timerMarkup } from './turn-timer.js';
 
 function placement() {
  const s = session;
- s.fleet ||= [3, 2, 1].map(length => ({length, vertical: false, cells: []}));
+ s.fleet ||= [3, 2, 1].map(length => ({length, direction: 0, cells: []}));
  s.selectedShip ??= 0;
  const selected = s.fleet[s.selectedShip];
  const ready = s.fleet.every(ship => ship.cells.length);
@@ -18,29 +18,22 @@ function placement() {
  <p>Gemiyi seç, ardından tahtada başlangıç karesine dokun. Yerleştirdiğin gemiyi de seçip taşıyabilir veya döndürebilirsin.</p>
  <div class="fleet-tools">${s.fleet.map((ship, i) => `<div class="fleet-tool ${i === s.selectedShip ? 'selected' : ''}">
  <button data-select-ship="${i}" aria-pressed="${i === s.selectedShip}">⛴ ${ship.length} hücre · ${ship.cells.length ? 'Yerleştirildi' : 'Yerleştir'}${i === s.selectedShip ? ' ✓' : ''}</button>
- <button data-rotate-ship="${i}" ${ship.length === 1 ? 'disabled' : ''} aria-label="${ship.length} hücrelik gemiyi döndür">↻ Döndür · ${ship.vertical ? 'Dikey' : 'Yatay'}</button></div>`).join('')}</div>
- <p id="fleetHint" role="status">Seçili: ${selected.length} hücrelik gemi. Döndürme ilk hücre etrafında yapılır.</p>
- <div class="board fleet-board">${Array.from({length:25}, (_, i) => {
- const owner = s.fleet.findIndex(ship => ship.cells.includes(i));
- return `<button data-place="${i}" aria-label="Satır ${Math.floor(i/5)+1}, sütun ${i%5+1}${owner < 0 ? ', boş' : ', '+s.fleet[owner].length+' hücrelik gemi'}" class="${owner < 0 ? '' : 'ship '+(owner === s.selectedShip ? 'selected-ship' : '')}">${owner < 0 ? '' : `<span class="ship-part ${s.fleet[owner].vertical ? 'vertical' : ''}">⛴</span>`}</button>`;
- }).join('')}</div>
- <div class="actions section"><button id="resetFleet">Baştan yerleştir</button><button class="primary" id="startBattle" ${ready ? '' : 'disabled'}>Savaşa başla</button></div></div>`;
+ <button data-rotate-ship="${i}" ${ship.length === 1 ? 'disabled' : ''} aria-label="${ship.length} hücrelik gemiyi döndür">↻ Döndür · ${ship.direction%2 ? 'Dikey' : 'Yatay'}</button></div>`).join('')}</div>
+ <p id="fleetHint" role="status">Seçili: ${selected.length} hücrelik gemi. Geminin üzerindeki ↻ ile 90° döndür.</p>
+ ${placementBoard(s.fleet,s.selectedShip,'data-place')}
+ <div class="actions section"><button id="randomFleet">Rastgele yerleştir</button><button id="resetFleet">Baştan yerleştir</button><button class="primary" id="startBattle" ${ready ? '' : 'disabled'}>Savaşa başla</button></div></div>`;
  exitBind();
  $('view').querySelectorAll('[data-select-ship]').forEach(b => b.onclick = () => {s.selectedShip = +b.dataset.selectShip; placement()});
- $('view').querySelectorAll('[data-rotate-ship]').forEach(b => b.onclick = () => {
-   const index = +b.dataset.rotateShip, ship = s.fleet[index];
-   s.selectedShip = index;
-   if (ship.cells.length) {
-     const rotated = cells(ship.cells[0], ship.length, !ship.vertical);
-     if (!canPlace(s.fleet, index, rotated)) {placement(); $('fleetHint').textContent = 'Döndürülemiyor: sınır veya başka gemi var. Önce gemiyi boş bir alana taşı.'; toast('Döndürmek için yeterli boş alan yok.'); return}
-     ship.cells = rotated;
-   }
-   ship.vertical = !ship.vertical; placement();
+ $('view').querySelectorAll('[data-rotate-ship],[data-hull-rotate]').forEach(b=>b.onclick=()=>{
+   s.selectedShip=Number(b.dataset.rotateShip??b.dataset.hullRotate);
+   const ok=rotateShip(s.fleet,s.selectedShip);placement();
+   if(!ok)$('fleetHint').textContent='Döndürmek için yer yok. Gemiyi boş bir alana taşı.';
  });
+ $('randomFleet').onclick=()=>{s.fleet=randomLayout();placement()};
  $('view').querySelectorAll('[data-place]').forEach(b => b.onclick = () => {
    const start = +b.dataset.place, owner = s.fleet.findIndex(ship => ship.cells.includes(start));
    if (owner >= 0) {s.selectedShip = owner; placement(); return}
-   const group = cells(start, selected.length, selected.vertical);
+   const group = cells(start, selected.length, selected.direction);
    if (!canPlace(s.fleet, s.selectedShip, group)) {toast('Gemi bu alana sığmıyor veya başka gemiyle çakışıyor.'); return}
    selected.cells = group;
    placement();

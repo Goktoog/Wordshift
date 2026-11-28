@@ -1,7 +1,6 @@
 import { mountInvitePicker } from '../features/room-invites.js';
 import { mountRematch } from './rematch.js';
 import { mountStudio } from './studio.js';
-import {detectiveInput} from './detective-input.js';
 import { arcadeModes, mountArcade } from './online-arcade.js';
 import { gameTitles, mountPools, poolLabel, poolForSet } from './pvp-panels.js';
 import {duelGallows} from './gallows.js';
@@ -14,7 +13,7 @@ import { starterSets } from '../features/starters.js';
 import { lobby, room, gameWords } from '../services/pvp.js';
 import { sound, bonkSound, matchFoundSound, countdownBeep } from '../ui/feedback.js';
 import { mountMeteor } from './online-meteor.js';
-import { shipCells, canPlace } from './fleet-layout.js';
+import { shipCells, canPlace, rotateShip, randomLayout, placementBoard } from './fleet-layout.js';
 import { creditOnline, wrongWordsMarkup } from '../features/pvp-credit.js';
 const titles=gameTitles;
 // Browsers slow timers in background tabs; a worker keeps polling once a second so the match-found sound and countdown beeps still arrive.
@@ -34,9 +33,8 @@ export const getPool=()=>preferredPool;
 export const setPool=value=>{preferredPool=value};
 export function online(autoQuick=false){
  stopOnline();
- const v=$('view');v.innerHTML=`<div class="top"><div><p class="eyebrow">İKİ KİŞİLİK ÇEVRİMİÇİ</p><h1>Birlikte oyna.</h1></div><button id="onlineBack">Oyunlara dön</button></div><div id="detectiveEntry" hidden>${detectiveInput}</div><div id="onlineRoot"></div><section class="section" id="onlinePools"></section>`;
+ const v=$('view');v.innerHTML=`<div class="top"><div><p class="eyebrow">İKİ KİŞİLİK ÇEVRİMİÇİ</p><h1>Birlikte oyna.</h1></div><button id="onlineBack">Oyunlara dön</button></div><div id="onlineRoot"></div><section class="section" id="onlinePools"></section>`;
  $('onlineBack').onclick=()=>go('games');const root=$('onlineRoot'),account=user;
- const entry=$('detectiveEntry'),letterInput=entry.querySelector('input');
  const active=()=>page==='online'&&user===account&&$('onlineRoot')===root;
  if(selectionOwner!==user){selectionOwner=user;preferredSet=null;preferredPool='';preferredMode='runner'}
  if(preferredSet)preferredPool=poolForSet(preferredSet);
@@ -54,15 +52,14 @@ export function online(autoQuick=false){
  $('onlineMode').onchange=syncPool;syncPool();
  const buttons=()=>[...root.querySelectorAll('button,select,input')];
  async function enter(action){if(pending||!active())return;pending=true;buttons().forEach(b=>b.disabled=true);const status=$('lobbyStatus');status.textContent=action==='resume'?'Devam eden maçın kontrol ediliyor…':'Odaya bağlanılıyor…';
-  if(action!=='resume'&&$('onlineMode').value==='detective'){entry.hidden=false;letterInput.focus({preventScroll:true})}
   matchSet=sets[+$('onlineSet').value]||defaultSet;
   try{const id=await lobby(action,{mode:$('onlineMode').value,set:sets[+$('onlineSet').value],code:$('roomCode').value,pool:$('onlineMode').value==='sentences'||!['quick','create'].includes(action)?'':$('onlinePool').value});if(!active()){if(id&&action!=='resume')void room(id,'leave').catch(()=>{});return}if(id){await connect(id);return}status.textContent='Hazır. Bir oyun seç veya oda kodunu gir.'}
   catch(e){if(active())status.textContent=e.message}
-  finally{pending=false;if(active()&&$('lobbyStatus')){entry.hidden=true;buttons().forEach(b=>b.disabled=false);$('onlineMode').onchange()}}
+  finally{pending=false;if(active()&&$('lobbyStatus')){buttons().forEach(b=>b.disabled=false);$('onlineMode').onchange()}}
  }
  $('quickMatch').onclick=()=>void enter('quick');$('createRoom').onclick=()=>void enter('create');$('joinRoom').onsubmit=e=>{e.preventDefault();void enter('join')};void enter(autoQuick?'quick':'resume');
  async function connect(id){
-  let state=null,announced=false,stopBackground=null,busy=false,mutating=false,inFlight=null,ownTick=null,offset=0,lastPoll=0,key='',scene=null,pick=null,feedbackKey='',opponentFeedbackKey='',fleet=[3,2,1].map(length=>({length,vertical:false,cells:[]})),selected=0;
+  let state=null,announced=false,stopBackground=null,busy=false,mutating=false,inFlight=null,ownTick=null,offset=0,lastPoll=0,key='',scene=null,pick=null,feedbackKey='',opponentFeedbackKey='',fleet=[3,2,1].map(length=>({length,direction:0,cells:[]})),selected=0;
   let closed=false;
   const cleanup=()=>{closed=true;clearInterval(ownTick);stopBackground?.();scene?.stop()};
   closeRoom=cleanup;
@@ -77,7 +74,7 @@ export function online(autoQuick=false){
   const now=()=>Date.now()+offset;
   changeMode=async mode=>{if(state&&['active','placing'].includes(state.status)&&!confirm(leaveMessage()))return;const left=await send('leave');if(!left)return;preferredMode=mode;clearInterval(timer);online(true)};
   async function send(action='poll',value=-1,extra=null,token=state?.round||0){
-   if(!active())return null;
+   if(closed||!active())return null;
    if(busy){if(action==='poll')return null;await inFlight;return send(action,value,extra,token)}
    busy=true;mutating=action!=='poll';let release;inFlight=new Promise(resolve=>{release=resolve});const start=Date.now();
    try{
@@ -97,7 +94,7 @@ export function online(autoQuick=false){
   function frame(){if(closed)return;if(!active()){clearInterval(ownTick);stopBackground?.();scene?.stop();return}if(Date.now()-lastPoll>=((['buzzer','draw','taboo'].includes(state?.mode)||arcadeModes.includes(state?.mode))&&state.status==='active'?350:1000)){lastPoll=Date.now();void send()}update()}
   await send();if(!active()||closed)return;ownTick=setInterval(frame,100);setTimer(ownTick);stopBackground=backgroundTick(frame);
   function draw(){
-   const s=state;entry.hidden=s.mode!=='detective'||s.status==='finished';const newKey=s.status+':'+(s.mode==='tower'?'course':s.round)+':'+(['battle','buzzer'].includes(s.mode)?s.phase+':'+s.turn:'')+(s.mode==='buzzer'?':'+s.avatars.join(',')+':'+s.ready.join(','):'');
+   const s=state;const newKey=s.status+':'+(s.mode==='tower'?'course':s.round)+':'+(['battle','buzzer'].includes(s.mode)?s.phase+':'+s.turn:'')+(s.mode==='buzzer'?':'+s.avatars.join(',')+':'+s.ready.join(','):'');
    if(newKey!==key||!$('pvpStage')){const previousKey=key;key=newKey;scene?.stop();scene=null;pick=null;
     root.innerHTML=`<div class="pvp-scoreboard"><div><span>${escape(s.names[s.me-1])} · Sen</span><strong id="myScore">0</strong><small id="myLives"></small></div><span>VS</span><div><span>${escape(s.names[2-s.me]||'Rakip bekleniyor')}</span><strong id="theirScore">0</strong><small id="theirLives"></small></div></div><p id="connectionStatus" role="status">Bağlanılıyor…</p><div id="pvpStage"></div>`;
     const stage=$('pvpStage');
@@ -147,7 +144,7 @@ export function online(autoQuick=false){
     }else if(['draw','taboo'].includes(s.mode)){
      scene=mountStudio(stage,s,send);
     }else if(arcadeModes.includes(s.mode)){
-     scene=mountArcade(stage,s,send,now,letterInput);
+     scene=mountArcade(stage,s,send,now);
     }else if(s.mode==='meteor'){
      stage.innerHTML='<div class="card" id="onlineMeteor"></div>';scene=mountMeteor($('onlineMeteor'),{prompt:s.question.front,options:s.question.options,startsAt:Date.parse(s.startsAt),deadline:Date.parse(s.deadline),now,onAnswer:async i=>{const result=await send('answer',i);if(!result)throw Error('Cevap gönderilemedi. Bağlantı yeniden kurulunca maç devam eder.');return {ok:!!result.answer?.ok,correct:result.correct}}});
     }else if(s.mode==='sentences'){
@@ -206,11 +203,15 @@ export function online(autoQuick=false){
   function drawFleet(){
    const stage=$('pvpStage'),s=state;
    if(s.ready[s.me-1]){stage.innerHTML='<div class="card"><h2>Filon hazır</h2><p id="fleetWaiting">Rakibin yerleştirmesi bekleniyor…</p><span class="timer" id="pvpClock"></span></div>';return}
-   stage.innerHTML=`<div class="card"><div class="top"><h2>Filonu yerleştir</h2><span class="timer" id="pvpClock"></span></div><p>Gemiyi seç, boş kareye yerleştir. Yerleştirdikten sonra da taşıyabilir veya döndürebilirsin. Hazır dediğinde kilitlenir.</p><div class="fleet-tools">${fleet.map((ship,i)=>`<div class="fleet-tool ${i===selected?'selected':''}"><button data-fleet-select="${i}">⛴ ${ship.length} hücre</button><button data-fleet-rotate="${i}" ${ship.length===1?'disabled':''}>↻ Döndür · ${ship.vertical?'Dikey':'Yatay'}</button></div>`).join('')}</div><p id="fleetError" role="status"></p><div class="board fleet-board">${Array.from({length:25},(_,i)=>{const index=fleet.findIndex(s=>s.cells.includes(i));return `<button data-fleet-cell="${i}" aria-label="Satır ${Math.floor(i/5)+1}, sütun ${i%5+1}" class="${index>=0?'ship':''}">${index>=0?`<span class="ship-part ${fleet[index].vertical?'vertical':''}">⛴</span>`:''}</button>`}).join('')}</div><button class="primary section" id="fleetReady" ${fleet.every(s=>s.cells.length)?'':'disabled'}>Hazırım</button></div>`;
+   stage.innerHTML=`<div class="card"><div class="top"><h2>Filonu yerleştir</h2><span class="timer" id="pvpClock"></span></div><p>Gemiyi seç, boş kareye yerleştir. Yerleştirdikten sonra da taşıyabilir veya döndürebilirsin. Hazır dediğinde kilitlenir.</p><div class="fleet-tools">${fleet.map((ship,i)=>`<div class="fleet-tool ${i===selected?'selected':''}"><button data-fleet-select="${i}">⛴ ${ship.length} hücre</button><button data-fleet-rotate="${i}" ${ship.length===1?'disabled':''}>↻ Döndür · ${ship.direction%2?'Dikey':'Yatay'}</button></div>`).join('')}</div><p id="fleetError" role="status"></p>${placementBoard(fleet,selected,'data-fleet-cell')}<button class="section" id="randomFleet">Rastgele yerleştir</button> <button class="primary section" id="fleetReady" ${fleet.every(s=>s.cells.length)?'':'disabled'}>Hazırım</button></div>`;
    const redraw=()=>drawFleet(),error=()=>$('fleetError').textContent='Gemi sınır dışına taşıyor veya başka gemiyle çakışıyor.';
    stage.querySelectorAll('[data-fleet-select]').forEach(b=>b.onclick=()=>{selected=+b.dataset.fleetSelect;redraw()});
-   stage.querySelectorAll('[data-fleet-rotate]').forEach(b=>b.onclick=()=>{selected=+b.dataset.fleetRotate;const ship=fleet[selected];if(ship.cells.length){const cells=shipCells(ship.cells[0],ship.length,!ship.vertical);if(!canPlace(fleet,selected,cells)){error();return}ship.cells=cells}ship.vertical=!ship.vertical;redraw()});
-   stage.querySelectorAll('[data-fleet-cell]').forEach(b=>b.onclick=()=>{const cell=+b.dataset.fleetCell,owner=fleet.findIndex(s=>s.cells.includes(cell));if(owner>=0){selected=owner;redraw();return}const ship=fleet[selected],cells=shipCells(cell,ship.length,ship.vertical);if(!canPlace(fleet,selected,cells)){error();return}ship.cells=cells;redraw()});
+   $('randomFleet').onclick=()=>{fleet=randomLayout();redraw()};
+   stage.querySelectorAll('[data-fleet-rotate],[data-hull-rotate]').forEach(b=>b.onclick=()=>{
+    selected=Number(b.dataset.fleetRotate??b.dataset.hullRotate);
+    if(!rotateShip(fleet,selected)){error();return}redraw();
+   });
+   stage.querySelectorAll('[data-fleet-cell]').forEach(b=>b.onclick=()=>{const cell=+b.dataset.fleetCell,owner=fleet.findIndex(s=>s.cells.includes(cell));if(owner>=0){selected=owner;redraw();return}const ship=fleet[selected],cells=shipCells(cell,ship.length,ship.direction);if(!canPlace(fleet,selected,cells)){error();return}ship.cells=cells;redraw()});
    $('fleetReady').onclick=async()=>{const result=await send('fleet',-1,fleet.map(s=>s.cells));if(result?.status==='placing')drawFleet()};
   }
  }

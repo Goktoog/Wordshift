@@ -60,7 +60,11 @@ await as(a);const id=await create();assert.equal(await invite('send',id,b),'pend
 await assert.rejects(()=>invite('send',id,c));
 await as(c);assert.equal((await invite('inbox')).length,0);await assert.rejects(()=>invite('accept',id));
 await as(b);assert.equal((await invite('inbox'))[0].name,'Deniz');await invite('decline',id);assert.deepEqual(await invite('inbox'),[]);
-await as(a);assert.equal(await invite('send',id,b),'declined');await room(id,'leave');
+await as(a);assert.equal(await invite('send',id,b),'declined');
+assert.ok((await invite('resend',id,b)).seconds>0);
+await db.exec('reset role');await db.query("update wordshift_private.room_invites set created_at=now()-interval '11 seconds' where room_id=$1",[id]);
+await as(a);assert.equal((await invite('resend',id,b)).status,'pending');
+await as(b);assert.equal((await invite('inbox'))[0].room,id);await as(a);await room(id,'leave');
 const current=await create();await invite('send',current,b);await as(b);assert.equal(await invite('accept',current),current);
 assert.equal((await room(current)).status,'active');assert.equal((await room(current)).secret,undefined);
 await as(a);assert.equal((await room(current)).secret,'train');await room(current,'leave');
@@ -71,8 +75,13 @@ await as(a);const state=await room(current);
 assert.equal(state.replayNotice.id,offer.id);assert.equal(state.replayNotice.by,2);assert.equal(state.offer.id,counter.id);
 assert.equal((await room(current,'accept_offer',offer.id)).nextRoom,null);
 const next=(await room(current,'accept_offer',counter.id)).nextRoom;assert.ok(next);assert.equal((await room(next)).mode,'sentences');
+await room(next,'leave');
+const same=(await room(next,'offer',{mode:'sentences',words:[],title:'Cümleler'})).offer;
+await as(b);const replay=(await room(next,'accept_offer',same.id)).nextRoom;
+assert.deepEqual((await room(replay)).names.sort(),['Deniz','Ece']);
+assert.equal((await room(replay)).mode,'sentences');
 await db.exec('reset role');
-for(const [guess,target,match] of [['rain','train',/close/],['trian','train',/close/],['ice','ice cream',/First word.*1 more word/],['a big','a big tree',/First 2 words.*1 more word/],['box','train',/Try again/]]){
+for(const [guess,target,match] of [['rain','train',/yaklaştın/],['trian','train',/yaklaştın/],['ice','ice cream',/İlk kelimeyi.*1 kelime/],['a big','a big tree',/İlk 2 kelimeyi.*1 kelime/],['box','train',/Tekrar dene/]]){
  const hint=await one('select wordshift_private.guess_hint($1,$2) v',[guess,target]);assert.match(hint,match);assert.equal(hint,guessHint(guess,target));
 }
 // Exercise the actual result panel from the initial button through decline and a counteroffer.
@@ -80,7 +89,8 @@ const {mountRematch}=await import('../frontend/src/games/rematch.js');
 const stage=document.createElement('section');document.body.append(stage);
 let last=null;const base={id:'old-room',mode:'draw',me:1,names:['Deniz','Ece'],winner:1,scores:[100,50]};
 const panel=mountRematch(stage,base,{send:async(...args)=>{last=args;return {}},words:()=>[],title:'Set',history(){},newMatch(){},wrongWords:'',gallows:''});
-stage.querySelector('#replay').click();assert.equal(stage.querySelector('[data-picker]').hidden,false);
+await stage.querySelector('#replay').onclick();assert.equal(last[0],'offer');assert.equal(last[2].mode,'draw');
+stage.querySelector('#chooseReplay').click();assert.equal(stage.querySelector('[data-picker]').hidden,false);
 assert.equal(stage.querySelectorAll('[data-replay-mode]').length,11);
 stage.querySelector('[data-replay-mode="battle"]').click();assert.equal(last[0],'offer');assert.equal(last[2].mode,'battle');
 panel.update({...base,offer:{by:1,id:'1',mode:'battle'}});assert.equal(stage.querySelector('#withdrawOffer').hidden,false);

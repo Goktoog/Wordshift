@@ -3,6 +3,7 @@ import { $, escape, shuffle } from '../core/utils.js';
 import { session } from '../core/state.js';
 import { topStudy, exitBind, record } from '../features/session.js';
 import { forbiddenWords, normalizeGuess, violation } from './taboo-cards.js';
+import { drawingPrompt } from './drawing-words.js';
 import { mountPad } from './sketchpad.js';
 
 // Hand-drawn templates for the single-player guessing deck, in the same coordinate system as freehand play.
@@ -53,16 +54,19 @@ export function studioSolo(){
     $('nextCard').onclick=()=>{index++;next()};
    }
    function guess(clue=''){
-    render(head+(solo?'':'<h3>Oyuncu '+(2-seat)+' tahmin ediyor</h3>')+(draw?'<div id="soloPad"></div>':'<p>'+escape(clue)+'</p>')+'<form id="wordGuess"><label>İngilizce tahminin<input autocomplete="off" maxlength="160" required></label><button>Tahmin et</button></form><p id="guessNote" role="status"></p><button id="passWord">Pas geç</button>');
+    render(head+(solo?'':'<h3>Oyuncu '+(2-seat)+' tahmin ediyor</h3>')+(draw?'<div id="soloPad"></div>':'<p>'+escape(clue)+'</p>')+'<form id="wordGuess"><label>İngilizce tahminin<input autocomplete="off" maxlength="160" required></label><button>Tahmin et</button></form><ul id="guessNote" aria-label="Bu turdaki tahminler" aria-live="polite"></ul><button id="passWord">Pas geç</button>');
     if(draw)mountPad($('soloPad'),false).update(solo?sketchOps(normalizeGuess(item.front)):ops);
-    $('wordGuess').onsubmit=e=>{e.preventDefault();if(normalizeGuess(e.target.querySelector('input').value)!==normalizeGuess(item.front)){const hint=guessHint(e.target.querySelector('input').value,item.front);$('guessNote').textContent=hint;$('guessNote').classList.toggle('near-guess',hint!=='Try again!');return}
-     if(solo&&item.id)record(item,true);score[solo?0:1-seat]+=100;if(!solo)score[seat]+=50;result('Doğru tahmin!')};
+    $('wordGuess').onsubmit=e=>{e.preventDefault();const input=e.target.querySelector('input'),text=input.value.trim();if(!text)return;
+     if(normalizeGuess(text)!==normalizeGuess(item.front)){
+      const row=document.createElement('li');row.textContent=text+' · '+guessHint(text,item.front);$('guessNote').append(row);input.value='';input.focus();return;
+     }
+     if(solo&&item.id)record(item,true);score[solo?0:1-seat]+=100;if(!solo)score[seat]+=50;result(text+' · Doğru tahmin!')};
     $('passWord').onclick=()=>result('Pas geçildi.');
    }
    if(solo){const hint=clues[normalizeGuess(item.front)];guess(hint&&!violation(hint,item.front,banned)?hint:'İngilizce karşılığını bul · '+item.back);return}
    render(head+'<h2>Cihazı Oyuncu '+(seat+1)+' alsın</h2><button id="revealSecret">Gizli kelimeyi göster</button>');
    $('revealSecret').onclick=()=>{
-    render(head+'<h3 class="studio-secret">'+escape(item.front)+'</h3>'+(draw?'<div id="soloPad"></div><button id="handoff">Çizim hazır</button>':'<div class="ban-list">'+banned.map(w=>'<span class="badge">'+escape(w)+'</span>').join('')+'</div><p>Yasak kelime veya hedef kelime −25 puan.</p><form id="writeClue"><label>İpucun<input required maxlength="180"></label><button>İpucunu gönder</button></form>'));
+    render(head+'<h3 class="studio-secret">'+escape(draw?drawingPrompt(item.front,item.back):item.front)+'</h3>'+(draw?'<div id="soloPad"></div><button id="handoff">Çizim hazır</button>':'<div class="ban-list">'+banned.map(w=>'<span class="badge">'+escape(w)+'</span>').join('')+'</div><p>Yasak kelime veya hedef kelime −25 puan.</p><form id="writeClue"><label>İpucun<input required maxlength="180"></label><button>İpucunu gönder</button></form>'));
     function handoff(clue){render('<h2>Cihazı Oyuncu '+(2-seat)+' alsın</h2><button id="showClue">Tahmine başla</button>');$('showClue').onclick=()=>guess(clue)}
     if(draw){const pad=mountPad($('soloPad'),true,op=>{ops.push(op);pad.update(ops);$('handoff').disabled=!pad.hasDrawing()});$('handoff').disabled=true;$('handoff').onclick=()=>handoff('')}
     else $('writeClue').onsubmit=e=>{e.preventDefault();const clue=e.target.querySelector('input').value.trim();if(!normalizeGuess(clue))return;

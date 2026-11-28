@@ -164,6 +164,11 @@ for(const mode of gameModes){
    await assert.rejects(()=>guestRoom(keys[0],id,'stroke',0,2,{...newStroke,size:17}));
    await guestRoom(keys[0],id,'stroke',0,2,newStroke);
    assert.deepEqual((await guestRoom(keys[1],id)).log,[ink,undo,newStroke]);
+   const attempt=author.secret+'x';
+   const missed=await guestRoom(keys[1],id,'guess',0,-1,attempt);
+   assert.deepEqual(missed.attempts,[{text:attempt,hint:'Çok yaklaştın! Yazımı kontrol et.'}]);
+   assert.deepEqual((await guestRoom(keys[0],id)).attempts,missed.attempts);
+   await admin("update wordshift_private.rooms set last_attempt=array[null::timestamptz,null::timestamptz] where id=$1",[id]);await as(null,'anon');
    const won=await guestRoom(keys[1],id,'guess',0,-1,author.secret);assert.deepEqual(won.scores,[50,100]);
   }else{
    assert.equal(author.banned.length,4);

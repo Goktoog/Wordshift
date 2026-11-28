@@ -498,12 +498,12 @@ declare a text:=wordshift_private.clue_text(guess); b text:=wordshift_private.cl
 begin
  while n<cardinality(aw) and aw[n+1]=bw[n+1] loop n:=n+1;end loop;
  rest:=cardinality(bw)-n;
- if n>0 and rest>0 then return (case when n=1 then 'First word is right!' else 'First '||n||' words are right!' end)||' '||rest||case when rest=1 then ' more word.' else ' more words.' end;end if;
+ if n>0 and rest>0 then return (case when n=1 then 'İlk kelimeyi bildin!' else 'İlk '||n||' kelimeyi bildin!' end)||' '||rest||' kelime kaldı.';end if;
  if length(a)>=2 and length(b)>=3 and abs(length(a)-length(b))<=1 then
   while i<=length(a) and substr(a,i,1)=substr(b,i,1) loop i:=i+1;end loop;
   if (length(a)=length(b) and (substr(a,i+1)=substr(b,i+1) or (substr(a,i,1)=substr(b,i+1,1) and substr(a,i+1,1)=substr(b,i,1) and substr(a,i+2)=substr(b,i+2))))
-   or (length(a)<length(b) and substr(a,i)=substr(b,i+1)) or (length(a)>length(b) and substr(a,i+1)=substr(b,i)) then return 'You''re close! Check your spelling.';end if;
- end if;return 'Try again!';
+   or (length(a)<length(b) and substr(a,i)=substr(b,i+1)) or (length(a)>length(b) and substr(a,i+1)=substr(b,i)) then return 'Çok yaklaştın! Yazımı kontrol et.';end if;
+ end if;return 'Tekrar dene.';
 end $$;
 
 create or replace function wordshift_private.studio_step(r wordshift_private.rooms, me integer, action text, token integer, value integer, extra jsonb, t timestamptz)
@@ -517,7 +517,7 @@ begin
    r.status:='finished';r.winner:=wordshift_private.score_winner(r.scores);r.reason:='Turlar tamamlandı.';
   else
    r.round_no:=r.round_no+1;r.turn_no:=3-r.turn_no;r.phase:='question';r.event:=null;
-   r.studio_log:='[]';r.answers:='[null,null]';r.starts_at:=t;r.deadline:=t+interval '75 seconds';
+   r.studio_log:='[]';r.guesses:='[[],[]]';r.answers:='[null,null]';r.starts_at:=t;r.deadline:=t+interval '75 seconds';
   end if;
   return r;
  end if;
@@ -564,7 +564,9 @@ begin
    r.scores[me]:=r.scores[me]+100;r.scores[r.turn_no]:=r.scores[r.turn_no]+50;
    r.answers:=jsonb_set(r.answers,array[(me-1)::text],jsonb_build_object('ok',true));
    r.correct_counts[me]:=r.correct_counts[me]+1;message:='Buldun! Tahmin +100 · anlatım +50.';
-  else r.event:=jsonb_build_object('text',left(trim(extra#>>'{}'),100)||' · '||wordshift_private.guess_hint(extra#>>'{}',q->>'front'));end if;
+  end if;
+  normalized:=case when message is not null then 'Doğru!' else wordshift_private.guess_hint(extra#>>'{}',q->>'front') end;
+  r.guesses:=jsonb_set(r.guesses,array[(me-1)::text],(r.guesses->(me-1))||jsonb_build_array(jsonb_build_object('text',trim(extra#>>'{}'),'hint',normalized)));
  end if;
  if message is not null then
   r.phase:='feedback';r.deadline:=t+interval '3 seconds';r.event:=jsonb_build_object('text',message||' Kelime: '||(q->>'front'));
@@ -731,7 +733,7 @@ begin
    end if;
   elsif action='accept_offer' and r.replay_next is null and r.replay_offer is not null
    and (r.replay_offer->>'by')::int=other and (extra#>>'{}'=r.replay_offer->>'mode' or extra#>>'{}'=r.replay_offer->>'id') then
-   if r.seen[other]<t-interval '10 seconds' or exists(select 1 from wordshift_private.rooms live where live.id<>r.id and live.players && r.players and live.status in ('waiting','placing','active'))
+   if exists(select 1 from wordshift_private.rooms live where live.id<>r.id and live.players && r.players and live.status in ('waiting','placing','active'))
     then r.replay_offer:=null;
    else
     if r.replay_offer->>'mode'=r.mode and r.mode<>'draw' then
@@ -761,6 +763,7 @@ begin
   select jsonb_agg(jsonb_build_object('key',i-1,'text',r.deck->r.right_order[i]->>'back') order by i) into theirs from generate_subscripts(r.right_order,1) i;
   result:=result||jsonb_build_object('left',mine,'right',theirs,'completed',r.completed->(me-1),'opponentDone',jsonb_array_length(r.completed->(other-1)),'doneRight',(select coalesce(jsonb_agg(i-1),'[]') from generate_subscripts(r.right_order,1) i where r.completed->(me-1) @> jsonb_build_array(r.right_order[i])));
  elsif r.mode in ('draw','taboo') then
+  result:=result||jsonb_build_object('attempts',r.guesses->(2-r.turn_no));
   if action='poll' and token=r.round_no and value between 0 and jsonb_array_length(r.studio_log) then
    result:=result||jsonb_build_object('logFrom',value,'logDelta',(select coalesce(jsonb_agg(v order by ord),'[]'::jsonb) from jsonb_array_elements(r.studio_log) with ordinality entries(v,ord) where ord>value));
   else result:=result||jsonb_build_object('log',r.studio_log);end if;
@@ -872,7 +875,7 @@ begin
  if who is null then raise exception 'Oturum açmalısın.';end if;
  if action='inbox' then
   select coalesce(jsonb_agg(data order by created_at desc),'[]') into result from (
-   select jsonb_build_object('room',g.id,'name',g.names[1],'mode',g.mode) data,i.created_at
+   select jsonb_build_object('room',g.id,'name',g.names[1],'mode',g.mode,'sentAt',i.created_at) data,i.created_at
    from wordshift_private.room_invites i join wordshift_private.rooms g on g.id=i.room_id
    where i.recipient=who and i.status='pending' and g.status='waiting' and g.created_at>now()-interval '10 minutes'
     and g.seen[1]>now()-interval '30 seconds'
@@ -883,11 +886,17 @@ begin
  if action='accept' then perform pg_advisory_xact_lock(763091);end if;
  select * into r from wordshift_private.rooms where id=room_key for update;
  if not found then raise exception 'Oda artık açık değil.';end if;
- if action='send' then
+ if action in ('send','resend') then
   if r.status<>'waiting' or r.players[1]<>who or r.guests[1] or peer=who or r.created_at<now()-interval '10 minutes' then raise exception 'Bu odadan davet gönderilemiyor.';end if;
   if not exists(select 1 from public.wordshift_follows f where (f.follower_id=who and f.followee_id=peer) or (f.followee_id=who and f.follower_id=peer))
    then raise exception 'Takip listenden bir kişi seç.';end if;
-  insert into wordshift_private.room_invites(room_id,recipient) values(room_key,peer) on conflict do nothing;
+  insert into wordshift_private.room_invites as i(room_id,recipient) values(room_key,peer)
+   on conflict(room_id,recipient) do update set status='pending',created_at=excluded.created_at
+   where i.status in ('declined','pending') and i.created_at<=now()-interval '10 seconds';
+  if action='resend' then
+   return (select jsonb_build_object('status',i.status,'seconds',greatest(0,ceil(extract(epoch from i.created_at+interval '10 seconds'-now()))))
+      from wordshift_private.room_invites i where i.room_id=room_key and i.recipient=peer);
+  end if;
   return (select to_jsonb(i.status) from wordshift_private.room_invites i where i.room_id=room_key and i.recipient=peer);
  end if;
  if not exists(select 1 from wordshift_private.room_invites i where i.room_id=room_key and i.recipient=who and i.status='pending') then raise exception 'Davet artık geçerli değil.';end if;
