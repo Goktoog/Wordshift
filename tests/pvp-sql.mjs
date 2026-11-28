@@ -152,6 +152,18 @@ for(const mode of gameModes){
    await guestRoom(keys[1],id,'stroke',0,0,ink);assert.deepEqual((await guestRoom(keys[0],id)).log,[]);
    await guestRoom(keys[0],id,'stroke',0,0,ink);await guestRoom(keys[0],id,'stroke',0,0,ink);
    assert.deepEqual((await guestRoom(keys[1],id)).log,[ink]);
+   const undo={tool:'undo'};
+   await guestRoom(keys[1],id,'stroke',0,1,undo);
+   assert.deepEqual((await guestRoom(keys[0],id)).log,[ink]);
+   await guestRoom(keys[0],id,'stroke',0,1,undo);
+   await guestRoom(keys[0],id,'stroke',0,1,undo); // repeated request
+   await guestRoom(keys[0],id,'stroke',0,2,undo); // empty board
+   assert.deepEqual((await guestRoom(keys[1],id,'poll',0,1)).logDelta,[undo]);
+   assert.equal((await guestRoom(keys[1],id,'guess',0,-1,author.secret)).phase,'question');
+   const newStroke={tool:'line',size:7,color:4,points:[[8,12],[66,12]]};
+   await assert.rejects(()=>guestRoom(keys[0],id,'stroke',0,2,{...newStroke,size:17}));
+   await guestRoom(keys[0],id,'stroke',0,2,newStroke);
+   assert.deepEqual((await guestRoom(keys[1],id)).log,[ink,undo,newStroke]);
    const won=await guestRoom(keys[1],id,'guess',0,-1,author.secret);assert.deepEqual(won.scores,[50,100]);
   }else{
    assert.equal(author.banned.length,4);

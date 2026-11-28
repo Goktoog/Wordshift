@@ -1,13 +1,16 @@
 import { $ } from '../core/utils.js';
 
+import { soundEnabled } from '../features/settings.js';
+
 let toastTimer;
 export function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2000)}
-export function sound(ok){try{let ctx=new (window.AudioContext||window.webkitAudioContext)();let o=ctx.createOscillator(),g=ctx.createGain();o.type=ok?'sine':'triangle';o.frequency.setValueAtTime(ok?660:210,ctx.currentTime);o.frequency.exponentialRampToValueAtTime(ok?990:120,ctx.currentTime+.22);g.gain.setValueAtTime(.08,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.3);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.32);o.onended=()=>ctx.close()}catch{}}
+export function sound(ok){if(!soundEnabled)return;try{let ctx=new (window.AudioContext||window.webkitAudioContext)();let o=ctx.createOscillator(),g=ctx.createGain();o.type=ok?'sine':'triangle';o.frequency.setValueAtTime(ok?660:210,ctx.currentTime);o.frequency.exponentialRampToValueAtTime(ok?990:120,ctx.currentTime+.22);g.gain.setValueAtTime(.08,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.3);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.32);o.onended=()=>ctx.close()}catch{}}
 
 // Shared audio context so short alerts also work when the tab is in the background.
 let audio;
 function context(){try{audio||=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')void audio.resume();return audio}catch{return null}}
 function tone(freq,delay,length,volume=.1,type='sine'){
+ if(!soundEnabled)return;
  const c=context();if(!c)return;
  const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+delay;
  o.type=type;o.frequency.value=freq;
@@ -28,3 +31,5 @@ export function countdownBeep(id,secondsLeft){
 
 export function inviteSound(){tone(587,0,.15,.07);tone(784,.16,.23,.08)}
 export function declineSound(){tone(392,0,.14,.06);tone(294,.13,.2,.06)}
+
+export function explosionSound(){if(!soundEnabled)return;try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.type='sawtooth';o.frequency.setValueAtTime(100,c.currentTime);o.frequency.exponentialRampToValueAtTime(25,c.currentTime+.18);g.gain.setValueAtTime(.035,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.2);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.22);o.onended=()=>c.close()}catch{}}

@@ -509,7 +509,7 @@ end $$;
 create or replace function wordshift_private.studio_step(r wordshift_private.rooms, me integer, action text, token integer, value integer, extra jsonb, t timestamptz)
 returns wordshift_private.rooms language plpgsql set search_path='' as $$
 declare
- q jsonb:=r.deck->r.round_no; message text; normalized text; bad text; point jsonb;
+ q jsonb:=r.deck->r.round_no; message text; normalized text; bad text; point jsonb; undo_count integer;
 begin
  if r.phase='feedback' then
   if t<r.deadline then return r; end if;
@@ -524,10 +524,16 @@ begin
  if t>=r.deadline then message:='Süre doldu.';
  elsif t<r.starts_at or token<>r.round_no then return r;
  elsif action='stroke' and r.mode='draw' and r.turn_no=me and value=jsonb_array_length(r.studio_log) then
-  if value>=180 then raise exception 'Bu turdaki çizgi sınırına ulaştın.';end if;
+  select count(*) into undo_count from jsonb_array_elements(r.studio_log) op where op->>'tool'='undo';
+  -- Keep the poll cursor monotonic across undo, retry and reconnect.
+  if extra='{"tool":"undo"}'::jsonb then
+   if value>2*undo_count then r.studio_log:=r.studio_log||jsonb_build_array(extra);end if;
+   return r;
+  end if;
+  if value-undo_count>=180 then raise exception 'Bu turdaki çizgi sınırına ulaştın.';end if;
   if jsonb_typeof(extra) is distinct from 'object' or octet_length(extra::text)>10000
    or coalesce(extra->>'tool','') not in ('pen','line','fill','rect','ellipse','triangle')
-   or coalesce(extra->>'size','') not in ('1','3','6','10') or jsonb_typeof(extra->'size') is distinct from 'number'
+   or coalesce(extra->>'size','') !~ '^([1-9]|1[0-6])$' or jsonb_typeof(extra->'size') is distinct from 'number'
    or coalesce(extra->>'color','') !~ '^(10|11|[0-9])$' or jsonb_typeof(extra->'color') is distinct from 'number'
    or jsonb_typeof(extra->'points') is distinct from 'array' then raise exception 'Geçersiz çizim.';end if;
   if jsonb_array_length(extra->'points') not between 1 and (case when extra->>'tool'='pen' then 512 else 2 end) then raise exception 'Geçersiz çizgi uzunluğu.';end if;
@@ -548,6 +554,10 @@ begin
    r.scores[me]:=r.scores[me]-25;r.wrong_counts[me]:=r.wrong_counts[me]+1;message:='💥 Yasak kelime! Anlatıcı −25 puan.';
   else r.studio_log:=r.studio_log||jsonb_build_array(trim(extra#>>'{}'));end if;
  elsif action='guess' and r.turn_no<>me and jsonb_array_length(r.studio_log)>0 and jsonb_typeof(extra)='string' and length(trim(extra#>>'{}')) between 1 and 200 then
+  if r.mode='draw' then
+   select count(*) into undo_count from jsonb_array_elements(r.studio_log) op where op->>'tool'='undo';
+   if jsonb_array_length(r.studio_log)=2*undo_count then return r;end if;
+  end if;
   if r.last_attempt[me]>t-interval '350 milliseconds' then return r;end if;
   r.last_attempt[me]:=t;
   if wordshift_private.clue_text(extra#>>'{}')=wordshift_private.clue_text(q->>'front') then

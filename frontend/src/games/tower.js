@@ -1,3 +1,4 @@
+import { motion } from '../features/settings.js';
 import {runOver,livesLabel} from './short-run.js';
 import { $ } from '../core/utils.js';
 import { session, page } from '../core/state.js';
@@ -26,7 +27,7 @@ export function jump(player, target, landed) {
   const dy = end.top - start.bottom;
   const destination = landed ? `translate(${dx}px,${dy}px)` : 'translate(0,0)';
   player.style.transform = destination;
-  if (!player.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!player.animate || motion !== 'full') return;
   if(landed)kickSnow(player);else player.classList.add('tower-hurt');
   const arc = [
     {transform:'translate(0,0)'},

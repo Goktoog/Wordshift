@@ -1,3 +1,4 @@
+import { motion } from '../features/settings.js';
 import {bindDetectiveInput,detectiveInput} from './detective-input.js';
 import {escape} from '../core/utils.js';
 export {arcadeModes} from './short-run.js';
@@ -59,7 +60,7 @@ export function mountArcade(host,initial,send,now,externalInput){
   }
   unbindInput=bindDetectiveInput(externalInput||host.querySelector('.detective-input'),host,enqueue);
  }
- const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const reducedMotion=motion !== 'full';
  const climbers=[...host.querySelectorAll('.race-climber')];
  const platforms=[...host.querySelectorAll('.race-floor')];
  function drawFrame(){

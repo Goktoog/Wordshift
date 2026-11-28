@@ -18,6 +18,7 @@ import { leaderboard } from '../features/leaderboard.js';
 import { discoverySearch, bindDiscovery, explore, openShared } from '../features/explore.js';
 import { openUser } from '../features/people.js';
 import { mistakesPage } from '../features/mistakes-page.js';
+import { settings } from '../features/settings.js';
 export let routeArg=null;
 export function initNavigation(){
  history.replaceState({page:'home'},'');
@@ -64,6 +65,7 @@ export function render(){
  }
  if(page==='leaderboard'){leaderboard();return}
  if(page==='mistakes'){mistakesPage();return}
+ if(page==='settings'){settings(user);return}
  if(page==='profile'){profile(user);return}
  if(page==='study'){study();return}
  if(page==='play'){play();return}

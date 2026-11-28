@@ -64,7 +64,7 @@ export function studioSolo(){
    $('revealSecret').onclick=()=>{
     render(head+'<h3 class="studio-secret">'+escape(item.front)+'</h3>'+(draw?'<div id="soloPad"></div><button id="handoff">Çizim hazır</button>':'<div class="ban-list">'+banned.map(w=>'<span class="badge">'+escape(w)+'</span>').join('')+'</div><p>Yasak kelime veya hedef kelime −25 puan.</p><form id="writeClue"><label>İpucun<input required maxlength="180"></label><button>İpucunu gönder</button></form>'));
     function handoff(clue){render('<h2>Cihazı Oyuncu '+(2-seat)+' alsın</h2><button id="showClue">Tahmine başla</button>');$('showClue').onclick=()=>guess(clue)}
-    if(draw){const pad=mountPad($('soloPad'),true,op=>{ops.push(op);pad.update(ops);$('handoff').disabled=false});$('handoff').disabled=true;$('handoff').onclick=()=>handoff('')}
+    if(draw){const pad=mountPad($('soloPad'),true,op=>{ops.push(op);pad.update(ops);$('handoff').disabled=!pad.hasDrawing()});$('handoff').disabled=true;$('handoff').onclick=()=>handoff('')}
     else $('writeClue').onsubmit=e=>{e.preventDefault();const clue=e.target.querySelector('input').value.trim();if(!normalizeGuess(clue))return;
      if(violation(clue,item.front,banned)){score[seat]-=25;result('💥 Yasak kelime! −25 puan')}else handoff(clue)};
    };

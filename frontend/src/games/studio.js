@@ -25,8 +25,8 @@ export function mountStudio(host, first, send){
   if(pad)pad.update(log);
   if(list&&lastLog!==log.length){list.innerHTML=log.map(text=>'<li>'+escape(text)+'</li>').join('');lastLog=log.length}
   const allowed=next.phase==='question'&&Date.parse(next.serverNow)>=Date.parse(next.startsAt);
-  if(form){form.querySelector('button').disabled=busy||!allowed||(!narrator&&!log.length)||narrator&&log.length>=24;form.querySelector('input').disabled=next.phase!=='question'}
-  if(pad)host.querySelector('canvas').style.pointerEvents=allowed?'auto':'none';
+  if(form){form.querySelector('button').disabled=busy||!allowed||(!narrator&&!(pad?pad.hasDrawing():log.length))||narrator&&log.length>=24;form.querySelector('input').disabled=next.phase!=='question'}
+  if(pad)pad.setAllowed(allowed);
   const msg=next.event?.text||'';if(note.textContent!==msg){note.textContent=msg;note.classList.toggle('burst',msg.includes('💥'));note.classList.toggle('near-guess',/You're close!|words? (?:is|are) right!/.test(msg))}
  }
  update(first);

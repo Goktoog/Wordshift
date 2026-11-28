@@ -41,6 +41,9 @@ assert.ok(drawingWords([]).some(w=>w.front==='deodorant'));
 const db=new PGlite(),read=f=>readFileSync(new URL(f,import.meta.url),'utf8');
 await db.exec(read('./community-sql.mjs').split('await db.exec(`')[1].split('`);')[0]);
 for(const name of ['setup','community','social','Wordshift-Guncelleme','Wordshift-Guncelleme'])await db.exec(read('../supabase/'+name+'.sql'));
+// Simulate an existing installation missing the invite RPC from the schema cache.
+await db.exec('drop function public.wordshift_room_invites(text,uuid,uuid)');
+for(let i=0;i<2;i++)await db.exec(read('../supabase/room-invites.sql'));
 const a=crypto.randomUUID(),b=crypto.randomUUID(),c=crypto.randomUUID();
 for(const [id,name] of [[a,'Deniz'],[b,'Ece'],[c,'Ada']]){
  await db.query('insert into auth.users values($1)',[id]);

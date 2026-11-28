@@ -8,6 +8,9 @@ import { inviteSound, toast } from '../ui/feedback.js';
 async function invitations(action,room=null,peer=null){
  const c=await client();
  const {data,error}=await c.rpc('wordshift_room_invites',{action,room_key:room,peer});
+ if(error?.code==='PGRST202')throw Error(action==='send'
+  ? 'Davet gönderilemedi. Oda kodunu kopyalayıp arkadaşına gönderebilirsin.'
+  : 'Oyun davetleri şu anda kullanılamıyor.');
  if(error)throw Error(error.message);
  return data;
 }
