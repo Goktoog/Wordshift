@@ -38,15 +38,16 @@ Hazır setler herkes için görünür. Kişisel setlerine otomatik eklenmez; ile
 
 | Set | Kelime / kalıp | Soru |
 | --- | ---: | ---: |
-| A1 | 883 | 55 |
-| A2 | 857 | 55 |
-| B1 | 798 | 55 |
-| B2 | 733 | 55 |
-| C1 | 135 | 55 |
+| A1 | 1011 | 55 |
+| A2 | 1228 | 55 |
+| B1 | 2006 | 55 |
+| B2 | 2746 | 55 |
+| C1 | 985 | 55 |
+| C2 | 836 | 0 |
 | YDS | 634 | 145 |
 | YÖKDİL | 441 | 45 |
 
-Toplam **4.481 kelime/kalıp kaydı ve 465 soru** vardır. Setler arasında ortak kelimeler bulunabilir. Soruların 385'i üretilmiş alıştırma, 80'i projeye sağlanan 2026 Nisan YDS PDF'indendir.
+Toplam **9.887 kelime/kalıp kaydı ve 465 soru** vardır. Setler arasında ortak kelimeler bulunabilir. Soruların 385'i üretilmiş alıştırma, 80'i projeye sağlanan 2026 Nisan YDS PDF'indendir.
 
 Kaynak sınavı çözmek için **YDS → Çalışılacak içerik → PDF’deki YDS soruları (80) → Test / Deneme** yolunu kullan. Sorular ve gerekli okuma parçaları kaynak görselleriyle gösterilir. Kaynak soru seçiminde deneme süresi 180 dakika, diğer seçimlerde 30 dakikadır.
 

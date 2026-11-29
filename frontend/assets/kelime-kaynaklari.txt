@@ -1,0 +1,11 @@
+İngilizce kelime profilleri
+
+CEFR-J Wordlist Version 1.5, Yukio Tono, Tono Laboratory, Tokyo University of Foreign Studies. Kaynak kelimeler, sözcük türleri ve düzeyler atıfla kullanılmıştır.
+
+Octanove Vocabulary Profile C1/C2 Version 1.0, Octanove Labs. Bu veriden uyarlanan Wordshift kayıtları ve Türkçe anlamları Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0) lisansıyla sunulur.
+
+Kaynak: https://github.com/openlanguageprofiles/olp-en-cefrj
+CEFR-J: https://www.cefr-j.org/
+Lisans: https://creativecommons.org/licenses/by-sa/4.0/
+
+Wordshift mevcut İngilizce başlıklarla eşleşen kayıtları ayıkladı, yazım çeşitlerini birleştirdi ve Türkçe karşılıklar hazırladı. CSV'deki düzey, kaynakta İngilizce başlığa ve sözcük türüne verilmiştir. Kaynakta ayrıca belirtilen anlamlar Türkçeleştirilerek ilgili kartın notuna işlendi.

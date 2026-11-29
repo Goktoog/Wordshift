@@ -228,7 +228,7 @@ const levelIndex = level => Math.max(0, levels.indexOf(level));
 export function dailyInfo(goal, level, date = new Date()) {
  const day = dayNumber(date), rank = levelIndex(level);
  const exam = ['yds','yokdil'].includes(goal);
- const set = starterSets.find(s => s.id === 'starter-' + (exam ? goal : level==='C2'?'C1':level || 'A1').toLowerCase()) || starterSets[0];
+ const set = starterSets.find(s => s.id === 'starter-' + (exam ? goal : level || 'A1').toLowerCase()) || starterSets[0];
  const words = set.items.filter(x => x.type === 'word');
  const focus=goal==='travel'?/airport|travel|trip|tour|vacation|tent|cabin|accommodation|ticket|flight|journey|bus|railway|station|sail|hotel|border|customs|abroad|transport|arriv|depart|passport|destination|vehicle|ship|route|map|guide|port|baggage|luggage/:goal==='work'?/work|business|company|industry|office|career|money|salary|meeting|trade|contract|negotia|account|production|market|budget|interview|employ|report|manager|finance|investment|team|customer|profession|task|deadline/:goal==='social'?/friend|talk|chat|speak|listen|laugh|meet|visit|party|feel|story|share|communicat|convers|relationship|invite|company|discuss/:null;
  const relevant=focus?words.filter(x=>focus.test(x.front)):words;
