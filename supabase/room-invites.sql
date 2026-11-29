@@ -11,6 +11,15 @@ create index if not exists room_invite_inbox on wordshift_private.room_invites(r
 alter table wordshift_private.room_invites enable row level security;
 revoke all on wordshift_private.room_invites from public,anon,authenticated;
 
+create or replace function wordshift_private.are_friends(first_user uuid, second_user uuid)
+returns boolean language plpgsql stable set search_path='' as $$
+begin
+ return exists(select 1 from public.wordshift_follows f
+  join public.wordshift_follows back on back.follower_id=f.followee_id and back.followee_id=f.follower_id
+  where f.follower_id=first_user and f.followee_id=second_user);
+end $$;
+revoke all on function wordshift_private.are_friends(uuid,uuid) from public,anon,authenticated;
+
 create or replace function public.wordshift_room_invites(action text, room_key uuid default null, peer uuid default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare who uuid:=auth.uid(); r wordshift_private.rooms; pending_id uuid; result jsonb;
@@ -22,7 +31,7 @@ begin
    from wordshift_private.room_invites i join wordshift_private.rooms g on g.id=i.room_id
    where i.recipient=who and i.status='pending' and g.status='waiting' and g.created_at>now()-interval '10 minutes'
     and g.seen[1]>now()-interval '30 seconds'
-    and exists(select 1 from public.wordshift_follows f where (f.follower_id=g.players[1] and f.followee_id=who) or (f.followee_id=g.players[1] and f.follower_id=who))
+    and wordshift_private.are_friends(g.players[1],who)
    order by i.created_at desc limit 25) recent;
   return result;
  end if;
@@ -31,8 +40,8 @@ begin
  if not found then raise exception 'Oda artık açık değil.';end if;
  if action in ('send','resend') then
   if r.status<>'waiting' or r.players[1]<>who or r.guests[1] or peer=who or r.created_at<now()-interval '10 minutes' then raise exception 'Bu odadan davet gönderilemiyor.';end if;
-  if not exists(select 1 from public.wordshift_follows f where (f.follower_id=who and f.followee_id=peer) or (f.followee_id=who and f.follower_id=peer))
-   then raise exception 'Takip listenden bir kişi seç.';end if;
+  if not wordshift_private.are_friends(who,peer)
+   then raise exception 'Davet göndermek için karşılıklı takip gerekir.';end if;
   insert into wordshift_private.room_invites as i(room_id,recipient) values(room_key,peer)
    on conflict(room_id,recipient) do update set status='pending',created_at=excluded.created_at
    where i.status in ('declined','pending') and i.created_at<=now()-interval '10 seconds';
@@ -45,7 +54,7 @@ begin
  if not exists(select 1 from wordshift_private.room_invites i where i.room_id=room_key and i.recipient=who and i.status='pending') then raise exception 'Davet artık geçerli değil.';end if;
  if action='decline' then update wordshift_private.room_invites set status='declined' where room_id=room_key and recipient=who;return 'true'::jsonb;end if;
  if action<>'accept' then raise exception 'Geçersiz davet işlemi.';end if;
- if r.status<>'waiting' or not exists(select 1 from public.wordshift_follows f where (f.follower_id=r.players[1] and f.followee_id=who) or (f.followee_id=r.players[1] and f.follower_id=who))
+ if r.status<>'waiting' or not wordshift_private.are_friends(r.players[1],who)
  then raise exception 'Davet artık geçerli değil.';end if;
  pending_id:=wordshift_private.play_lobby(who,null,'resume');
  if pending_id is not null and pending_id<>room_key then

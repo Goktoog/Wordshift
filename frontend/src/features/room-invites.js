@@ -1,6 +1,6 @@
 import { escape } from '../core/utils.js';
 import { user, page } from '../core/state.js';
-import { followList } from '../services/social.js';
+import { contacts } from '../services/social.js';
 import { client } from '../services/cloud.js';
 import { gameTitles } from '../games/catalog.js';
 import { inviteSound, toast } from '../ui/feedback.js';
@@ -17,7 +17,7 @@ async function invitations(action,room=null,peer=null){
 
 export function mountInvitePicker(host,room){
  const owner=user;
- host.innerHTML='<h3>Arkadaşını davet et</h3><div class="actions"><button data-kind="following">Takip ettiklerim</button><button data-kind="followers">Takipçilerim</button></div><div data-list></div><p role="status"></p><button data-more hidden>Daha fazla göster</button>';
+ host.innerHTML='<h3>Arkadaşlar</h3><div data-list></div><p role="status"></p><button data-more hidden>Daha fazla göster</button>';
  const list=host.querySelector('[data-list]'),more=host.querySelector('[data-more]'),note=host.querySelector('[role=status]');
  const sent=new Map(),pending=new Set();
  function labels(){
@@ -28,15 +28,14 @@ export function mountInvitePicker(host,room){
   }
  }
  const clock=window.setInterval(()=>{if(host.isConnected)labels();else window.clearInterval(clock)},250);
- let tab,offset,request=0;
- async function load(kind,append=false){
-  const ticket=++request;tab=kind;if(!append){offset=0;list.replaceChildren()}
+ let offset=0,request=0;
+ async function load(){
+  const ticket=++request;
   more.hidden=true;note.textContent='Liste yükleniyor…';
-  host.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===tab)));
   try{
-   const people=await followList(owner.id,kind,offset);
+   const people=await contacts(true,'',offset);
    if(!host.isConnected||request!==ticket||owner!==user)return;
-   offset+=people.length;more.hidden=people.length<50;note.textContent=offset?'':'Bu listede henüz kimse yok.';
+   offset+=people.length;more.hidden=people.length<50;note.textContent=offset?'':'Davet etmek için birbirinizi takip etmelisiniz.';
    for(const person of people){
     const row=document.createElement('div');row.className='invite-person';
     row.innerHTML='<span class="person-initial">'+escape(person.name?.slice(0,1))+'</span><strong>'+escape(person.name)+'</strong><small>'+escape(person.level)+'</small><button>Davet et</button>';
@@ -54,9 +53,8 @@ export function mountInvitePicker(host,room){
    labels();
   }catch(e){if(ticket===request){note.textContent=e.message;more.hidden=false}}
  }
- host.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>void load(b.dataset.kind));
- more.onclick=()=>void load(tab,true);
- void load('following');
+ more.onclick=()=>void load();
+ void load();
 }
 
 let stop=null;

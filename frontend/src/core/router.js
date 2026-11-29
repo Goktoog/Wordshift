@@ -16,6 +16,7 @@ import { play } from '../games/index.js';
 import { profile } from '../features/profile.js';
 import { leaderboard } from '../features/leaderboard.js';
 import { discoverySearch, bindDiscovery, explore, openShared } from '../features/explore.js';
+import { messagesPage } from '../features/messages.js';
 import { openUser } from '../features/people.js';
 import { mistakesPage } from '../features/mistakes-page.js';
 import { settings, setTheme } from '../features/settings.js';
@@ -72,6 +73,7 @@ export function render(){
  }
  if(page==='explore'){explore(routeArg);return}
  if(page==='shared'){void openShared(routeArg);return}
+ if(page==='messages'){messagesPage(v,routeArg?.id);return}
  if(page==='user'){void openUser(routeArg);return}
  if(page==='detail'||page==='starter'){detail();return}
  if(page==='online'){online(routeArg?.autoQuick);return}

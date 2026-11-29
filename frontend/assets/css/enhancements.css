@@ -347,3 +347,15 @@
  .sidebar .sidebar-bottom{display:contents}
  .sidebar-bottom .nav:not([data-page="settings"]){display:none}
 }
+
+.dm-people,.dm-compose,.dm-history{display:grid;gap:.65rem;max-width:44rem}
+.dm-person{display:grid;grid-template-columns:1fr auto;gap:.25rem .75rem;text-align:left}
+.dm-person span{grid-column:1/-1;overflow-wrap:anywhere}
+.dm-person small,.dm-history small{color:var(--muted)}
+.dm-history{max-height:50vh;overflow:auto;list-style:none;padding:0}
+.dm-history li{max-width:85%;padding:.65rem .85rem;border:1px solid var(--line);border-radius:.8rem;background:var(--panel)}
+.dm-history li div{white-space:pre-wrap;overflow-wrap:anywhere}
+.dm-history .dm-mine{justify-self:end;background:var(--soft)}
+.dm-history .dm-theirs{justify-self:start}
+.dm-compose label,.dm-compose textarea{display:block;width:100%}
+.dm-compose button{justify-self:end}

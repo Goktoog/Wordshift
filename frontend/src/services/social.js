@@ -8,6 +8,8 @@ async function rpc(name, args) {
   const {data, error} = await c.rpc(name, args);
   if (error?.code==='42501'&&['wordshift_user_profile','wordshift_leaderboard'].includes(name))
     throw Error('Herkese açık okuma izni eksik. Site yöneticisi Supabase SQL Editor’da güncel supabase/admin-badge.sql dosyasını çalıştırmalı.');
+  if (error && ['PGRST202','42883','42P01'].includes(error.code) && ['wordshift_contacts','wordshift_send_message','wordshift_message_thread','wordshift_conversations'].includes(name))
+    throw Error('Arkadaşlar ve mesajlar henüz kurulmamış. Site yöneticisi friends-messages.sql dosyasını çalıştırmalı.');
   if (error) throw Error(socialError(error));
   return data;
 }
@@ -18,3 +20,8 @@ export const followList = async (id, kind, offset = 0) => (await rpc('wordshift_
 export const searchUsers = async (query, offset = 0) => (await rpc('wordshift_search_users', {query_text: query.trim().slice(0, 35), page_offset: offset})) || [];
 export const follow = id => rpc('wordshift_follow', {target: id});
 export const unfollow = id => rpc('wordshift_unfollow', {target: id});
+
+export const contacts = (friendsOnly, query = '', offset = 0) => rpc('wordshift_contacts', {friends_only: friendsOnly, search_name: query, page_offset: offset});
+export const conversations = offset => rpc('wordshift_conversations', {page_offset: offset});
+export const messageThread = (peer, before = null) => rpc('wordshift_message_thread', {peer, before_id: before});
+export const sendMessage = (peer, body, requestKey) => rpc('wordshift_send_message', {peer, message_body: body, request_key: requestKey});
