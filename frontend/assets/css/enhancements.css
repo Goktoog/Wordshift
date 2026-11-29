@@ -359,3 +359,18 @@
 .dm-history .dm-theirs{justify-self:start}
 .dm-compose label,.dm-compose textarea{display:block;width:100%}
 .dm-compose button{justify-self:end}
+
+#sessionLoading{min-height:100dvh;display:grid;place-items:center;color:var(--muted)}
+#chatDock{position:fixed;bottom:max(1rem,env(safe-area-inset-bottom));right:max(1rem,env(safe-area-inset-right));display:grid;justify-items:end;gap:.45rem;z-index:44;pointer-events:none}
+#chatDock>*{pointer-events:auto}
+#chatToggle{border-radius:2rem;background:var(--panel);box-shadow:var(--shadow)}
+#chatCount{padding:.1rem .45rem;border-radius:1rem;background:var(--accent);color:var(--accentText)}
+#chatPanel{position:relative;width:min(23rem,calc(100vw - 2rem));max-height:min(32rem,calc(100dvh - 6rem));overflow:auto;overscroll-behavior:contain;padding:.9rem;border:1px solid var(--line);border-radius:1rem;background:var(--panel);box-shadow:var(--shadow)}
+#chatClose{position:absolute;top:.6rem;right:.6rem;padding:.3rem .65rem;z-index:1}
+#chatContent h1{font-size:1.25rem;line-height:1.35;margin:.2rem 2.2rem .65rem 0;overflow-wrap:anywhere}
+#chatContent .dm-history{max-height:min(16rem,34dvh)}
+#chatContent form.actions{flex-wrap:wrap}
+#chatContent textarea{resize:vertical}
+#chatContent section>p:empty{display:none}
+#app:has(#chatDock:not([hidden])) .invite-inbox{bottom:4.7rem}
+#app:has(#chatDock:not([hidden])) main{padding-bottom:4.7rem}

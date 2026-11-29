@@ -72,6 +72,13 @@ await assert.rejects(()=>send(b,'  '));await assert.rejects(()=>send(b,'a'.repea
 assert.equal((await thread(b)).items.length,1);await as(b);
 assert.deepEqual((await thread(a)).items.map(m=>[m.mine,m.body]),[[false,'Merhaba!']]);
 await send(a,'Selam!');assert.equal((await chats())[0].peer,a);
+const unread=()=>one('select public.wordshift_unread_count() v');
+const mark=(peer,ids)=>db.query('select public.wordshift_mark_read($1,$2)',[peer,ids]);
+const permit=peer=>one('select public.wordshift_can_message($1) v',[peer]);
+assert.equal(await permit(a),true);assert.equal(await permit(c),false);
+const incoming=(await thread(a)).items.filter(m=>m.unread);assert.equal(incoming.length,1);
+assert.equal(Number(await unread()),1);await as(c);await mark(a,incoming.map(m=>m.id));
+await as(b);assert.equal(Number(await unread()),1);await mark(a,incoming.map(m=>m.id));assert.equal(Number(await unread()),0);
 await as(c);assert.deepEqual((await thread(a)).items,[]);assert.deepEqual(await chats(),[]);
 await db.exec('reset role');await db.query('insert into public.wordshift_admins(user_id) values($1)',[c]);
 const visitor=crypto.randomUUID(),newMember=crypto.randomUUID();

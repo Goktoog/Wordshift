@@ -1,7 +1,7 @@
-import { escape, uid } from '../core/utils.js';
+import { $, escape, uid } from '../core/utils.js';
 import { page, user, setTimer } from '../core/state.js';
 import { go } from '../core/router.js';
-import { contacts, conversations, messageThread, sendMessage } from '../services/social.js';
+import { contacts, conversations, messageThread, sendMessage, unreadCount, markRead } from '../services/social.js';
 
 const pageSize = 50;
 const formatTime = value => new Date(value).toLocaleString('tr-TR', {dateStyle:'short',timeStyle:'short'});
@@ -9,19 +9,73 @@ const pager = '<div class="actions"><button data-prev hidden>Önceki</button><bu
 
 export function messagesPage(view, peer) {
   if (!user || user.guest) { view.textContent = 'Mesajlar için hesabınla giriş yap.'; return; }
+  const open = id => go('messages', id ? {id} : undefined);
+  setTimer(mountMessages(view, peer, () => page === 'messages', open));
+}
+
+function mountMessages(container, peer, visible, open) {
   const account = user, host = document.createElement('section');
-  view.replaceChildren(host);
-  const alive = () => host.isConnected && page === 'messages' && user === account;
-  const refresh = peer ? thread(host, peer, alive) : inbox(host, alive);
+  container.replaceChildren(host);
+  const alive = () => host.isConnected && visible() && user === account;
+  const refresh = peer ? thread(host, peer, alive, open) : inbox(host, alive, open);
   void refresh();
   const timer = window.setInterval(() => {
     if (!alive()) window.clearInterval(timer);
     else if (!document.hidden) void refresh(true);
   }, 3000);
-  setTimer(timer);
+  return timer;
 }
 
-function inbox(host, alive) {
+let dockAccount, badgeTimer, panelTimer, refreshBadge;
+
+function closeChat(restoreFocus = false) {
+  window.clearInterval(panelTimer);
+  $('chatPanel').hidden = true;
+  $('chatContent').replaceChildren();
+  $('chatToggle').setAttribute('aria-expanded', 'false');
+  if (restoreFocus) $('chatToggle').focus();
+}
+
+export function openChat(peer) {
+  if (!dockAccount || user !== dockAccount) return;
+  window.clearInterval(panelTimer);
+  $('chatPanel').hidden = false;
+  $('chatToggle').setAttribute('aria-expanded', 'true');
+  panelTimer = mountMessages($('chatContent'), peer, () => !$('chatPanel').hidden, openChat);
+  $('chatClose').focus();
+}
+
+export function mountChatDock(account) {
+  window.clearInterval(badgeTimer);
+  closeChat();
+  dockAccount = account?.guest ? null : account;
+  refreshBadge = null;
+  const dock = $('chatDock'), badge = $('chatCount');
+  dock.hidden = !dockAccount;
+  badge.hidden = true; badge.textContent = '';
+  if (!dockAccount) return;
+  let version = 0;
+  refreshBadge = async () => {
+    const ticket = ++version;
+    try {
+      const count = Number(await unreadCount());
+      if (dockAccount !== account || user !== account || ticket !== version) return;
+      badge.hidden = !count;
+      badge.textContent = count ? String(count) : '';
+      badge.setAttribute('aria-label', count+' okunmamış mesaj');
+    } catch { /* Keep the last count while offline. */ }
+  };
+  $('chatToggle').onclick = () => $('chatPanel').hidden ? openChat() : closeChat(true);
+  $('chatClose').onclick = () => closeChat(true);
+  dock.onkeydown = event => {
+    event.stopPropagation();
+    if (event.key === 'Escape') closeChat(true);
+  };
+  void refreshBadge();
+  badgeTimer = window.setInterval(() => { if (!document.hidden) void refreshBadge?.(); }, 5000);
+}
+
+function inbox(host, alive, open) {
   host.innerHTML = '<h1>Mesajlar</h1><div class="actions"><button data-list="chats" aria-pressed="true">Sohbetler</button><button data-list="contacts" aria-pressed="false">Yeni mesaj</button></div>'+
     '<form hidden class="actions"><label>Kişi ara <input maxlength="35" type="search" placeholder="Kullanıcı adı"></label><button>Ara</button></form>'+
     '<p role="status"></p><div class="dm-people"></div>'+pager;
@@ -49,7 +103,7 @@ function inbox(host, alive) {
         const button = document.createElement('button');
         button.className = 'dm-person';
         button.innerHTML = '<strong>'+escape(person.name)+'</strong>'+(chats ? '<small>'+escape(formatTime(person.sent_at))+'</small><span>'+escape(person.preview)+'</span>' : '');
-        button.onclick = () => go('messages', {id: person.peer || person.user_id});
+        button.onclick = () => open(person.peer || person.user_id);
         return button;
       }));
     } catch (e) { if (alive() && ticket === version) { note.textContent = e.message; prev.hidden = !offset; } }
@@ -66,7 +120,7 @@ function inbox(host, alive) {
   return load;
 }
 
-function thread(host, peer, alive) {
+function thread(host, peer, alive, open) {
   host.innerHTML = '<button data-inbox>← Mesajlar</button><h1>Sohbet</h1><div class="actions"><button data-older hidden>Önceki mesajlar</button><button data-newer hidden>Daha yeni mesajlar</button></div>'+
     '<ol class="dm-history" aria-label="Mesaj geçmişi"></ol><p data-status role="status"></p>'+
     '<form class="dm-compose" hidden><label>Mesajın<textarea required maxlength="2000" rows="2"></textarea></label><button class="primary">Gönder</button></form><p data-error role="alert"></p>';
@@ -75,7 +129,7 @@ function thread(host, peer, alive) {
   const older = host.querySelector('[data-older]'), newer = host.querySelector('[data-newer]');
   const cursors = [null];
   let first, version = 0, busy = false, sending = false, draft, requestKey, signature;
-  host.querySelector('[data-inbox]').onclick = () => go('messages');
+  host.querySelector('[data-inbox]').onclick = () => open();
   async function load(background = false) {
     if (background && (busy || cursors.length > 1)) return;
     const ticket = ++version;
@@ -95,6 +149,11 @@ function thread(host, peer, alive) {
       list.innerHTML = data.items.map(m => '<li class="'+(m.mine?'dm-mine':'dm-theirs')+'"><small>'+
         escape(m.mine?'Sen':data.name || 'Kullanıcı')+' · '+escape(formatTime(m.time))+'</small><div>'+escape(m.body)+'</div></li>').join('');
       if (!background || atEnd) list.scrollTop = list.scrollHeight;
+      const unread = data.items.filter(m => m.unread && !m.mine).map(m => m.id);
+      if (unread.length && !document.hidden) {
+        try { await markRead(peer, unread); if (alive()) void refreshBadge?.(); }
+        catch { if (alive()) signature = null; }
+      } else if (unread.length) signature = null;
     } catch (e) { if (alive() && ticket === version) note.textContent = e.message; }
     finally { if (ticket === version) busy = false; }
   }

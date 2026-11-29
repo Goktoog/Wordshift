@@ -1272,11 +1272,37 @@ begin
  left join public.wordshift_profiles p on p.user_id=l.partner order by l.id desc limit 50 offset greatest(0,page_offset);
 end $$;
 
+alter table wordshift_private.messages add column if not exists read_at timestamptz;
+create index if not exists messages_unread on wordshift_private.messages(recipient) where read_at is null;
+
+create or replace function public.wordshift_can_message(peer uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select wordshift_private.can_message(wordshift_private.messaging_user(),peer);
+$$;
+
+create or replace function public.wordshift_unread_count()
+returns bigint language plpgsql stable security definer set search_path='' as $$
+declare who uuid:=wordshift_private.messaging_user();
+begin
+ return (select count(*) from wordshift_private.messages m where m.recipient=who and m.read_at is null);
+end $$;
+
+create or replace function public.wordshift_mark_read(peer uuid,message_ids bigint[])
+returns void language plpgsql security definer set search_path='' as $$
+declare who uuid:=wordshift_private.messaging_user();
+begin
+ update wordshift_private.messages m set read_at=now()
+ where m.recipient=who and m.sender=peer and m.id=any(message_ids[1:50]) and m.read_at is null;
+end $$;
+
+revoke all on function public.wordshift_can_message(uuid),public.wordshift_unread_count(),public.wordshift_mark_read(uuid,bigint[]) from public,anon;
+grant execute on function public.wordshift_can_message(uuid),public.wordshift_unread_count(),public.wordshift_mark_read(uuid,bigint[]) to authenticated;
+
 create or replace function public.wordshift_message_thread(peer uuid, before_id bigint default null)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare who uuid:=wordshift_private.messaging_user(); allowed boolean:=wordshift_private.can_message(who,peer); items jsonb;
 begin
- select coalesce(jsonb_agg(jsonb_build_object('id',m.id::text,'mine',m.sender=who,'body',m.body,'time',m.sent_at) order by m.id),'[]'::jsonb)
+ select coalesce(jsonb_agg(jsonb_build_object('id',m.id::text,'mine',m.sender=who,'unread',m.recipient=who and m.read_at is null,'body',m.body,'time',m.sent_at) order by m.id),'[]'::jsonb)
  into items from (select x.* from wordshift_private.messages x
   where ((x.sender=who and x.recipient=peer) or (x.sender=peer and x.recipient=who))
   and (before_id is null or x.id<before_id) order by x.id desc limit 50) m;

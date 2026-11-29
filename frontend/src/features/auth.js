@@ -1,3 +1,4 @@
+import { mountChatDock } from './messages.js';
 import { watchInvites } from './room-invites.js';
 import { initializeMastery } from './level.js';
 import { editGoal, hasGoalPreferences } from './goals.js';
@@ -55,7 +56,7 @@ function show(u, initialPage='home') {
  setUser(u);
  const migrated=initializeMastery(u);
  if(!u.guest){db.users=db.users.filter(x=>x.id!==u.id);db.users.push(u);db.active=u.id;save()}else if(migrated)save();
- $('auth').hidden=true; $('app').hidden=false; concealPasswords(true); go(initialPage);watchInvites(u,()=>go('online'));
+ $('sessionLoading').hidden=true; $('auth').hidden=true; $('app').hidden=false; mountChatDock(u); concealPasswords(true); go(initialPage);watchInvites(u,()=>go('online'));
  if(!hasGoalPreferences(u) && initialPage==='home')editGoal(()=>go('home',null,false));
 }
 async function login(account, epoch) {
@@ -64,8 +65,8 @@ async function login(account, epoch) {
  const u=await loadCloud(account,()=>makeUser(name,account.email),valid);
  if(u&&valid()) { clearGuest();clearAuthUrl(); show(u); }
 }
-function leaveWorkspace() { if($('goalDialog')?.open)$('goalDialog').close();watchInvites(null); stopOnline();clearInterval(timer); setSession(null); setSharedSet(null); setPage('home'); }
-function showAuth() { const wasGuest=user?.guest;leaveWorkspace(); resetCloud(); setUser(null); db.active=null; if(wasGuest){clearGuest();applyTheme()}else save(); $('app').hidden=true; $('auth').hidden=false; }
+function leaveWorkspace() { mountChatDock(null); if($('goalDialog')?.open)$('goalDialog').close();watchInvites(null); stopOnline();clearInterval(timer); setSession(null); setSharedSet(null); setPage('home'); }
+function showAuth() { $('sessionLoading').hidden=true; const wasGuest=user?.guest;leaveWorkspace(); resetCloud(); setUser(null); db.active=null; if(wasGuest){clearGuest();applyTheme()}else save(); $('app').hidden=true; $('auth').hidden=false; }
 function enterRecovery(session) {
  authEpoch++; recoveryReady=!!session; showAuth(); setMode('reset');
  if(!session) message('Sıfırlama bağlantısı geçersiz veya süresi dolmuş. Giriş ekranına dönüp yeni bağlantı iste.',true);
@@ -165,7 +166,11 @@ export function initAuth() {
    const {data,error}=await c.auth.getSession();if(error)throw error;
    if(mode==='reset'){recoveryReady=!!data.session;setBusy(busy);if(!recoveryReady)message('Sıfırlama bağlantısı geçersiz veya süresi dolmuş. Giriş ekranına dönüp yeni bağlantı iste.',true);return}
    if(data.session&&startupEpoch===authEpoch&&!callbackError)await login(data.session.user,startupEpoch);
-  }catch(e){message(authError(e),true)}
+  }catch(e){if(startupEpoch===authEpoch)message(authError(e),true)}
+  finally{
+   $('sessionLoading').hidden=true;
+   if(!user)$('auth').hidden=false;
+  }
  })();
 }
 function authError(e) {
