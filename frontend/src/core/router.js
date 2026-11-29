@@ -1,6 +1,6 @@
 import { goalCard, bindGoal } from '../features/goals.js';
 import { gameTiles, onlineGamePicker } from '../games/catalog.js';
-import { online, stopOnline, openOnline, getPool, setPool } from '../games/online.js';
+import { online, stopOnline, leaveOnline, openOnline, getPool, setPool } from '../games/online.js';
 import { mountPools } from '../games/pvp-panels.js';
 import { starterById } from '../data/starter-sets.js';
 import { starterSection, bindStarters } from '../features/starters.js';
@@ -18,15 +18,34 @@ import { leaderboard } from '../features/leaderboard.js';
 import { discoverySearch, bindDiscovery, explore, openShared } from '../features/explore.js';
 import { openUser } from '../features/people.js';
 import { mistakesPage } from '../features/mistakes-page.js';
-import { settings } from '../features/settings.js';
+import { settings, setTheme } from '../features/settings.js';
+import { toast } from '../ui/feedback.js';
 export let routeArg=null;
+let navigation=0;
 export function initNavigation(){
  history.replaceState({page:'home'},'');
  window.addEventListener('popstate',e=>{if(user)go(e.state?.page||'home',e.state?.arg,false)});
  $('sidebarSet').onclick=newSet;
- document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));
+ $('theme').onclick=()=>setTheme(document.body.dataset.theme==='dark'?'light':'dark',user);
+ document.querySelectorAll('[data-page]').forEach(b=>b.onclick=event=>{
+  if(b.tagName==='A'){
+   if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+   event.preventDefault();
+  }
+  go(b.dataset.page);
+ });
 }
 export function go(p,arg,push=true){
+ const ticket=++navigation;
+ if(page==='online'&&p!=='online'){
+  const departure=leaveOnline();
+  if(departure)return departure.then(()=>{
+   if(ticket===navigation&&page==='online')navigate(p,arg,push);
+  }).catch(error=>{if(ticket===navigation)toast(error.message)});
+ }
+ navigate(p,arg,push);
+}
+function navigate(p,arg,push){
  if(page==='online')stopOnline();
  if(push)history.pushState({page:p,arg},'');
  clearInterval(timer);setPage(p);setSession(null);setSharedSet(null);routeArg=arg;

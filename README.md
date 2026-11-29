@@ -38,15 +38,15 @@ Hazır setler herkes için görünür. Kişisel setlerine otomatik eklenmez; ile
 
 | Set | Kelime / kalıp | Soru |
 | --- | ---: | ---: |
-| A1 | 853 | 55 |
-| A2 | 827 | 55 |
-| B1 | 768 | 55 |
-| B2 | 703 | 55 |
-| C1 | 90 | 55 |
+| A1 | 883 | 55 |
+| A2 | 857 | 55 |
+| B1 | 798 | 55 |
+| B2 | 733 | 55 |
+| C1 | 135 | 55 |
 | YDS | 634 | 145 |
 | YÖKDİL | 441 | 45 |
 
-Toplam **4.316 kelime/kalıp kaydı ve 465 soru** vardır. Setler arasında ortak kelimeler bulunabilir. Soruların 385'i üretilmiş alıştırma, 80'i projeye sağlanan 2026 Nisan YDS PDF'indendir.
+Toplam **4.481 kelime/kalıp kaydı ve 465 soru** vardır. Setler arasında ortak kelimeler bulunabilir. Soruların 385'i üretilmiş alıştırma, 80'i projeye sağlanan 2026 Nisan YDS PDF'indendir.
 
 Kaynak sınavı çözmek için **YDS → Çalışılacak içerik → PDF’deki YDS soruları (80) → Test / Deneme** yolunu kullan. Sorular ve gerekli okuma parçaları kaynak görselleriyle gösterilir. Kaynak soru seçiminde deneme süresi 180 dakika, diğer seçimlerde 30 dakikadır.
 
@@ -116,7 +116,7 @@ Mevcut Supabase projesini ve GitHub Pages adresini kullanır. Yeni bir Node.js /
 | Amiral Battı | 3, 2 ve 1 hücrelik gemiyi yerleştir/döndür. Filo hazırlığı 120 saniye. Cevap için 10 saniye, doğru cevaptan sonra atış için ayrıca 10 saniye. Sıralı oynanır; rakibin tüm gemilerini batıran kazanır. |
 | Kelime Blokları | Solda İngilizce, sağda Türkçe. En fazla 8 çift, 60 saniye. Doğru +100, yanlış −15 (puan sıfırın altına inmez). Yüksek puan; eşitse daha erken bitiren kazanır. |
 | Kelime Kulesi | İki oyuncu birinci katta yan yana başlar. Kamera kendi penguenini takip eder ve dört ardışık kat gösterir. Doğru platform bir kat kazandırır. Üç canı tükenen elenir. |
-| Kelime Geçidi | Doğru cevap geçiş hakkı verir. İki oyuncu yan yana başlar. Canları biten oyuncu rakibini izler. İki oyuncunun da canları tükenince yüksek puan kazanır. Eşit puan beraberliktir. Çarpışmada bir can kaybedip kaldırıma dönersin. |
+| Kelime Geçidi | Doğru cevap geçiş hakkı verir. İki oyuncu yan yana başlar. Oyunculardan birinin son canı bittiği anda maç sona erer ve rakibi kazanır. Çarpışmada bir can kaybedip kaldırıma dönersin. |
 | Kelime Dedektifi | Her yanlış harf veya süresi dolan kelime çizime bir parça ekler. İki oyuncunun çizimi de görünür. Yedinci parçada oyuncu elenir. |
 | Kafanı Kırarım | Soru uzunluğu ve türü okuma süresini belirler. Düğmeye basıldığında seçenekleri okumak veya yanıtı yazmak için ayrı bir süre başlar. Yanlışta soru rakibe geçer. Üç isabet kazanır. |
 | Cümle Düellosu | Seviyeye göre 6 hazır cümle, kelime sayısı, yan cümleler, devrik yapılar ve birleşik fiil yapıları süreyi belirler. Karışık kelimelerden Türkçe anlamına uygun İngilizce cümle kur; yanlış gönderim cümleyi bitirmez, süre dolana kadar düzeltebilirsin. Çevrimiçi maçta cümleyi ilk doğru tamamlayan +100 alır ve hemen sonraki cümleye geçilir; süre dolana kadar kimse tamamlayamazsa kimse puan almaz. |

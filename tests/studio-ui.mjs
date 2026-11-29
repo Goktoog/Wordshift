@@ -54,10 +54,17 @@ const item=state.session.pool[0], yesterday=new Date();yesterday.setDate(yesterd
 logAnswer(u,item,true,'card',yesterday);$('flip').click();$('know').click();
 assert.equal(levelProgress(u).learned,1);
 assert.equal(levelProgress(JSON.parse(localStorage.getItem('wordshift-guest-v1'))).learned,1);
-go('profile');assert.match($('levelCard').textContent,/1 \/ 767/);
+const b1Words=new Set(b1.items.filter(item=>item.type==='word').map(item=>item.front.trim().toLowerCase()));
+go('profile');assert.ok($('levelCard').textContent.includes('1 / '+b1Words.size+' farklı B1 kelimesi'));
 $('placementBtn').click();assert.ok($('plStart'));$('plCancel').click();
 const set=starterSets[0];begin('taboo',set);$('passPlay').click();$('revealSecret').click();
 const bad=document.querySelector('.ban-list span').textContent;const clue=$('writeClue');clue.querySelector('input').value=bad;clue.onsubmit({preventDefault(){},target:clue});assert.match($('view').textContent,/−25/);
+begin('taboo',set);$('soloGuess').click();
+const attempts=$('guessNote'),hints=attempts.previousElementSibling.previousElementSibling;
+assert.equal(hints.previousElementSibling.textContent,'İpuçları');assert.equal(hints.children.length,1);
+assert.equal(attempts.previousElementSibling.textContent,'Tahminler');
+const guess=$('wordGuess');guess.querySelector('input').value='xyzxyzxyz';guess.onsubmit({preventDefault(){},target:guess});
+assert.match(attempts.textContent,/xyzxyzxyz · Tekrar dene/);
 begin('draw',set);$('passPlay').click();$('revealSecret').click();
 const c=$('soloPad').querySelector('canvas');
 c.getBoundingClientRect=()=>({left:12,top:20,width:320,height:200});c.setPointerCapture=()=>{};

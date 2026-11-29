@@ -48,7 +48,11 @@ begin
  if r.status<>'waiting' or not exists(select 1 from public.wordshift_follows f where (f.follower_id=r.players[1] and f.followee_id=who) or (f.followee_id=r.players[1] and f.follower_id=who))
  then raise exception 'Davet artık geçerli değil.';end if;
  pending_id:=wordshift_private.play_lobby(who,null,'resume');
- if pending_id is not null and pending_id<>room_key then raise exception 'Önce mevcut oyun odandan ayrıl.';end if;
+ if pending_id is not null and pending_id<>room_key then
+  update wordshift_private.rooms set status='finished',reason='Oda sahibi başka bir daveti kabul etti.'
+   where id=pending_id and status='waiting' and players=array[who];
+  if not found then raise exception 'Önce mevcut oyun odandan ayrıl.';end if;
+ end if;
  if wordshift_private.play_lobby(who,null,'join',r.mode,'[]','',r.code) is distinct from room_key then raise exception 'Oda artık açık değil.';end if;
  update wordshift_private.room_invites set status='accepted' where room_id=room_key and recipient=who;
  return to_jsonb(room_key);

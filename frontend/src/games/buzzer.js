@@ -1,7 +1,7 @@
 import { $, escape } from '../core/utils.js';
 import { page, session, user, setTimer, timer } from '../core/state.js';
 import { record, exitBind, topStudy, finish } from '../features/session.js';
-import { bonkSound } from '../ui/feedback.js';
+import { bonkSound, countdownBeep, sound } from '../ui/feedback.js';
 import { botProfile, answerChance } from './bot-skill.js';
 import { buzzerOptions,buzzerSeconds } from './buzzer-deck.js';
 
@@ -71,6 +71,7 @@ export function buzzer(){
   const picking=setInterval(()=>{
     if(!alive()){clearInterval(picking);return}
     const left=Math.ceil((expires-Date.now())/1000);
+    countdownBeep('mascot'+expires,left);
     if(left<=0)expireSelection();else $('pickClock').textContent=left+' sn';
   },150);setTimer(picking);
   bindMascots(host,avatar=>{
@@ -112,6 +113,7 @@ export function buzzer(){
     }
     function answer(ok){
       attempted[actor]=true;
+      if(!ok)sound(false);
       if(actor===0){record(item,ok,false);if(ok)s.score++}
       if(ok){
         lives[1-actor]--;hitBy=actor;bonkSound();
@@ -121,7 +123,7 @@ export function buzzer(){
       }else message='İkiniz de bilemediniz. Doğru cevap: '+item.back;
       phase='feedback';deadline=now()+2200;draw();
     }
-    function showClock(){const el=$('bngClock');if(el){const left=Math.max(0,Math.ceil((deadline-now())/1000));el.hidden=phase==='feedback';el.textContent=String(left);el.classList.toggle('urgent-text',left<=3)}}
+    function showClock(){const el=$('bngClock');if(el){const left=Math.max(0,Math.ceil((deadline-now())/1000));el.hidden=phase==='feedback';if(!el.hidden)countdownBeep('buzz'+deadline,left);el.textContent=String(left);el.classList.toggle('urgent-text',left<=3)}}
     function tick(){
       if(!alive()){clearInterval(clock);return}
       if(phase==='buzz'&&now()>=deadline){phase='feedback';deadline=now()+2200;message='Süre doldu. Doğru cevap: '+item.back;draw()}

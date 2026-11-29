@@ -1,3 +1,4 @@
+import { guessSound, sound } from '../ui/feedback.js';
 import { guessHint } from './guess-hint.js';
 import { $, escape, shuffle } from '../core/utils.js';
 import { session } from '../core/state.js';
@@ -54,13 +55,14 @@ export function studioSolo(){
     $('nextCard').onclick=()=>{index++;next()};
    }
    function guess(clue=''){
-    render(head+(solo?'':'<h3>Oyuncu '+(2-seat)+' tahmin ediyor</h3>')+(draw?'<div id="soloPad"></div>':'<p>'+escape(clue)+'</p>')+'<form id="wordGuess"><label>İngilizce tahminin<input autocomplete="off" maxlength="160" required></label><button>Tahmin et</button></form><ul id="guessNote" aria-label="Bu turdaki tahminler" aria-live="polite"></ul><button id="passWord">Pas geç</button>');
+    render(head+(solo?'':'<h3>Oyuncu '+(2-seat)+' tahmin ediyor</h3>')+(draw?'<div id="soloPad"></div>':'<h3>İpuçları</h3><ul><li>'+escape(clue)+'</li></ul>')+'<h3>Tahminler</h3><ul id="guessNote" aria-label="Bu turdaki tahminler" aria-live="polite"></ul><form id="wordGuess"><label>İngilizce tahminin<input autocomplete="off" maxlength="160" required></label><button>Tahmin et</button></form><button id="passWord">Pas geç</button>');
     if(draw)mountPad($('soloPad'),false).update(solo?sketchOps(normalizeGuess(item.front)):ops);
     $('wordGuess').onsubmit=e=>{e.preventDefault();const input=e.target.querySelector('input'),text=input.value.trim();if(!text)return;
      if(normalizeGuess(text)!==normalizeGuess(item.front)){
-      const row=document.createElement('li');row.textContent=text+' · '+guessHint(text,item.front);$('guessNote').append(row);input.value='';input.focus();return;
+      const hint=guessHint(text,item.front);guessSound(hint);
+      const row=document.createElement('li');row.textContent=text+' · '+hint;$('guessNote').append(row);input.value='';input.focus();return;
      }
-     if(solo&&item.id)record(item,true);score[solo?0:1-seat]+=100;if(!solo)score[seat]+=50;result(text+' · Doğru tahmin!')};
+     guessSound('Doğru!');if(solo&&item.id)record(item,true,false);score[solo?0:1-seat]+=100;if(!solo)score[seat]+=50;result(text+' · Doğru tahmin!')};
     $('passWord').onclick=()=>result('Pas geçildi.');
    }
    if(solo){const hint=clues[normalizeGuess(item.front)];guess(hint&&!violation(hint,item.front,banned)?hint:'İngilizce karşılığını bul · '+item.back);return}
@@ -70,7 +72,7 @@ export function studioSolo(){
     function handoff(clue){render('<h2>Cihazı Oyuncu '+(2-seat)+' alsın</h2><button id="showClue">Tahmine başla</button>');$('showClue').onclick=()=>guess(clue)}
     if(draw){const pad=mountPad($('soloPad'),true,op=>{ops.push(op);pad.update(ops);$('handoff').disabled=!pad.hasDrawing()});$('handoff').disabled=true;$('handoff').onclick=()=>handoff('')}
     else $('writeClue').onsubmit=e=>{e.preventDefault();const clue=e.target.querySelector('input').value.trim();if(!normalizeGuess(clue))return;
-     if(violation(clue,item.front,banned)){score[seat]-=25;result('💥 Yasak kelime! −25 puan')}else handoff(clue)};
+     if(violation(clue,item.front,banned)){sound(false);score[seat]-=25;result('💥 Yasak kelime! −25 puan')}else handoff(clue)};
    };
   }
   function scores(){return solo?score[0]+' puan':'Oyuncu 1 · '+score[0]+' puan / Oyuncu 2 · '+score[1]+' puan'}

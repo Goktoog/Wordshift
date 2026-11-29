@@ -24,8 +24,15 @@ function backgroundTick(callback){
   return()=>{worker.terminate();URL.revokeObjectURL(url)};
  }catch{return()=>{}}
 }
-let closeRoom=null;
-export function stopOnline(){closeRoom?.();closeRoom=null}
+let closeRoom=null,leaveRoom=null,departure=null;
+export function stopOnline(){closeRoom?.();closeRoom=null;leaveRoom=null;departure=null}
+export function leaveOnline(){
+ if(departure)return departure;
+ const request=leaveRoom?.();
+ if(!request)return null;
+ const pending=request.finally(()=>{if(departure===pending)departure=null});
+ departure=pending;return pending;
+}
 let selectionOwner=null,preferredSet=null,preferredMode='runner',preferredPool='';
 const examSets={YDS:'starter-yds',YOKDIL:'starter-yokdil'};
 export function openOnline(set=null,mode='runner',autoQuick=false,pool){selectionOwner=user;preferredSet=set;preferredMode=mode;if(pool!==undefined)preferredPool=pool;go('online',{autoQuick})}
@@ -39,7 +46,7 @@ export function online(autoQuick=false){
  if(selectionOwner!==user){selectionOwner=user;preferredSet=null;preferredPool='';preferredMode='runner'}
  if(preferredSet)preferredPool=poolForSet(preferredSet);
  const sets=[...user.sets,...starterSets],defaultSet=preferredSet||starterSets.find(s=>s.id==='starter-'+(user.level||'A1').toLowerCase())||starterSets[0];if(preferredSet&&!sets.some(s=>s.id===preferredSet.id))sets.unshift(preferredSet);
- root.innerHTML=`<div class="card"><div class="pvp-setup"><label>Oyun<select id="onlineMode">${Object.entries(titles).map(([id,title])=>`<option value="${id}" ${id===preferredMode?'selected':''}>${title}</option>`).join('')}</select></label><label>Çalışma seti<select id="onlineSet">${sets.map((s,i)=>`<option value="${i}" ${s.id===defaultSet?.id?'selected':''}>${escape(s.name)}</option>`).join('')}</select></label><label>Eşleşme havuzu<select id="onlinePool"><option value="">Seviyem · ${escape(user.level||'A1')}</option><option value="YDS">YDS</option><option value="YOKDIL">YÖKDİL</option></select></label></div><p>Hızlı eşleşme, seçtiğin havuzdaki oyuncuları aynı oyunda buluşturur: kendi seviyen (<strong>${escape(user.level||'A1')}</strong>), <strong>YDS</strong> veya <strong>YÖKDİL</strong>. YDS ve YÖKDİL havuzlarında kelimeler ilgili hazır setten gelir ve seviyeden bağımsız eşleşirsin. Oda koduyla farklı seviyelerdeki arkadaşlarınla da oynayabilirsin.</p><p class="muted">Çiz ve Bil ve Yasak Kelime’de oyuncular sırayla anlatır ve tahmin eder. Doğru tahmin +100, başarılı anlatım +50 puandır. İki oyuncu da oda sahibinin setinden aynı kelimeleri görür. Seçilen en fazla 20 kelime rakiple paylaşılır; Kelime Blokları 8 çift kullanır. Cümle Düellosu seviyene uygun hazır cümleler kullanır.</p><div class="actions"><button class="primary" id="quickMatch">Hızlı eşleş</button><button id="createRoom">Arkadaş için oda oluştur</button></div><form id="joinRoom" class="pvp-join"><label>Oda kodu<input id="roomCode" maxlength="10" minlength="10" autocomplete="off" required placeholder="10 karakterlik kod"></label><button>Odaya katıl</button></form><p class="muted">Kule ve Geçit üç canla başlar. Kule’de ilk elenen kaybeder. Geçit’te canların bitince rakibini izlersin. İki oyuncunun da canı bittiğinde yüksek puan kazanır. Herkes kendi hızında ilerler. Kelime Kulesi: doğru platform bir kat kazandırır. Kelime Geçidi: kelimeyi bil, trafik açıldığında şeridi geç. Kelime Dedektifi: her yanlış harfte bir parça çizilir. Yedi parçada oyun biter. Kafanı Kırarım: Maskot seçimi için 15 saniyen var. İkiniz de seçince üç canla başlarsınız. Düğmeye ilk basan aynı soruyu önce cevaplar, yanlışta sıra rakibe geçer. Runner ve Meteor Avı: 3 can, her cevap için 10 saniye. Amiral Battı: cevap ve atış için ayrı ayrı 10 saniye. Kelime Blokları: 60 saniye. Cümle Düellosu: süre, kelime sayısı ve cümlenin yapısına göre belirlenir. İlk doğru tamamlayan cümleyi alır, kimse tamamlayamazsa kimse puan almaz. Bağlantı 30 saniye kesilirse rakibin kazanır; iki taraf da koparsa maç berabere kapanır. Doğru cevapların XP kazandırır ve seviye ilerlemene sayılır; yanlış bildiklerin “Yanlış bildiklerim” listene eklenir.</p><p id="lobbyStatus" role="status">Devam eden maçın kontrol ediliyor…</p></div>`;
+ root.innerHTML=`<div class="card"><div class="pvp-setup"><label>Oyun<select id="onlineMode">${Object.entries(titles).map(([id,title])=>`<option value="${id}" ${id===preferredMode?'selected':''}>${title}</option>`).join('')}</select></label><label>Çalışma seti<select id="onlineSet">${sets.map((s,i)=>`<option value="${i}" ${s.id===defaultSet?.id?'selected':''}>${escape(s.name)}</option>`).join('')}</select></label><label>Eşleşme havuzu<select id="onlinePool"><option value="">Seviyem · ${escape(user.level||'A1')}</option><option value="YDS">YDS</option><option value="YOKDIL">YÖKDİL</option></select></label></div><p>Hızlı eşleşme, seçtiğin havuzdaki oyuncuları aynı oyunda buluşturur: kendi seviyen (<strong>${escape(user.level||'A1')}</strong>), <strong>YDS</strong> veya <strong>YÖKDİL</strong>. YDS ve YÖKDİL havuzlarında kelimeler ilgili hazır setten gelir ve seviyeden bağımsız eşleşirsin. Oda koduyla farklı seviyelerdeki arkadaşlarınla da oynayabilirsin.</p><p class="muted">Çiz ve Bil ve Yasak Kelime’de oyuncular sırayla anlatır ve tahmin eder. Doğru tahmin +100, başarılı anlatım +50 puandır. İki oyuncu da oda sahibinin setinden aynı kelimeleri görür. Seçilen en fazla 20 kelime rakiple paylaşılır; Kelime Blokları 8 çift kullanır. Cümle Düellosu seviyene uygun hazır cümleler kullanır.</p><div class="actions"><button class="primary" id="quickMatch">Hızlı eşleş</button><button id="createRoom">Arkadaş için oda oluştur</button></div><form id="joinRoom" class="pvp-join"><label>Oda kodu<input id="roomCode" maxlength="10" minlength="10" autocomplete="off" required placeholder="10 karakterlik kod"></label><button>Odaya katıl</button></form><p class="muted">Kule ve Geçit üç canla başlar. Kule’de ilk elenen kaybeder. Geçit’te bir oyuncunun son canı bittiğinde rakibi kazanır. Herkes kendi hızında ilerler. Kelime Kulesi: doğru platform bir kat kazandırır. Kelime Geçidi: kelimeyi bil, trafik açıldığında şeridi geç. Kelime Dedektifi: her yanlış harfte bir parça çizilir. Yedi parçada oyun biter. Kafanı Kırarım: Maskot seçimi için 15 saniyen var. İkiniz de seçince üç canla başlarsınız. Düğmeye ilk basan aynı soruyu önce cevaplar, yanlışta sıra rakibe geçer. Runner ve Meteor Avı: 3 can, her cevap için 10 saniye. Amiral Battı: cevap ve atış için ayrı ayrı 10 saniye. Kelime Blokları: 60 saniye. Cümle Düellosu: süre, kelime sayısı ve cümlenin yapısına göre belirlenir. İlk doğru tamamlayan cümleyi alır, kimse tamamlayamazsa kimse puan almaz. Bağlantı 30 saniye kesilirse rakibin kazanır; iki taraf da koparsa maç berabere kapanır. Doğru cevapların XP kazandırır ve seviye ilerlemene sayılır; yanlış bildiklerin “Yanlış bildiklerim” listene eklenir.</p><p id="lobbyStatus" role="status">Devam eden maçın kontrol ediliyor…</p></div>`;
  $('onlineMode').value=preferredMode;$('onlineSet').value=String(Math.max(0,sets.indexOf(defaultSet)));
  let pending=false,changeMode=null,matchSet=defaultSet;
  mountPools($('onlinePools'),mode=>{if(changeMode){void changeMode(mode);return}$('onlineMode').value=mode;$('onlineMode').onchange();void enter('quick')},()=>$('onlinePool')?.value||'');
@@ -51,11 +58,20 @@ export function online(autoQuick=false){
  $('onlineSet').onchange=()=>{const guess=poolForSet(sets[+$('onlineSet').value]);if(guess){preferredPool=guess;$('onlinePool').value=guess;syncPool()}else lastSet=$('onlineSet').value};
  $('onlineMode').onchange=syncPool;syncPool();
  const buttons=()=>[...root.querySelectorAll('button,select,input')];
+ let opening=null;
+ const leaveOpening=()=>{
+  if(!opening)return null;
+  return opening.then(async id=>{
+   if(!id||!active())return;
+   if(leaveRoom!==leaveOpening)await leaveRoom?.();else await room(id,'leave');
+  });
+ };
+ leaveRoom=leaveOpening;
  async function enter(action){if(pending||!active())return;pending=true;buttons().forEach(b=>b.disabled=true);const status=$('lobbyStatus');status.textContent=action==='resume'?'Devam eden maçın kontrol ediliyor…':'Odaya bağlanılıyor…';
   matchSet=sets[+$('onlineSet').value]||defaultSet;
-  try{const id=await lobby(action,{mode:$('onlineMode').value,set:sets[+$('onlineSet').value],code:$('roomCode').value,pool:$('onlineMode').value==='sentences'||!['quick','create'].includes(action)?'':$('onlinePool').value});if(!active()){if(id&&action!=='resume')void room(id,'leave').catch(()=>{});return}if(id){await connect(id);return}status.textContent='Hazır. Bir oyun seç veya oda kodunu gir.'}
+  try{opening=lobby(action,{mode:$('onlineMode').value,set:sets[+$('onlineSet').value],code:$('roomCode').value,pool:$('onlineMode').value==='sentences'||!['quick','create'].includes(action)?'':$('onlinePool').value});const id=await opening;if(!active()){if(id&&action!=='resume')void room(id,'leave').catch(()=>{});return}if(id){await connect(id);return}status.textContent='Hazır. Bir oyun seç veya oda kodunu gir.'}
   catch(e){if(active())status.textContent=e.message}
-  finally{pending=false;if(active()&&$('lobbyStatus')){buttons().forEach(b=>b.disabled=false);$('onlineMode').onchange()}}
+  finally{opening=null;pending=false;if(active()&&$('lobbyStatus')){buttons().forEach(b=>b.disabled=false);$('onlineMode').onchange()}}
  }
  $('quickMatch').onclick=()=>void enter('quick');$('createRoom').onclick=()=>void enter('create');$('joinRoom').onsubmit=e=>{e.preventDefault();void enter('join')};void enter(autoQuick?'quick':'resume');
  async function connect(id){
@@ -64,12 +80,16 @@ export function online(autoQuick=false){
   const cleanup=()=>{closed=true;clearInterval(ownTick);stopBackground?.();scene?.stop()};
   closeRoom=cleanup;
   clearInterval(timer);root.innerHTML='<p>Maç yükleniyor…</p>';
-  function leaveMessage(){
-   if(state?.mode==='crossing'&&state.status==='active'&&state.lives.includes(0)){
-    return state.lives[state.me-1]===0?'İzlemeyi bırakıp odadan ayrılmak istiyor musun?':'Kalan haklarını bırakıp maçı mevcut puanlarla bitirmek istiyor musun?';
-   }
-   return 'Odadan ayrılmak istiyor musun? Başlamış maçta rakibin kazanır.';
-  }
+  leaveRoom=async function leaveThisRoom(){
+   if(inFlight)await inFlight;
+   if(closed){if(active()&&leaveRoom!==leaveThisRoom)await leaveRoom?.();return}
+   const offer=state?.offer;
+   if(state?.status==='finished'&&!offer)return;
+   const action=state?.status==='finished'?(offer.by===state.me?'cancel_offer':'decline_offer'):'leave';
+   const result=await room(id,action,state?.round||0,-1,offer?.id||null);
+   if(result.nextRoom)await room(result.nextRoom,'leave');
+  };
+  const leaveMessage=()=>'Odadan ayrılmak istiyor musun? Başlamış maçta rakibin kazanır.';
   $('onlineBack').textContent='Odadan ayrıl';$('onlineBack').onclick=async()=>{if(state?.status!=='finished'&&!confirm(leaveMessage()))return;const left=await send('leave');if(left&&active())go('games')};
   const now=()=>Date.now()+offset;
   changeMode=async mode=>{if(state&&['active','placing'].includes(state.status)&&!confirm(leaveMessage()))return;const left=await send('leave');if(!left)return;preferredMode=mode;clearInterval(timer);online(true)};
@@ -91,7 +111,7 @@ export function online(autoQuick=false){
    if(s.mode==='buzzer'&&!s.answer.ok&&s.phase!=='feedback')return;
    if(mine)creditOnline({room:s.id,round:s.round,kind:'a',front:s.mode==='detective'?s.correct:s.question.front,back:s.mode==='detective'?s.question.front:s.correct||'',ok:!!s.answer.ok});
   }
-  function frame(){if(closed)return;if(!active()){clearInterval(ownTick);stopBackground?.();scene?.stop();return}if(Date.now()-lastPoll>=((['buzzer','draw','taboo'].includes(state?.mode)||arcadeModes.includes(state?.mode))&&state.status==='active'?350:1000)){lastPoll=Date.now();void send()}update()}
+  function frame(){if(closed||departure)return;if(!active()){clearInterval(ownTick);stopBackground?.();scene?.stop();return}if(Date.now()-lastPoll>=((['buzzer','draw','taboo'].includes(state?.mode)||arcadeModes.includes(state?.mode))&&state.status==='active'?350:1000)){lastPoll=Date.now();void send()}update()}
   await send();if(!active()||closed)return;ownTick=setInterval(frame,100);setTimer(ownTick);stopBackground=backgroundTick(frame);
   function draw(){
    const s=state;const newKey=s.status+':'+(s.mode==='tower'?'course':s.round)+':'+(['battle','buzzer'].includes(s.mode)?s.phase+':'+s.turn:'')+(s.mode==='buzzer'?':'+s.avatars.join(',')+':'+s.ready.join(','):'');
@@ -135,7 +155,10 @@ export function online(autoQuick=false){
      if(answering&&previousKey.startsWith('active:'+s.round+':question:'))pressBuzzer(stage,s.turn-1);
 
      $('bngBuzz').onclick=()=>void send('buzz',-1,null,s.round);
-     bindBuzzerAnswers(stage,(choice,text)=>void send('answer',choice,text,s.round));
+     bindBuzzerAnswers(stage,async(choice,text)=>{
+      const result=await send('answer',choice,text,s.round);
+      if(result?.round===s.round&&result.answer?.ok===false)sound(false);
+     });
      if(hitBy>=0&&feedbackKey!==s.round){feedbackKey=s.round;bonkSound()}
     }
     else if(s.mode==='blocks'){
@@ -167,10 +190,14 @@ export function online(autoQuick=false){
    if($('myScore'))$('myScore').textContent=String(s.scores[s.me-1]);if($('theirScore'))$('theirScore').textContent=String(s.scores[2-s.me]);
    if(s.status==='finished')scene?.update(s);
    if(s.status==='active'&&['draw','taboo'].includes(s.mode))scene?.update(s);
-   const spectating=s.mode==='crossing'&&s.lives[s.me-1]===0;
-   const clock=$('pvpClock');if(clock){clock.hidden=spectating;if(s.mode==='buzzer'){clock.hidden=s.phase==='feedback';clock.textContent=String(s.status!=='placing'&&t<start?Math.ceil((start-t)/1000):left)}else clock.textContent=t<start?'Hazır ol…':left+' sn';clock.classList.toggle('urgent-text',left<=3)}
-   // Last three seconds of the timer: beep once per second (only while it is this player's clock).
-   if(clock&&!spectating&&s.status!=='finished'&&t>=start&&left>=1&&left<=3&&(s.mode==='blocks'||!s.answer)&&s.phase!=='feedback'&&!(s.mode==='battle'&&s.status==='active'&&s.turn!==s.me)&&!(s.status==='placing'&&s.ready[s.me-1]))countdownBeep(s.id+':'+s.round+':'+s.status+':'+s.phase,left);
+   const clock=$('pvpClock');
+   if(clock){
+    clock.hidden=s.mode==='buzzer'&&s.phase==='feedback';
+    clock.textContent=s.mode==='buzzer'?String(s.status!=='placing'&&t<start?Math.ceil((start-t)/1000):left):left+' sn';
+    clock.classList.toggle('urgent-text',left<=3);
+    if(!clock.hidden&&['active','placing'].includes(s.status)&&s.phase!=='feedback'&&t>=start)
+     countdownBeep([s.id,s.status,s.round,s.phase,end].join(':'),left);
+   }
    root.querySelectorAll('[data-online-answer]').forEach(b=>b.disabled=mutating||t<start||t>=end||s.phase!=='question'||!!s.answer);
    if(s.mode==='buzzer'&&$('bngBuzz')){
     $('bngBuzz').disabled=s.phase!=='question'||mutating||t<start||t>=end;

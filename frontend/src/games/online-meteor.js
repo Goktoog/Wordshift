@@ -35,7 +35,7 @@ export function mountMeteor(host,{prompt,options,deadline,startsAt=0,now=()=>Dat
  function tick(time){
   if(!active()){stop();return}
   latestTime=now();const remaining=Math.max(0,Math.ceil((deadline-latestTime)/1000));
-  if(!locked&&latestTime>=startsAt&&latestTime<deadline)countdownBeep('om'+deadline,remaining);
+  if(latestTime>=startsAt&&latestTime<deadline)countdownBeep('om'+deadline,remaining);
   clock.textContent=latestTime<startsAt?'Hazır ol…':remaining+' sn';arena.classList.toggle('urgent',remaining<=3&&!locked);clock.classList.toggle('urgent-text',remaining<=3&&!locked);
   rocks.forEach((b,i)=>{
    const width=Math.min(160,Math.max(95,arena.clientWidth*.32));b.style.width=width+'px';

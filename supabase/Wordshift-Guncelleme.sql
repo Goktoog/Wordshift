@@ -223,14 +223,13 @@ revoke all on function wordshift_private.score_winner(integer[]) from public,ano
 
 create or replace function wordshift_private.expire_rooms() returns void language plpgsql security definer set search_path='' as $$
 begin
- -- Losing contact with a spectator must not interrupt the remaining player's run.
- update wordshift_private.rooms set status='finished',lives=array[0,0],
-  winner=wordshift_private.score_winner(scores),reason='Kalan oyuncunun bağlantısı kesildi. Sonuç puanlara göre belirlendi.'
- where status='active' and mode='crossing' and 0=any(lives)
- and ((lives[1]>0 and seen[1]<now()-interval '30 seconds') or (lives[2]>0 and seen[2]<now()-interval '30 seconds'));
+ -- Finish crossing matches that were already in spectator mode before this update.
+ update wordshift_private.rooms set status='finished',reason='Üç can tükendi.',
+  winner=case when lives[1]=lives[2] then null when lives[1]=0 then 2 else 1 end
+ where status='active' and mode='crossing' and 0=any(lives);
  update wordshift_private.rooms set status='finished',reason='Oyuncu bağlantısı 30 saniye boyunca kurulamadı.',
  winner=case when seen[1]<now()-interval '30 seconds' and seen[2]<now()-interval '30 seconds' then null when seen[1]<now()-interval '30 seconds' then 2 else 1 end
- where status in ('active','placing') and not (mode='crossing' and 0=any(lives)) and (seen[1]<now()-interval '30 seconds' or seen[2]<now()-interval '30 seconds');
+ where status in ('active','placing') and (seen[1]<now()-interval '30 seconds' or seen[2]<now()-interval '30 seconds');
  update wordshift_private.rooms set status='finished',reason='Bekleme süresi doldu.' where status='waiting' and (created_at<now()-interval '10 minutes' or seen[1]<now()-interval '30 seconds');
  delete from wordshift_private.rooms where created_at<now()-interval '1 day';
 end $$;
@@ -274,7 +273,7 @@ begin
  perform wordshift_private.expire_rooms();
  update wordshift_private.rooms set status='finished',reason='Odanın süresi doldu.'
  where status='waiting' and (created_at<now()-interval '10 minutes' or seen[1]<now()-interval '30 seconds');
- select * into r from wordshift_private.rooms where who=any(players) and not spectator_left[array_position(players,who)] and status in ('waiting','placing','active') order by created_at desc limit 1 for update;
+ select * into r from wordshift_private.rooms where who=any(players) and status in ('waiting','placing','active') order by created_at desc limit 1 for update;
  if found then
   if r.status='waiting' or (select max(s) from unnest(r.seen) s)>now()-interval '30 seconds' then return r.id; end if;
   update wordshift_private.rooms set status='finished',reason='Bağlantı zaman aşımı.' where id=r.id;
@@ -405,6 +404,7 @@ returns wordshift_private.rooms language plpgsql set search_path='' as $$
 declare
  j integer; q jsonb; a jsonb; ok boolean; letter text; word text; missed integer;
  lane integer; travel numeric; collision boolean;
+ expiry_cutoff timestamptz:=t;
  duration interval:=case r.mode when 'detective' then interval '35 seconds' when 'crossing' then interval '20 seconds' else interval '10 seconds' end;
 begin
  if r.race_starts is null then
@@ -417,8 +417,14 @@ begin
    end if;
   end loop;
  end if;
+ -- If both deadlines passed between polls, stop at the first fatal timeout.
+ if r.mode='crossing' then
+  for j in 1..2 loop
+   if r.lives[j]=1 and not r.race_feedback[j] then expiry_cutoff:=least(expiry_cutoff,r.race_ends[j]);end if;
+  end loop;
+ end if;
  for j in 1..2 loop
-  if r.lives[j]=0 or t<r.race_ends[j] then continue;end if;
+  if r.lives[j]=0 or expiry_cutoff<r.race_ends[j] then continue;end if;
   if r.race_feedback[j] then
    r.race_rounds[j]:=r.race_rounds[j]+1;
    r.answers:=jsonb_set(r.answers,array[(j-1)::text],'null'::jsonb);
@@ -433,7 +439,7 @@ begin
   end if;
  end loop;
  q:=r.deck->(r.race_rounds[me]%jsonb_array_length(r.deck));
- if r.lives[me]>0 and (r.mode='crossing' or not (0=any(r.lives))) and not r.race_feedback[me] and token=r.race_rounds[me] and t>=r.race_starts[me] then
+ if r.lives[me]>0 and not (0=any(r.lives)) and not r.race_feedback[me] and token=r.race_rounds[me] and t>=r.race_starts[me] then
   if r.mode in ('tower','crossing') and action='answer' and r.answers->(me-1)='null'::jsonb then
    if value is null or value<0 or value>=jsonb_array_length(q->'options') then raise exception 'Geçersiz seçenek.';end if;
    ok:=q->'options'->>value=q->>'back';
@@ -474,10 +480,7 @@ begin
    if r.mode<>'detective' and (a->>'ok'='false' or a->>'collision'='true') then r.lives[me]:=greatest(0,r.lives[me]-1);end if;
   end if;
  end if;
- if r.mode='crossing' and r.lives=array[0,0] then
-  r.status:='finished';r.winner:=wordshift_private.score_winner(r.scores);
-  r.reason:=case when r.winner is null then 'İki oyuncunun da canları tükendi. Puanlar eşit.' else 'İki oyuncunun da canları tükendi. Yüksek puan kazandı.' end;
- elsif r.mode<>'crossing' and 0=any(r.lives) then
+ if 0=any(r.lives) then
   r.status:='finished';r.reason:=case when r.mode='detective' then 'Çöp adam tamamlandı.' else 'Üç can tükendi.' end;
   r.winner:=case when r.lives[1]=r.lives[2] then null when r.lives[1]=0 then 2 else 1 end;
  end if;
@@ -588,9 +591,8 @@ begin
  me:=array_position(r.players,who); other:=3-me;
  if action not in ('poll','leave','answer','pair','fleet','shot','sentence','buzz','avatar','letter','hop','stroke','clue','guess','offer','accept_offer','cancel_offer','decline_offer') then raise exception 'Geçersiz işlem.'; end if;
  if r.status='active' and r.mode='crossing' and 0=any(r.lives) then
-  for j in 1..2 loop
-   if r.lives[j]>0 and r.seen[j]<t-interval '30 seconds' then r.lives[j]:=0;end if;
-  end loop;
+  r.status:='finished';r.reason:='Üç can tükendi.';
+  r.winner:=case when r.lives[1]=r.lives[2] then null when r.lives[1]=0 then 2 else 1 end;
  elsif r.status in ('active','placing') and (r.seen[other]<t-interval '30 seconds' or r.seen[me]<t-interval '30 seconds') then
   r.status:='finished';r.reason:='Bağlantı 30 saniye boyunca kurulamadı.';
   r.winner:=case when r.seen[1]<t-interval '30 seconds' and r.seen[2]<t-interval '30 seconds' then null when r.seen[1]<t-interval '30 seconds' then 2 else 1 end;
@@ -598,9 +600,7 @@ begin
  r.seen[me]:=t;
  if r.status='waiting' and r.created_at<t-interval '10 minutes' then r.status:='finished';r.reason:='Bekleme süresi doldu.';end if;
  if r.status in ('active','placing') and r.mode not in ('tower','crossing','detective') and r.started_at<t-interval '15 minutes' then r.status:='finished';r.reason:='Maçın azami süresi doldu.';ending:=true;end if;
- if action='leave' and r.status='active' and r.mode='crossing' and 0=any(r.lives) then
-  r.spectator_left[me]:=true;r.lives[me]:=0;
- elsif action='leave' and r.status<>'finished' then r.status:='finished';r.winner:=case when cardinality(r.players)=2 then other else null end;r.reason:='Oyuncu odadan ayrıldı.';end if;
+ if action='leave' and r.status<>'finished' then r.status:='finished';r.winner:=case when cardinality(r.players)=2 then other else null end;r.reason:='Oyuncu odadan ayrıldı.';end if;
  if r.status='placing' and t>=r.deadline then r.status:='finished';r.reason:=case when r.mode='buzzer' then 'Maskot seçim süresi doldu.' else 'Filo yerleştirme süresi doldu.' end;r.winner:=case when r.ready[1] and not r.ready[2] then 1 when r.ready[2] and not r.ready[1] then 2 else null end;end if;
  if r.status='placing' and r.mode='buzzer' and action='avatar' and value between 0 and 6 and not r.ready[me] then
   r.avatars[me]:=value;r.ready[me]:=true;
@@ -905,7 +905,11 @@ begin
  if r.status<>'waiting' or not exists(select 1 from public.wordshift_follows f where (f.follower_id=r.players[1] and f.followee_id=who) or (f.followee_id=r.players[1] and f.follower_id=who))
  then raise exception 'Davet artık geçerli değil.';end if;
  pending_id:=wordshift_private.play_lobby(who,null,'resume');
- if pending_id is not null and pending_id<>room_key then raise exception 'Önce mevcut oyun odandan ayrıl.';end if;
+ if pending_id is not null and pending_id<>room_key then
+  update wordshift_private.rooms set status='finished',reason='Oda sahibi başka bir daveti kabul etti.'
+   where id=pending_id and status='waiting' and players=array[who];
+  if not found then raise exception 'Önce mevcut oyun odandan ayrıl.';end if;
+ end if;
  if wordshift_private.play_lobby(who,null,'join',r.mode,'[]','',r.code) is distinct from room_key then raise exception 'Oda artık açık değil.';end if;
  update wordshift_private.room_invites set status='accepted' where room_id=room_key and recipient=who;
  return to_jsonb(room_key);

@@ -5,6 +5,19 @@ export let soundEnabled = true;
 
 export function applyTheme(theme = localStorage.getItem('wordshift-theme') || 'dark') {
   document.body.dataset.theme = theme;
+  const button = $('theme');
+  if (button) {
+    button.textContent = theme === 'dark' ? '☀' : '☾';
+    button.title = theme === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç';
+    button.ariaLabel = button.title;
+  }
+  const select = $('themeSetting');
+  if (select) select.value = theme;
+}
+
+export function setTheme(theme, account) {
+  applyTheme(theme);
+  if (!account?.guest) localStorage.setItem('wordshift-theme', theme);
 }
 
 function applyMotion(mode) {
@@ -45,8 +58,5 @@ export function settings(account) {
     soundEnabled = sound.value === 'on';
     localStorage.setItem('wordshift-sound', sound.value);
   };
-  theme.onchange = () => {
-    applyTheme(theme.value);
-    if (!account.guest) localStorage.setItem('wordshift-theme', theme.value);
-  };
+  theme.onchange = () => setTheme(theme.value, account);
 }

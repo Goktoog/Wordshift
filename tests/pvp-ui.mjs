@@ -67,9 +67,14 @@ await settle();
 assert.deepEqual(roomCalls.slice(startLetters).filter(x=>x.action==='letter').map(x=>x.extra),['b','c']);
 reply={...base('crossing'),lanes:[1,0],answer:{ok:true}};openOnline(null,'crossing');await settle();
 assert.equal($('crossingGo').hidden,false);$('crossingGo').click();await settle();assert.equal(roomCalls.at(-1).action,'hop');
-reply={...base('crossing'),lives:[0,1],scores:[300,0],lanes:[0,0]};await advanceUI();
-assert.equal($('crossingPrompt').hidden,true);assert.equal($('crossingGo').hidden,true);
-assert.equal($('pvpClock').hidden,true);assert.match($('arcadeNote').textContent,/izliyorsun/);
+reply={...base('crossing','finished'),winner:2,lives:[0,1],scores:[300,0],reason:'Üç can tükendi.'};await advanceUI();
+assert.equal($('crossingGo'),null);assert.equal($('pvpClock'),null);assert.match($('pvpStage').textContent,/Üç can tükendi/);
+reply=base('runner','waiting');openOnline();await settle();
+const beforeLeave=roomCalls.length;document.querySelector('.home-brand').click();await settle();assert.equal(state.page,'home');
+assert.equal(roomCalls.slice(beforeLeave).filter(x=>x.action==='leave').length,1);
+reply=base('runner');openOnline();await settle();
+const beforePanel=roomCalls.length;document.querySelector('[data-page="settings"]').click();await settle();
+assert.equal(state.page,'settings');assert.equal(roomCalls.slice(beforePanel).filter(x=>x.action==='leave').length,1);
 // Private history safely renders details and links opponents through the existing people route.
 go('home');$('view').innerHTML='<section id="historyTest"></section>';mountMatchHistory($('historyTest'));await settle();assert.match($('historyTest').textContent,/Kazandın/);assert.match($('historyTest').textContent,/200 : 100/);assert.equal($('historyTest').querySelector('b'),null);assert.match($('historyTest').textContent,/1 dk 30 sn/);
 state.setUser({...account,guest:true});resume=null;openOnline();await settle();assert.equal($('onlineMode').options.length,modes.length);assert.ok($('quickMatch'));

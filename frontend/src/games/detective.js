@@ -1,3 +1,4 @@
+import {sound} from '../ui/feedback.js';
 import {gallows} from './gallows.js';
 import {bindDetectiveInput} from './detective-input.js';
 import {runOver} from './short-run.js';
@@ -53,7 +54,7 @@ export function detective() {
     ended=solved||s.lives===0;
     draw(ended);
     const note=$('detectiveFeedback');
-    if(!ended){note.textContent=found?'Harf açıldı.':'Bu harf kelimede yok.';return}
+    if(!ended){sound(found);note.textContent=found?'Harf açıldı.':'Bu harf kelimede yok.';return}
     record(item,solved);
     if(solved)s.score++;draw(true);
     note.textContent=(solved?'Kelimeyi çözdün! ':'Doğru kelime: ')+item.front;

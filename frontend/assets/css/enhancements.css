@@ -338,3 +338,12 @@
 .fleet-square{position:relative;min-width:0}
 .fleet-square>button:first-child{width:100%;display:grid;place-items:center}
 .board .hull-rotate{position:absolute;right:0;top:0;width:26px;height:26px;line-height:1;background:var(--accent);color:#172130;border-radius:50%;font-weight:bold}
+
+.sidebar .home-brand{display:block;background:transparent;text-align:left;color:var(--text);line-height:inherit;text-decoration:none;cursor:pointer}
+.sidebar .home-brand:hover,.sidebar .home-brand:focus-visible{text-decoration:underline;text-underline-offset:.18em}
+.sidebar .profile-nav-icon{vertical-align:middle;flex:none}
+@media(max-width:800px){
+ .sidebar .home-brand{display:inline-block;flex:none;padding:6px 10px}
+ .sidebar .sidebar-bottom{display:contents}
+ .sidebar-bottom .nav:not([data-page="settings"]){display:none}
+}

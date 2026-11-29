@@ -1,3 +1,4 @@
+import {sound} from '../ui/feedback.js';
 import { motion } from '../features/settings.js';
 import {bindDetectiveInput} from './detective-input.js';
 import {escape} from '../core/utils.js';
@@ -34,7 +35,14 @@ export function mountArcade(host,initial,send,now){
  async function submit(action,value,extra,token=round){
   if(sending||stopped)return;
   sending=true;update(state);
-  try{await send(action,value,extra,token)}finally{sending=false;if(!stopped)update(state)}
+  const before=state;
+  try{
+   const result=await send(action,value,extra,token);
+   if(!result||result.round!==token)return;
+   if(action==='letter'&&result.letters?.includes(extra)&&!before.letters.includes(extra))sound(result.lives[result.me-1]===before.lives[before.me-1]);
+   if(action==='answer'&&result.answer&&!before.answer)sound(result.answer.ok);
+   if(action==='hop'&&result.answer?.hopAt&&!before.answer?.hopAt)sound(!result.answer.collision);
+  }finally{sending=false;if(!stopped)update(state)}
  }
  function bindChoices(token){
   for(const button of choiceButtons)button.onclick=()=>submit('answer',Number(button.dataset.choice),null,token);
@@ -122,8 +130,7 @@ export function mountArcade(host,initial,send,now){
    bindChoices(next.round);animated=false;
   }
   state=next;const a=state.answer,me=state.me-1,other=1-me;
-  const spectator=mode==='crossing'&&state.lives[me]===0;
-  const open=!spectator&&state.phase==='question'&&now()>=Date.parse(state.startsAt)&&now()<Date.parse(state.deadline);
+  const open=state.phase==='question'&&now()>=Date.parse(state.startsAt)&&now()<Date.parse(state.deadline);
   const disabled=!open||sending;
   for(const b of choiceButtons)b.disabled=disabled||!!a;
   let message='';
@@ -139,11 +146,9 @@ export function mountArcade(host,initial,send,now){
    for(const [ch,b] of letters)b.disabled=disabled||!!a||state.letters.includes(ch);
   }else{
    by('arcadeProgress').textContent=`Geçilen şerit: ${state.scores[me]/100} · Rakibin: ${state.scores[other]/100}`;
-   by('crossingPrompt').hidden=spectator;
    by('crossingGo').hidden=!open||!a?.ok||!!a.hopAt;by('crossingGo').disabled=sending;
    if(a?.ok)message=a.hopAt?(a.collision?'Araca çarptın. Kaldırıma döndün.':'Güvenle geçtin!'):open?'Geçiş hakkı senin. Trafiği izle.':'Geçiş süresi doldu.';
   }
-  if(spectator)message='Canların bitti. Rakibini izliyorsun. Sonuç iki oyuncunun da puanıyla belirlenecek.';
   if(by('arcadeNote').textContent!==message)by('arcadeNote').textContent=message;
  }
  update(initial);

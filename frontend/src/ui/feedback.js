@@ -22,14 +22,23 @@ export function bonkSound(){tone(220,0,.12,.12,'triangle');tone(530,.03,.30,.08,
 export function beep(){tone(1040,0,.13,.09,'triangle')}
 // "Dın dın dın": a match was found.
 export function matchFoundSound(){[0,.24,.48].forEach(d=>tone(880,d,.17,.13,'sine'))}
-let lastBeep='';
+let countdownId=null;
+const playedSeconds=new Set();
 // Call on every timer tick: plays one beep per whole second left (3, 2, 1) for the given timer id.
 export function countdownBeep(id,secondsLeft){
  if(!(secondsLeft>=1&&secondsLeft<=3))return;
- const key=id+':'+secondsLeft;if(key===lastBeep)return;lastBeep=key;beep();
+ if(id!==countdownId){countdownId=id;playedSeconds.clear()}
+ if(playedSeconds.has(secondsLeft))return;
+ playedSeconds.add(secondsLeft);beep();
 }
 
 export function inviteSound(){tone(587,0,.15,.07);tone(784,.16,.23,.08)}
 export function declineSound(){tone(392,0,.14,.06);tone(294,.13,.2,.06)}
 
 export function explosionSound(){if(!soundEnabled)return;try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.type='sawtooth';o.frequency.setValueAtTime(100,c.currentTime);o.frequency.exponentialRampToValueAtTime(25,c.currentTime+.18);g.gain.setValueAtTime(.035,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.2);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.22);o.onended=()=>c.close()}catch{}}
+
+export function guessSound(hint){
+ if(hint==='Doğru!'){sound(true);return}
+ if(hint==='Tekrar dene.'){sound(false);return}
+ tone(440,0,.14,.08);tone(554,.15,.17,.08);
+}

@@ -13,14 +13,14 @@ const bank=level=>starterSets.find(s=>s.id==='starter-'+level.toLowerCase());
 const words=level=>[...new Map(bank(level).items.filter(x=>x.type==='word').map(x=>[x.front.trim().toLowerCase(),x])).values()];
 const first=new Date(2026,10,26),second=new Date(2026,10,27),third=new Date(2026,10,28);
 const student={level:'A1'},a1=words('A1'),p=levelProgress(student,first);
-assert.equal(p.total,852);assert.equal(p.required,639);
+assert.equal(p.total,a1.length);assert.equal(p.required,Math.ceil(a1.length*.75));
 for(const word of a1.slice(0,p.required)){
  logAnswer(student,word,true,'card',first);logAnswer(student,word,true,'card',first);
 }
 assert.equal(levelProgress(student).learned,0);
 for(const word of a1.slice(0,p.required-1))logAnswer(student,word,true,'card',second);
-assert.equal(levelProgress(student).learned,638);assert.equal(student.level,'A1');
-logAnswer(student,a1[0],false,'card',second);assert.equal(levelProgress(student).learned,637);
+assert.equal(levelProgress(student).learned,p.required-1);assert.equal(student.level,'A1');
+logAnswer(student,a1[0],false,'card',second);assert.equal(levelProgress(student).learned,p.required-2);
 logAnswer(student,a1[0],true,'card',second);
 logAnswer(student,a1[p.required-1],true,'card',second);assert.equal(student.level,'A1');
 const promoted=logAnswer(student,{...a1[0],id:'personal-copy'},true,'card',third);
@@ -65,7 +65,8 @@ assert.ok((await invite('resend',id,b)).seconds>0);
 await db.exec('reset role');await db.query("update wordshift_private.room_invites set created_at=now()-interval '11 seconds' where room_id=$1",[id]);
 await as(a);assert.equal((await invite('resend',id,b)).status,'pending');
 await as(b);assert.equal((await invite('inbox'))[0].room,id);await as(a);await room(id,'leave');
-const current=await create();await invite('send',current,b);await as(b);assert.equal(await invite('accept',current),current);
+const current=await create();await invite('send',current,b);await as(b);const mine=await create();await invite('send',mine,a);assert.equal(await invite('accept',current),current);
+assert.equal((await room(mine)).status,'finished');
 assert.equal((await room(current)).status,'active');assert.equal((await room(current)).secret,undefined);
 await as(a);assert.equal((await room(current)).secret,'train');await room(current,'leave');
 const offer=(await room(current,'offer',{mode:'draw',words:[],title:'Çiz'})).offer;
