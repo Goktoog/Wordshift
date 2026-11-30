@@ -1,4 +1,4 @@
--- Sorgu adı: Wordshift | Sohbet onarımı ve görseller
+-- Sorgu adı: Wordshift | Sohbet, GIF ve silme v14
 -- Önceki arkadaşlar ve özel mesajlar kurulumunun üzerine çalıştırılır.
 begin;
 
@@ -11,11 +11,59 @@ returns boolean language sql stable security definer set search_path='' as $$
  select wordshift_private.can_message(wordshift_private.messaging_user(),peer);
 $$;
 
+alter table wordshift_private.messages
+ add column if not exists hidden_sender boolean not null default false,
+ add column if not exists hidden_recipient boolean not null default false,
+ add column if not exists gif_key text,
+ add column if not exists has_caption boolean;
+
+create or replace function public.wordshift_delete_message(message_key bigint, for_everyone boolean)
+returns void language plpgsql security definer set search_path='' as $$
+declare who uuid:=wordshift_private.messaging_user();
+begin
+ if for_everyone then
+  -- Preserve the request key so an old send retry cannot restore a removed message.
+  update wordshift_private.messages set hidden_sender=true,hidden_recipient=true,body='·',gif_key=null,has_caption=false
+   where id=message_key and sender=who;
+  if not found then raise exception 'Yalnızca kendi mesajlarını herkesten silebilirsin.';end if;
+  delete from wordshift_private.message_images where message_id=message_key;
+ else
+  update wordshift_private.messages set hidden_sender=hidden_sender or sender=who,
+   hidden_recipient=hidden_recipient or recipient=who where id=message_key and who in (sender,recipient);
+ end if;
+end $$;
+
+create or replace function public.wordshift_clear_chat(peer uuid)
+returns void language plpgsql security definer set search_path='' as $$
+declare who uuid:=wordshift_private.messaging_user();
+begin
+ update wordshift_private.messages set hidden_sender=hidden_sender or sender=who,
+  hidden_recipient=hidden_recipient or recipient=who
+ where (sender=who and recipient=peer and not hidden_sender) or (recipient=who and sender=peer and not hidden_recipient);
+end $$;
+
+create or replace function public.wordshift_send_gif(peer uuid,message_body text,request_key uuid,gif_id text)
+returns void language plpgsql security definer set search_path='' as $$
+declare who uuid:=wordshift_private.messaging_user(); caption text:=trim(coalesce(message_body,''));
+begin
+ if peer is null or not wordshift_private.can_message(who,peer) then raise exception 'Mesaj göndermek için karşılıklı takip gerekir.';end if;
+ if gif_id is null or gif_id not in ('cheer','love','wow','wink','sleep','laugh','cool','party') or
+  request_key is null or char_length(caption)>2000 then raise exception 'Geçersiz GIF veya açıklama.';end if;
+ insert into wordshift_private.messages(sender,recipient,request_id,body,gif_key,has_caption)
+ values(who,peer,request_key,coalesce(nullif(caption,''),'GIF'),gif_id,caption<>'') on conflict(sender,request_id) do nothing;
+ if not found and not exists(select 1 from wordshift_private.messages m where m.sender=who and m.recipient=peer
+  and m.request_id=request_key and m.gif_key=gif_id and m.body=coalesce(nullif(caption,''),'GIF') and m.has_caption=(caption<>''))
+ then raise exception 'Gönderim kimliği daha önce kullanıldı.';end if;
+end $$;
+
+revoke all on function public.wordshift_delete_message(bigint,boolean),public.wordshift_clear_chat(uuid),public.wordshift_send_gif(uuid,text,uuid,text) from public,anon;
+grant execute on function public.wordshift_delete_message(bigint,boolean),public.wordshift_clear_chat(uuid),public.wordshift_send_gif(uuid,text,uuid,text) to authenticated;
+
 create or replace function public.wordshift_unread_count()
 returns bigint language plpgsql stable security definer set search_path='' as $$
 declare who uuid:=wordshift_private.messaging_user();
 begin
- return (select count(*) from wordshift_private.messages m where m.recipient=who and m.read_at is null);
+ return (select count(*) from wordshift_private.messages m where m.recipient=who and not m.hidden_recipient and m.read_at is null);
 end $$;
 
 create or replace function public.wordshift_mark_read(peer uuid,message_ids bigint[])
@@ -58,7 +106,7 @@ begin
  if kind is null then raise exception 'JPG, PNG, WebP veya GIF seç.';end if;
  if content='' then content:=case when kind='image/gif' then 'GIF' else 'Görsel' end;end if;
 
- insert into wordshift_private.messages(sender,recipient,body,request_id) values(who,peer,content,request_key)
+ insert into wordshift_private.messages(sender,recipient,body,request_id,has_caption) values(who,peer,content,request_key,trim(coalesce(message_body,''))<>'')
  on conflict(sender,request_id) do nothing returning id into mid;
  if mid is not null then
   insert into wordshift_private.message_images(message_id,mime,bytes) values(mid,kind,payload);
@@ -73,7 +121,7 @@ declare who uuid:=wordshift_private.messaging_user();
 begin
  return (select replace(encode(i.bytes,'base64'),chr(10),'')
   from wordshift_private.messages m join wordshift_private.message_images i on i.message_id=m.id
-  where m.id=message_key and who in (m.sender,m.recipient));
+  where m.id=message_key and ((m.sender=who and not m.hidden_sender) or (m.recipient=who and not m.hidden_recipient)));
 end $$;
 
 revoke all on function public.wordshift_send_image(uuid,text,uuid,text),public.wordshift_message_image(bigint) from public,anon;
@@ -88,7 +136,7 @@ begin
  then raise exception 'Mesaj 1 ile 2000 karakter arasında olmalı.';end if;
  insert into wordshift_private.messages(sender,recipient,body,request_id) values(who,peer,content,request_key)
  on conflict(sender,request_id) do nothing;
- if not found and not exists(select 1 from wordshift_private.messages m where m.sender=who and m.request_id=request_key and m.recipient=peer and m.body=content and not exists(select 1 from wordshift_private.message_images i where i.message_id=m.id))
+ if not found and not exists(select 1 from wordshift_private.messages m where m.sender=who and m.request_id=request_key and m.recipient=peer and m.body=content and m.gif_key is null and not exists(select 1 from wordshift_private.message_images i where i.message_id=m.id))
  then raise exception 'Bu gönderim kimliği başka bir mesaja ait.';end if;
 end $$;
 
@@ -96,12 +144,24 @@ create or replace function public.wordshift_message_thread(peer uuid, before_id 
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare who uuid:=wordshift_private.messaging_user(); allowed boolean:=wordshift_private.can_message(who,peer); items jsonb;
 begin
- select coalesce(jsonb_agg(jsonb_build_object('id',m.id::text,'mine',m.sender=who,'unread',m.recipient=who and m.read_at is null,'body',m.body,'time',m.sent_at,'mediaType',i.mime) order by m.id),'[]'::jsonb)
+ select coalesce(jsonb_agg(jsonb_build_object('id',m.id::text,'mine',m.sender=who,'unread',m.recipient=who and m.read_at is null,'body',m.body,'time',m.sent_at,'mediaType',case when m.gif_key is not null then 'image/gif' else i.mime end,'gifKey',m.gif_key,'hasCaption',coalesce(m.has_caption,case when i.mime='image/gif' then m.body<>'GIF' when i.mime is not null then m.body<>'Görsel' else true end)) order by m.id),'[]'::jsonb)
  into items from (select x.* from wordshift_private.messages x
-  where ((x.sender=who and x.recipient=peer) or (x.sender=peer and x.recipient=who))
+  where ((x.sender=who and x.recipient=peer and not x.hidden_sender) or (x.sender=peer and x.recipient=who and not x.hidden_recipient))
   and (before_id is null or x.id<before_id) order by x.id desc limit 50) m
  left join wordshift_private.message_images i on i.message_id=m.id;
  return jsonb_build_object('name',(select p.name from public.wordshift_profiles p where p.user_id=peer),'canSend',allowed,'items',items);
 end $$;
+create or replace function public.wordshift_conversations(page_offset integer default 0)
+returns table(peer uuid,name text,preview text,sent_at timestamptz) language plpgsql stable security definer set search_path='' as $$
+declare who uuid:=wordshift_private.messaging_user();
+begin
+ return query with mine as (
+  select m.id,m.recipient partner,m.body,m.sent_at from wordshift_private.messages m where m.sender=who and not m.hidden_sender
+  union all select m.id,m.sender,m.body,m.sent_at from wordshift_private.messages m where m.recipient=who and not m.hidden_recipient
+ ), latest as (select distinct on (partner) * from mine order by partner,id desc)
+ select l.partner,coalesce(p.name,'Kullanıcı'),left(l.body,90),l.sent_at from latest l
+ left join public.wordshift_profiles p on p.user_id=l.partner order by l.id desc limit 50 offset greatest(0,page_offset);
+end $$;
+
 notify pgrst, 'reload schema';
 commit;

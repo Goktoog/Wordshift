@@ -1,6 +1,6 @@
 import { $, escape, uid } from '../core/utils.js';
 import { user } from '../core/state.js';
-import { contacts, conversations, messageThread, sendMessage, sendChatImage, unreadCount, markRead, profilePhotos } from '../services/social.js';
+import { contacts, conversations, messageThread, sendMessage, sendChatImage, sendCatalogGif, deleteChatMessage, clearChat, unreadCount, markRead, profilePhotos } from '../services/social.js';
 
 import { attachmentTools, attachmentButtons, bindAttachments, imageLoader } from './chat-media.js';
 
@@ -189,7 +189,7 @@ function inbox(host, alive, open) {
 
 function thread(host, peer, alive, open, signal) {
   host.className = 'dm-thread';
-  host.innerHTML = '<div class="dm-thread-head"><button data-inbox aria-label="Sohbetlere dön">←</button><h1>Sohbet</h1></div><div class="actions"><button data-older hidden>Önceki mesajlar</button><button data-newer hidden>Daha yeni mesajlar</button></div>'+
+  host.innerHTML = '<div class="dm-thread-head"><button data-inbox aria-label="Sohbetlere dön">←</button><h1>Sohbet</h1><button type="button" data-clear aria-label="Sohbeti kendimden sil" title="Sohbeti kendimden sil"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button></div><div class="actions"><button data-older hidden>Önceki mesajlar</button><button data-newer hidden>Daha yeni mesajlar</button></div>'+
     '<ol class="dm-history" aria-label="Mesaj geçmişi"></ol><p data-status role="status"></p>'+
     attachmentTools+'<form class="dm-compose" hidden>'+attachmentButtons+'<textarea required aria-label="Mesajın" placeholder="Mesaj yaz…" maxlength="2000" rows="1"></textarea><button class="dm-send" aria-label="Gönder">'+sendIcon+'</button></form><p data-error role="alert"></p>';
   const list = host.querySelector('ol'), form = host.querySelector('form'), input = form.querySelector('textarea');
@@ -201,8 +201,29 @@ function thread(host, peer, alive, open, signal) {
   const cursors = [null];
   let first, version = 0, busy = false, sending = false, draft, draftFile, requestKey, signature;
   host.querySelector('[data-inbox]').onclick = () => open();
+  host.querySelector('[data-clear]').onclick = async () => {
+    if (!confirm('Bu sohbetin mevcut mesajları yalnızca senden silinsin mi?')) return;
+    try { await clearChat(peer); if (alive()) {void refreshBadge?.(); open();} }
+    catch(e) { if(alive())error.textContent=e.message; }
+  };
+  function messageActions(row,m) {
+    const actions=document.createElement('details'); actions.className='dm-message-actions';
+    actions.innerHTML='<summary aria-label="Mesaj seçenekleri">⋯</summary><div><button type="button">Kendimden sil</button>'+
+      (m.mine?'<button type="button" data-everyone>Herkesten sil</button>':'')+'</div>';
+    actions.querySelectorAll('button').forEach(button=>button.onclick=async()=>{
+      const everyone=button.hasAttribute('data-everyone');
+      if(!confirm(everyone?'Bu mesaj her iki kişiden de silinsin mi?':'Bu mesaj yalnızca senden silinsin mi?'))return;
+      button.disabled=true;
+      try {
+        await deleteChatMessage(m.id,everyone);
+        if(alive()){await load();void refreshBadge?.();}
+      } catch(e){if(alive())error.textContent=e.message;}
+      finally {button.disabled=false;}
+    });
+    row.append(actions);
+  }
   async function load(background = false) {
-    if (background && (busy || cursors.length > 1)) return;
+    if (background && busy) return;
     const ticket = ++version;
     busy = true;
     try {
@@ -228,8 +249,10 @@ function thread(host, peer, alive, open, signal) {
         if (!row) {
           row = document.createElement('li'); row.dataset.id = m.id;
           row.className = m.mine ? 'dm-mine' : 'dm-theirs';
-          row.innerHTML = '<small>'+escape(m.mine?'Sen':data.name || 'Kullanıcı')+' · '+escape(formatTime(m.time))+'</small><div>'+escape(m.body)+'</div>';
-          media.add(row,m);
+          const defaultLabel=m.mediaType==='image/gif'?'GIF':'Görsel';
+          const showText=!m.mediaType || (m.hasCaption ?? (m.body!==defaultLabel));
+          row.innerHTML = '<small>'+escape(m.mine?'Sen':data.name || 'Kullanıcı')+' · '+escape(formatTime(m.time))+'</small>'+(showText?'<div>'+escape(m.body)+'</div>':'');
+          media.add(row,m);messageActions(row,m);
         }
         if (list.children[index] !== row) list.insertBefore(row,list.children[index] || null);
       });
@@ -253,7 +276,8 @@ function thread(host, peer, alive, open, signal) {
     error.textContent = ''; sending = true; submit.disabled = true;
     attachments.closePalette();
     try {
-      if (file) await sendChatImage(peer, body, requestKey, file.base64);
+      if (file?.gifKey) await sendCatalogGif(peer,body,requestKey,file.gifKey);
+      else if (file) await sendChatImage(peer, body, requestKey, file.base64);
       else await sendMessage(peer, body, requestKey);
       if (!alive()) return;
       if (input.value.trim() === body) input.value = '';

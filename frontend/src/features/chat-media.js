@@ -1,3 +1,4 @@
+import { mountPicker, gifPath } from './chat-picker.js';
 import { readChatImage } from '../services/social.js';
 
 const maxBytes = 4 * 1024 * 1024;
@@ -5,17 +6,9 @@ const types = ['image/jpeg','image/png','image/webp','image/gif'];
 const smile = '<circle cx="12" cy="12" r="9"/><path d="M8 14a4.5 4.5 0 0 0 8 0M9 9h.01M15 9h.01"/>';
 const picture = '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/>';
 const toolIcon = path => '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
-const emoji = [
-  ['😀','Gülümseme'],['😂','Kahkaha'],['🥰','Sevgi'],['😊','Mutlu'],['😉','Göz kırpma'],['😎','Güneş gözlüğü'],
-  ['🤔','Düşünceli'],['😅','Terli gülümseme'],['🥳','Kutlama'],['😮','Şaşırma'],['😢','Üzgün'],['😭','Ağlama'],
-  ['❤️','Kalp'],['💛','Sarı kalp'],['🔥','Ateş'],['✨','Parıltı'],['🎉','Konfeti'],['🏆','Kupa'],
-  ['👍','Beğeni'],['👎','Beğenmedim'],['👏','Alkış'],['🙌','Yaşasın'],['👋','Selam'],['🤝','El sıkışma'],
-  ['💪','Güç'],['🎮','Oyun'],['🚀','Roket'],['💯','Yüz puan'],['✅','Onay'],['👀','Gözler']
-];
-
 export const attachmentTools =
-  '<div class="dm-extras" hidden><div class="dm-emojis" role="group" aria-label="Emoji seç" hidden></div>'+
-  '<div class="dm-attachment" hidden><img alt="Gönderilecek görsel"><span></span><button type="button" data-remove aria-label="Görseli kaldır">×</button></div></div>';
+  '<div class="dm-extras" hidden><div class="dm-picker" role="group" aria-label="Emoji ve GIF seç" hidden></div>'+
+  '<div class="dm-attachment" hidden><img alt="Gönderilecek görsel"><button type="button" data-remove aria-label="Görseli kaldır">×</button></div></div>';
 export const attachmentButtons =
   '<input type="file" data-file accept="image/jpeg,image/png,image/webp,image/gif" hidden>'+
   '<button type="button" class="dm-tool" data-emoji title="Emoji seç" aria-label="Emoji seç" aria-expanded="false">'+toolIcon(smile)+'</button>'+
@@ -31,7 +24,7 @@ function imageType(bytes) {
 }
 
 export function bindAttachments(host, form, input, error, alive) {
-  const extras = host.querySelector('.dm-extras'), palette = extras.querySelector('.dm-emojis');
+  const extras = host.querySelector('.dm-extras'), palette = extras.querySelector('.dm-picker');
   const chip = extras.querySelector('.dm-attachment'), preview = chip.querySelector('img');
   const picker = form.querySelector('[data-file]'), toggle = form.querySelector('[data-emoji]');
   let attachment = null, pending = false, version = 0;
@@ -45,19 +38,20 @@ export function bindAttachments(host, form, input, error, alive) {
     preview.removeAttribute('src'); picker.value = ''; paint();
   }
   function togglePalette(show) { palette.hidden = !show; paint(); }
-  for (const [symbol,label] of emoji) {
-    const button = document.createElement('button');
-    button.type = 'button'; button.textContent = symbol; button.title = label; button.setAttribute('aria-label',label);
-    button.onclick = () => {
-      const start = input.selectionStart, end = input.selectionEnd;
-      if (input.value.length - (end-start) + symbol.length > input.maxLength) {
-        error.textContent = 'Mesaj en fazla 2000 karakter olabilir.'; return;
-      }
-      input.setRangeText(symbol, start, end, 'end'); togglePalette(false); input.focus();
-    };
-    palette.append(button);
-  }
-  toggle.onclick = () => { togglePalette(palette.hidden); if (!palette.hidden) palette.firstElementChild.focus(); };
+  const resetPicker = mountPicker(palette, symbol => {
+    const start = input.selectionStart, end = input.selectionEnd;
+    if (input.value.length - (end-start) + symbol.length > input.maxLength) {
+      error.textContent = 'Mesaj en fazla 2000 karakter olabilir.'; return;
+    }
+    input.setRangeText(symbol, start, end, 'end'); togglePalette(false); input.focus();
+  }, key => {
+    reset(); attachment = {gifKey:key}; preview.src = gifPath(key);
+    chip.hidden = false; togglePalette(false); error.textContent=''; input.focus();
+  });
+  toggle.onclick = () => {
+    if (palette.hidden) {resetPicker(); togglePalette(true);palette.querySelector('[data-kind]').focus();}
+    else togglePalette(false);
+  };
   palette.onkeydown = e => { if (e.key==='Escape') { e.stopPropagation(); togglePalette(false); toggle.focus(); } };
   async function select(file) {
     reset(); const ticket = version;
@@ -76,7 +70,6 @@ export function bindAttachments(host, form, input, error, alive) {
       try { await check.decode(); } catch { throw Error('Bu görsel açılamadı. Başka bir dosya seç.'); }
       if (!alive() || version!==ticket) return;
       attachment = {base64, mime}; preview.src = src; chip.hidden = false;
-      chip.querySelector('span').textContent = mime==='image/gif'?'GIF':'Görsel';
       paint(); input.focus();
     } catch (e) { if (alive() && version===ticket) error.textContent = e.message; }
     finally { if (version===ticket) pending = false; }
@@ -97,6 +90,18 @@ export function bindAttachments(host, form, input, error, alive) {
 
 // Track only the current page of bubbles. Each image is loaded on first visibility.
 export function imageLoader(list, alive) {
+  let viewer, sourceFrame;
+  function expand(frame, img) {
+    viewer?.close();
+    const dialog=document.createElement('dialog');
+    dialog.className='dm-lightbox'; dialog.setAttribute('aria-label','Büyük görsel');
+    dialog.innerHTML='<button type="button" aria-label="Görseli kapat">×</button>';
+    const large=img.cloneNode(false);large.onerror=null;dialog.append(large);
+    dialog.querySelector('button').onclick=()=>dialog.close();
+    dialog.onclick=e=>{if(e.target===dialog)dialog.close();};
+    dialog.onclose=()=>{dialog.remove();if(viewer===dialog){viewer=null;sourceFrame=null;}};
+    document.body.append(dialog);viewer=dialog;sourceFrame=frame;dialog.showModal();
+  }
   async function load(frame) {
     if (!alive() || !frame.isConnected) return;
     frame.textContent = 'Görsel yükleniyor…';
@@ -107,13 +112,15 @@ export function imageLoader(list, alive) {
       frame.replaceChildren(retry);
     }
     try {
-      const data = await readChatImage(frame.dataset.image);
+      const path = gifPath(frame.dataset.gif);
+      const data = path ? null : await readChatImage(frame.dataset.image);
       if (!alive() || !frame.isConnected) return;
-      if (!data) { failed(); return; }
+      if (!path && !data) { failed(); return; }
       const img = document.createElement('img');
       img.alt = frame.dataset.mime==='image/gif'?'Gönderilen GIF':'Gönderilen görsel';
-      img.onerror = failed; img.src = 'data:'+frame.dataset.mime+';base64,'+data;
-      frame.replaceChildren(img);
+      img.onerror = failed; img.src = path || 'data:'+frame.dataset.mime+';base64,'+data;
+      const zoom=document.createElement('button');zoom.type='button';zoom.setAttribute('aria-label','Görseli büyüt');
+      zoom.append(img);zoom.onclick=()=>expand(frame,img);frame.replaceChildren(zoom);
     } catch { failed(); }
   }
   const observer = window.IntersectionObserver ? new IntersectionObserver(entries => {
@@ -123,11 +130,11 @@ export function imageLoader(list, alive) {
     add(row,m) {
       if (!types.includes(m.mediaType)) return;
       const frame = document.createElement('div');
-      frame.className = 'dm-image'; frame.dataset.image = m.id; frame.dataset.mime = m.mediaType;
+      frame.className = 'dm-image'; frame.dataset.image = m.id; frame.dataset.mime = m.mediaType;frame.dataset.gif=m.gifKey||'';
       row.append(frame);
       if (observer) observer.observe(frame); else queueMicrotask(() => void load(frame));
     },
-    remove(row){const frame=row.querySelector('.dm-image');if(frame)observer?.unobserve(frame);},
-    stop(){observer?.disconnect();}
+    remove(row){const frame=row.querySelector('.dm-image');if(frame){observer?.unobserve(frame);if(sourceFrame===frame)viewer?.close();}},
+    stop(){observer?.disconnect();viewer?.close();}
   };
 }

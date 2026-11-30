@@ -6,6 +6,8 @@ export function socialError(error) {
 async function rpc(name, args) {
   const c = await client();
   const {data, error} = await c.rpc(name, args);
+  if (error && ['PGRST202','42883','42703'].includes(error.code) && ['wordshift_delete_message','wordshift_clear_chat','wordshift_send_gif'].includes(name))
+    throw Error('Sohbet güncellemesi gerekli. Site yöneticisi güncel supabase/chat-media.sql dosyasını çalıştırmalı.');
   if (error?.code==='42703' && /\bread_at\b/.test(error.message) &&
       ['wordshift_message_thread','wordshift_unread_count','wordshift_mark_read'].includes(name))
     throw Error('Mesajların okunma alanı eksik. Site yöneticisi Supabase SQL Editor’da güncel supabase/chat-media.sql dosyasını çalıştırmalı.');
@@ -43,3 +45,7 @@ export async function profilePhotos(ids) {
 
 export const sendChatImage = (peer, body, key, base64) => rpc('wordshift_send_image', {peer, message_body: body, request_key: key, image_base64: base64});
 export const readChatImage = id => rpc('wordshift_message_image', {message_key: id});
+
+export const sendCatalogGif = (peer,body,key,gif) => rpc('wordshift_send_gif',{peer,message_body:body,request_key:key,gif_id:gif});
+export const deleteChatMessage = (id,everyone) => rpc('wordshift_delete_message',{message_key:id,for_everyone:everyone});
+export const clearChat = peer => rpc('wordshift_clear_chat',{peer});

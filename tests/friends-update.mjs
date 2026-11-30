@@ -154,6 +154,21 @@ await as(c);assert.equal(await imageData(imageId),null);
 await as(b);await db.query('select public.wordshift_unfollow($1)',[a]);assert.equal(await imageData(imageId),gif);
 await assert.rejects(()=>sendImage(a),/karşılıklı/);await assert.rejects(()=>db.query('select * from wordshift_private.message_images'));
 await as(null);await assert.rejects(()=>imageData(imageId));await assert.rejects(()=>sendImage(a));
+// Hiding is per participant. Only the sender can erase a message for everyone.
+const removeMessage=(id,both)=>db.query('select public.wordshift_delete_message($1,$2)',[id,both]);
+const clearConversation=peer=>db.query('select public.wordshift_clear_chat($1)',[peer]);
+const catalog=(peer,key,gifId='wink')=>db.query("select public.wordshift_send_gif($1,'',$2,$3)",[peer,key,gifId]);
+await as(b);await assert.rejects(()=>removeMessage(imageId,true));await removeMessage(imageId,false);
+assert.equal(await imageData(imageId),null);assert.ok(!(await thread(a)).items.some(m=>m.id===imageId));
+await as(a);assert.equal(await imageData(imageId),gif);await removeMessage(imageId,true);assert.equal(await imageData(imageId),null);
+await as(b);await assert.rejects(()=>catalog(a,crypto.randomUUID()),/karşılıklı/);await db.query('select public.wordshift_follow($1)',[a]);
+const gifKey=crypto.randomUUID();await catalog(a,gifKey);await catalog(a,gifKey);
+const stickers=(await thread(a)).items.filter(m=>m.gifKey==='wink');assert.equal(stickers.length,1);
+assert.equal(stickers[0].hasCaption,false);assert.equal(await imageData(stickers[0].id),null);
+await as(a);await clearConversation(b);assert.deepEqual((await thread(b)).items,[]);assert.ok(!(await chats()).some(m=>m.peer===b));
+await as(b);assert.ok((await thread(a)).items.some(m=>m.id===stickers[0].id));await send(a,'Sohbet yeniden başladı');
+await as(a);assert.deepEqual((await thread(b)).items.map(m=>m.body),['Sohbet yeniden başladı']);assert.ok((await chats()).some(m=>m.peer===b));
+await as(b);await removeMessage(stickers[0].id,true);await assert.rejects(()=>catalog(a,gifKey));
 // Exercise the actual result panel from the initial button through decline and a counteroffer.
 const {mountRematch}=await import('../frontend/src/games/rematch.js');
 const stage=document.createElement('section');document.body.append(stage);
