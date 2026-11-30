@@ -16,7 +16,7 @@ import { play } from '../games/index.js';
 import { profile } from '../features/profile.js';
 import { leaderboard } from '../features/leaderboard.js';
 import { discoverySearch, bindDiscovery, explore, openShared } from '../features/explore.js';
-import { messagesPage } from '../features/messages.js';
+import { openChat } from '../features/messages.js';
 import { openUser } from '../features/people.js';
 import { mistakesPage } from '../features/mistakes-page.js';
 import { settings, setTheme } from '../features/settings.js';
@@ -26,6 +26,8 @@ let navigation=0;
 export function initNavigation(){
  history.replaceState({page:'home'},'');
  window.addEventListener('popstate',e=>{if(user)go(e.state?.page||'home',e.state?.arg,false)});
+ // Discard the old navigation item if a previous Pages document was restored.
+ document.querySelector('.sidebar [data-page="messages"]')?.remove();
  $('sidebarSet').onclick=newSet;
  $('theme').onclick=()=>setTheme(document.body.dataset.theme==='dark'?'light':'dark',user);
  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=event=>{
@@ -37,6 +39,7 @@ export function initNavigation(){
  });
 }
 export function go(p,arg,push=true){
+ if(p==='messages'){openChat(arg?.id);return}
  const ticket=++navigation;
  if(page==='online'&&p!=='online'){
   const departure=leaveOnline();
@@ -73,7 +76,6 @@ export function render(){
  }
  if(page==='explore'){explore(routeArg);return}
  if(page==='shared'){void openShared(routeArg);return}
- if(page==='messages'){messagesPage(v,routeArg?.id);return}
  if(page==='user'){void openUser(routeArg);return}
  if(page==='detail'||page==='starter'){detail();return}
  if(page==='online'){online(routeArg?.autoQuick);return}

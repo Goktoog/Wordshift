@@ -28,3 +28,10 @@ export const sendMessage = (peer, body, requestKey) => rpc('wordshift_send_messa
 export const canMessage = peer => rpc('wordshift_can_message', {peer});
 export const unreadCount = () => rpc('wordshift_unread_count', {});
 export const markRead = (peer, ids) => rpc('wordshift_mark_read', {peer, message_ids: ids});
+
+export async function profilePhotos(ids) {
+  const c = await client();
+  const {data, error} = await c.from('wordshift_profiles').select('user_id,avatar').in('user_id', ids);
+  if (error) throw Error(socialError(error));
+  return data || [];
+}

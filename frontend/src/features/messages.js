@@ -1,17 +1,10 @@
 import { $, escape, uid } from '../core/utils.js';
-import { page, user, setTimer } from '../core/state.js';
-import { go } from '../core/router.js';
-import { contacts, conversations, messageThread, sendMessage, unreadCount, markRead } from '../services/social.js';
+import { user } from '../core/state.js';
+import { contacts, conversations, messageThread, sendMessage, unreadCount, markRead, profilePhotos } from '../services/social.js';
 
 const pageSize = 50;
 const formatTime = value => new Date(value).toLocaleString('tr-TR', {dateStyle:'short',timeStyle:'short'});
 const pager = '<div class="actions"><button data-prev hidden>Önceki</button><button data-next hidden>Sonraki</button></div>';
-
-export function messagesPage(view, peer) {
-  if (!user || user.guest) { view.textContent = 'Mesajlar için hesabınla giriş yap.'; return; }
-  const open = id => go('messages', id ? {id} : undefined);
-  setTimer(mountMessages(view, peer, () => page === 'messages', open));
-}
 
 function mountMessages(container, peer, visible, open) {
   const account = user, host = document.createElement('section');
@@ -61,7 +54,7 @@ export function mountChatDock(account) {
       const count = Number(await unreadCount());
       if (dockAccount !== account || user !== account || ticket !== version) return;
       badge.hidden = !count;
-      badge.textContent = count ? String(count) : '';
+      badge.textContent = count > 9 ? '9+' : count ? String(count) : '';
       badge.setAttribute('aria-label', count+' okunmamış mesaj');
     } catch { /* Keep the last count while offline. */ }
   };
@@ -75,15 +68,16 @@ export function mountChatDock(account) {
   badgeTimer = window.setInterval(() => { if (!document.hidden) void refreshBadge?.(); }, 5000);
 }
 
-function inbox(host, alive, open) {
-  host.innerHTML = '<h1>Mesajlar</h1><div class="actions"><button data-list="chats" aria-pressed="true">Sohbetler</button><button data-list="contacts" aria-pressed="false">Yeni mesaj</button></div>'+
-    '<form hidden class="actions"><label>Kişi ara <input maxlength="35" type="search" placeholder="Kullanıcı adı"></label><button>Ara</button></form>'+
-    '<p role="status"></p><div class="dm-people"></div>'+pager;
-  const form = host.querySelector('form'), list = host.querySelector('.dm-people'), note = host.querySelector('[role=status]');
-  const prev = host.querySelector('[data-prev]'), next = host.querySelector('[data-next]');
-  let kind = 'chats', offset = 0, query = '', version = 0, busy = false, signature;
+const chatIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.8-.85l-4.6 1.2 1.2-4.3A8.5 8.5 0 1 1 20.5 11.5Z"/><path d="M8.5 11.5h7"/></svg>';
+const sendIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 3-6.8 18-3.5-7.6L3 9.6 21 3ZM10.7 13.4 21 3"/></svg>';
+const listMarkup = '<p role="status"></p><div class="dm-people"></div>'+pager;
+
+function messageList(section, fetchRows, makeRow, emptyLabel, alive) {
+  const note = section.querySelector('[role=status]'), list = section.querySelector('.dm-people');
+  const prev = section.querySelector('[data-prev]'), next = section.querySelector('[data-next]');
+  let offset = 0, version = 0, busy = false, signature;
   async function load(background = false) {
-    if (background && (busy || kind !== 'chats')) return;
+    if (background && busy) return;
     const ticket = ++version;
     busy = true;
     if (!background) {
@@ -91,39 +85,110 @@ function inbox(host, alive, open) {
       prev.hidden = next.hidden = true;
     }
     try {
-      const chats = kind === 'chats';
-      const rows = chats ? await conversations(offset) : await contacts(false, query, offset);
+      const rows = await fetchRows(offset);
       if (!alive() || version !== ticket) return;
       prev.hidden = offset === 0; next.hidden = rows.length < pageSize;
-      note.textContent = rows.length ? '' : offset ? 'Listenin sonuna ulaştın.' : chats ? 'Henüz mesajın yok.' : 'Mesaj gönderebileceğin bir kişi bulunamadı.';
+      note.textContent = rows.length ? '' : offset ? 'Listenin sonuna ulaştın.' : emptyLabel;
       const current = JSON.stringify(rows);
-      if (signature === current) return;
-      signature = current;
-      list.replaceChildren(...rows.map(person => {
-        const button = document.createElement('button');
-        button.className = 'dm-person';
-        button.innerHTML = '<strong>'+escape(person.name)+'</strong>'+(chats ? '<small>'+escape(formatTime(person.sent_at))+'</small><span>'+escape(person.preview)+'</span>' : '');
-        button.onclick = () => open(person.peer || person.user_id);
-        return button;
-      }));
+      if (signature !== current) {
+        signature = current;
+        list.replaceChildren(...rows.map(makeRow));
+      }
     } catch (e) { if (alive() && ticket === version) { note.textContent = e.message; prev.hidden = !offset; } }
     finally { if (ticket === version) busy = false; }
   }
-  host.querySelectorAll('[data-list]').forEach(b => b.onclick = () => {
-    kind = b.dataset.list; offset = 0; form.hidden = kind !== 'contacts';
-    host.querySelectorAll('[data-list]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    void load();
-  });
-  form.onsubmit = e => { e.preventDefault(); offset = 0; query = form.querySelector('input').value.trim(); void load(); };
   prev.onclick = () => { offset = Math.max(0, offset-pageSize); void load(); };
   next.onclick = () => { offset += pageSize; void load(); };
-  return load;
+  return {load, reset() { offset = 0; return load(); }};
+}
+
+function inbox(host, alive, open) {
+  host.className = 'dm-inbox';
+  host.innerHTML = '<div class="dm-title"><span>'+chatIcon+'</span><h1>Mesajlar</h1></div>'+
+    '<div class="dm-tabs" role="group" aria-label="Mesaj görünümü"><button type="button" data-tab="chats" aria-pressed="true">Sohbetler</button><button type="button" data-tab="new" aria-pressed="false">Yeni mesaj</button></div>'+
+    '<div class="dm-scroll"><div data-directory hidden><form class="dm-search"><input type="search" aria-label="Kullanıcı adıyla ara" maxlength="35" placeholder="Kullanıcı ara"><button>Ara</button></form>'+listMarkup+'</div>'+
+    '<div data-chats>'+listMarkup+'</div><div data-friends><h2>Arkadaşların</h2>'+listMarkup+'</div></div>';
+  const chats = host.querySelector('[data-chats]'), friends = host.querySelector('[data-friends]');
+  const directory = host.querySelector('[data-directory]'), tabs = host.querySelectorAll('[data-tab]');
+  const form = directory.querySelector('form'), input = form.querySelector('input');
+  const photos = new Map();
+  let query = '';
+  async function withPhotos(rows) {
+    const ids = rows.map(row => row.user_id || row.peer).filter(id => !photos.has(id));
+    if (ids.length) {
+      try {
+        const loaded = await profilePhotos(ids);
+        ids.forEach(id => photos.set(id, ''));
+        loaded.forEach(p => photos.set(p.user_id, p.avatar));
+      } catch { /* The name and initials stay usable if photos are unavailable. */ }
+    }
+    return rows.map(p => ({...p, avatar: photos.get(p.user_id || p.peer)}));
+  }
+  function portrait(person) {
+    const face = document.createElement('span');
+    face.className = 'dm-avatar';
+    face.setAttribute('aria-hidden', 'true');
+    face.textContent = (person.name || '?').trim().slice(0,1).toLocaleUpperCase('tr');
+    if (person.avatar) {
+      const img = document.createElement('img');
+      img.alt = ''; img.loading = 'lazy'; img.onerror = () => img.remove();
+      img.src = person.avatar; face.append(img);
+    }
+    return face;
+  }
+  function personRow(person) {
+    const isChat = Boolean(person.peer);
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = isChat ? 'dm-person' : 'dm-contact';
+    button.setAttribute('aria-label', person.name+' ile sohbeti aç');
+    button.innerHTML = '<span class="dm-label"><strong>'+escape(person.name)+'</strong>'+
+      (isChat ? '<span class="dm-preview">'+escape(person.preview)+'</span>' : '')+'</span>'+
+      (isChat ? '<small>'+escape(formatTime(person.sent_at))+'</small>' : '<span class="dm-write">'+sendIcon+'</span>');
+    button.prepend(portrait(person)); button.onclick = () => open(person.peer || person.user_id);
+    return button;
+  }
+  const history = messageList(chats, async offset => withPhotos(await conversations(offset)), personRow,
+    'Henüz arkadaşlarından gelen bir mesajın yok.', alive);
+  const recipients = messageList(directory, async offset => withPhotos(await contacts(false, query, offset)), personRow,
+    'Bu adla mesaj gönderebileceğin bir kullanıcı bulunamadı.', alive);
+  const friendList = friends.querySelector('.dm-people'), note = friends.querySelector('[role=status]');
+  async function loadFriends() {
+    note.textContent = 'Yükleniyor…';
+    try {
+      const seen = new Set();
+      for (let offset = 0; alive(); offset += pageSize) {
+        const rows = await withPhotos(await contacts(true, '', offset));
+        if (!alive()) return;
+        for (const friend of rows) {
+          if (!seen.has(friend.user_id)) friendList.append(personRow(friend));
+          seen.add(friend.user_id);
+        }
+        note.textContent = seen.size ? '' : 'Henüz karşılıklı takip ettiğin kimse yok.';
+        if (rows.length < pageSize) break;
+      }
+    } catch (e) { if (alive()) note.textContent = e.message; }
+  }
+  for (const tab of tabs) tab.onclick = () => {
+    const showNew = tab.dataset.tab === 'new';
+    if (tab.getAttribute('aria-pressed') === 'true') return;
+    tabs.forEach(t => t.setAttribute('aria-pressed', String(t === tab)));
+    directory.hidden = !showNew; chats.hidden = friends.hidden = showNew;
+    host.querySelector('.dm-scroll').scrollTop = 0;
+    if (showNew) { input.focus(); void recipients.reset(); }
+    else void history.load();
+  };
+  form.onsubmit = event => { event.preventDefault(); query = input.value.trim(); void recipients.reset(); };
+  return background => {
+    if (!background) void loadFriends();
+    if (directory.hidden) return history.load(background);
+  };
 }
 
 function thread(host, peer, alive, open) {
-  host.innerHTML = '<button data-inbox>← Mesajlar</button><h1>Sohbet</h1><div class="actions"><button data-older hidden>Önceki mesajlar</button><button data-newer hidden>Daha yeni mesajlar</button></div>'+
+  host.className = 'dm-thread';
+  host.innerHTML = '<div class="dm-thread-head"><button data-inbox aria-label="Sohbetlere dön">←</button><h1>Sohbet</h1></div><div class="actions"><button data-older hidden>Önceki mesajlar</button><button data-newer hidden>Daha yeni mesajlar</button></div>'+
     '<ol class="dm-history" aria-label="Mesaj geçmişi"></ol><p data-status role="status"></p>'+
-    '<form class="dm-compose" hidden><label>Mesajın<textarea required maxlength="2000" rows="2"></textarea></label><button class="primary">Gönder</button></form><p data-error role="alert"></p>';
+    '<form class="dm-compose" hidden><textarea required aria-label="Mesajın" placeholder="Mesaj yaz…" maxlength="2000" rows="1"></textarea><button class="dm-send" aria-label="Gönder">'+sendIcon+'</button></form><p data-error role="alert"></p>';
   const list = host.querySelector('ol'), form = host.querySelector('form'), input = form.querySelector('textarea');
   const note = host.querySelector('[data-status]'), error = host.querySelector('[data-error]');
   const older = host.querySelector('[data-older]'), newer = host.querySelector('[data-newer]');
