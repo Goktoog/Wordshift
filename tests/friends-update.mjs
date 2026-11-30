@@ -126,6 +126,34 @@ await db.exec('reset role');
 for(const [guess,target,match] of [['rain','train',/yaklaştın/],['trian','train',/yaklaştın/],['ice','ice cream',/İlk kelimeyi.*1 kelime/],['a big','a big tree',/İlk 2 kelimeyi.*1 kelime/],['box','train',/Tekrar dene/]]){
  const hint=await one('select wordshift_private.guess_hint($1,$2) v',[guess,target]);assert.match(hint,match);assert.equal(hint,guessHint(guess,target));
 }
+// The original direct-message schema predates read receipts.
+await db.exec(`alter table wordshift_private.messages drop column read_at;
+drop function public.wordshift_unread_count(),public.wordshift_mark_read(uuid,bigint[]),public.wordshift_can_message(uuid);`);
+await as(b);await assert.rejects(()=>thread(a),{code:'42703'});
+await db.exec('reset role');
+const upgrade=read('../supabase/chat-media.sql');
+await db.exec(upgrade);
+await as(b);
+const restoredMessage=(await thread(a)).items.find(m=>m.body==='Merhaba!');
+assert.ok(restoredMessage?.unread);assert.equal(await permit(a),true);
+const beforeRead=Number(await unread());await mark(a,[restoredMessage.id]);assert.equal(Number(await unread()),beforeRead-1);
+await db.exec('reset role');await db.exec(upgrade);
+await as(b);assert.equal((await thread(a)).items.find(m=>m.id===restoredMessage.id).unread,false);
+// Only the two participants may fetch the original bytes.
+const gif='R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', mediaKey=crypto.randomUUID();
+const sendImage=(recipient,data=gif,k=mediaKey)=>db.query('select public.wordshift_send_image($1,$2,$3,$4)',[recipient,'',k,data]);
+const imageData=msg=>one('select public.wordshift_message_image($1) v',[msg]);
+await as(a);await sendImage(b);await sendImage(b);
+const images=(await thread(b)).items.filter(m=>m.mediaType);
+assert.equal(images.length,1);assert.equal(images[0].mediaType,'image/gif');assert.equal(images[0].body,'GIF');
+const imageId=images[0].id;
+assert.equal(await imageData(imageId),gif);await assert.rejects(()=>send(b,'GIF',mediaKey));
+await assert.rejects(()=>sendImage(b,'dGV4dA==',crypto.randomUUID()),/JPG/);
+await assert.rejects(()=>sendImage(b,'A'.repeat(5592412),crypto.randomUUID()),/MiB/);
+await as(c);assert.equal(await imageData(imageId),null);
+await as(b);await db.query('select public.wordshift_unfollow($1)',[a]);assert.equal(await imageData(imageId),gif);
+await assert.rejects(()=>sendImage(a),/karşılıklı/);await assert.rejects(()=>db.query('select * from wordshift_private.message_images'));
+await as(null);await assert.rejects(()=>imageData(imageId));await assert.rejects(()=>sendImage(a));
 // Exercise the actual result panel from the initial button through decline and a counteroffer.
 const {mountRematch}=await import('../frontend/src/games/rematch.js');
 const stage=document.createElement('section');document.body.append(stage);

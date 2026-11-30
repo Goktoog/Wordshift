@@ -6,8 +6,13 @@ export function socialError(error) {
 async function rpc(name, args) {
   const c = await client();
   const {data, error} = await c.rpc(name, args);
+  if (error?.code==='42703' && /\bread_at\b/.test(error.message) &&
+      ['wordshift_message_thread','wordshift_unread_count','wordshift_mark_read'].includes(name))
+    throw Error('Mesajların okunma alanı eksik. Site yöneticisi Supabase SQL Editor’da güncel supabase/chat-media.sql dosyasını çalıştırmalı.');
   if (error?.code==='42501'&&['wordshift_user_profile','wordshift_leaderboard'].includes(name))
     throw Error('Herkese açık okuma izni eksik. Site yöneticisi Supabase SQL Editor’da güncel supabase/admin-badge.sql dosyasını çalıştırmalı.');
+  if (error && ['wordshift_send_image','wordshift_message_image'].includes(name) && ['PGRST202','42883','42P01'].includes(error.code))
+    throw Error('Görsel mesajlar henüz kurulmamış. Site yöneticisi chat-media.sql dosyasını çalıştırmalı.');
   if (error && ['PGRST202','42883','42P01'].includes(error.code) && ['wordshift_contacts','wordshift_send_message','wordshift_message_thread','wordshift_conversations','wordshift_can_message','wordshift_unread_count','wordshift_mark_read'].includes(name))
     throw Error('Arkadaşlar ve mesajlar henüz kurulmamış. Site yöneticisi friends-messages.sql dosyasını çalıştırmalı.');
   if (error) throw Error(socialError(error));
@@ -35,3 +40,6 @@ export async function profilePhotos(ids) {
   if (error) throw Error(socialError(error));
   return data || [];
 }
+
+export const sendChatImage = (peer, body, key, base64) => rpc('wordshift_send_image', {peer, message_body: body, request_key: key, image_base64: base64});
+export const readChatImage = id => rpc('wordshift_message_image', {message_key: id});

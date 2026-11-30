@@ -1,6 +1,8 @@
 import { $, escape, uid } from '../core/utils.js';
 import { user } from '../core/state.js';
-import { contacts, conversations, messageThread, sendMessage, unreadCount, markRead, profilePhotos } from '../services/social.js';
+import { contacts, conversations, messageThread, sendMessage, sendChatImage, unreadCount, markRead, profilePhotos } from '../services/social.js';
+
+import { attachmentTools, attachmentButtons, bindAttachments, imageLoader } from './chat-media.js';
 
 const pageSize = 50;
 const formatTime = value => new Date(value).toLocaleString('tr-TR', {dateStyle:'short',timeStyle:'short'});
@@ -10,19 +12,20 @@ function mountMessages(container, peer, visible, open) {
   const account = user, host = document.createElement('section');
   container.replaceChildren(host);
   const alive = () => host.isConnected && visible() && user === account;
-  const refresh = peer ? thread(host, peer, alive, open) : inbox(host, alive, open);
+  const controller = new AbortController();
+  const refresh = peer ? thread(host, peer, alive, open, controller.signal) : inbox(host, alive, open);
   void refresh();
   const timer = window.setInterval(() => {
     if (!alive()) window.clearInterval(timer);
     else if (!document.hidden) void refresh(true);
   }, 3000);
-  return timer;
+  return () => { window.clearInterval(timer); controller.abort(); };
 }
 
-let dockAccount, badgeTimer, panelTimer, refreshBadge;
+let dockAccount, badgeTimer, stopPanel, refreshBadge;
 
 function closeChat(restoreFocus = false) {
-  window.clearInterval(panelTimer);
+  stopPanel?.(); stopPanel = null;
   $('chatPanel').hidden = true;
   $('chatContent').replaceChildren();
   $('chatToggle').setAttribute('aria-expanded', 'false');
@@ -31,10 +34,10 @@ function closeChat(restoreFocus = false) {
 
 export function openChat(peer) {
   if (!dockAccount || user !== dockAccount) return;
-  window.clearInterval(panelTimer);
+  stopPanel?.(); stopPanel = null;
   $('chatPanel').hidden = false;
   $('chatToggle').setAttribute('aria-expanded', 'true');
-  panelTimer = mountMessages($('chatContent'), peer, () => !$('chatPanel').hidden, openChat);
+  stopPanel = mountMessages($('chatContent'), peer, () => !$('chatPanel').hidden, openChat);
   $('chatClose').focus();
 }
 
@@ -184,16 +187,19 @@ function inbox(host, alive, open) {
   };
 }
 
-function thread(host, peer, alive, open) {
+function thread(host, peer, alive, open, signal) {
   host.className = 'dm-thread';
   host.innerHTML = '<div class="dm-thread-head"><button data-inbox aria-label="Sohbetlere dön">←</button><h1>Sohbet</h1></div><div class="actions"><button data-older hidden>Önceki mesajlar</button><button data-newer hidden>Daha yeni mesajlar</button></div>'+
     '<ol class="dm-history" aria-label="Mesaj geçmişi"></ol><p data-status role="status"></p>'+
-    '<form class="dm-compose" hidden><textarea required aria-label="Mesajın" placeholder="Mesaj yaz…" maxlength="2000" rows="1"></textarea><button class="dm-send" aria-label="Gönder">'+sendIcon+'</button></form><p data-error role="alert"></p>';
+    attachmentTools+'<form class="dm-compose" hidden>'+attachmentButtons+'<textarea required aria-label="Mesajın" placeholder="Mesaj yaz…" maxlength="2000" rows="1"></textarea><button class="dm-send" aria-label="Gönder">'+sendIcon+'</button></form><p data-error role="alert"></p>';
   const list = host.querySelector('ol'), form = host.querySelector('form'), input = form.querySelector('textarea');
   const note = host.querySelector('[data-status]'), error = host.querySelector('[data-error]');
   const older = host.querySelector('[data-older]'), newer = host.querySelector('[data-newer]');
+  const attachments = bindAttachments(host, form, input, error, alive);
+  const media = imageLoader(list, alive);
+  signal.addEventListener('abort', () => media.stop(), {once:true});
   const cursors = [null];
-  let first, version = 0, busy = false, sending = false, draft, requestKey, signature;
+  let first, version = 0, busy = false, sending = false, draft, draftFile, requestKey, signature;
   host.querySelector('[data-inbox]').onclick = () => open();
   async function load(background = false) {
     if (background && (busy || cursors.length > 1)) return;
@@ -203,7 +209,7 @@ function thread(host, peer, alive, open) {
       const data = await messageThread(peer, cursors.at(-1));
       if (!alive() || ticket !== version) return;
       host.querySelector('h1').textContent = data.name || 'Kullanıcı';
-      form.hidden = !data.canSend;
+      form.hidden = !data.canSend; attachments.paint();
       note.textContent = !data.canSend ? 'Mesaj göndermek için birbirinizi takip etmelisiniz.' : data.items.length ? '' : cursors.length > 1 ? 'Önceki mesajların sonuna ulaştın.' : 'İlk mesajı yaz.';
       older.hidden = data.items.length < pageSize; newer.hidden = cursors.length === 1;
       first = data.items[0]?.id;
@@ -211,8 +217,22 @@ function thread(host, peer, alive, open) {
       if (signature === current) return;
       const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 48;
       signature = current;
-      list.innerHTML = data.items.map(m => '<li class="'+(m.mine?'dm-mine':'dm-theirs')+'"><small>'+
-        escape(m.mine?'Sen':data.name || 'Kullanıcı')+' · '+escape(formatTime(m.time))+'</small><div>'+escape(m.body)+'</div></li>').join('');
+      const wanted = new Set(data.items.map(m => m.id));
+      const rows = new Map();
+      for (const row of Array.from(list.children)) {
+        if (wanted.has(row.dataset.id)) rows.set(row.dataset.id,row);
+        else { media.remove(row); row.remove(); }
+      }
+      data.items.forEach((m,index) => {
+        let row = rows.get(m.id);
+        if (!row) {
+          row = document.createElement('li'); row.dataset.id = m.id;
+          row.className = m.mine ? 'dm-mine' : 'dm-theirs';
+          row.innerHTML = '<small>'+escape(m.mine?'Sen':data.name || 'Kullanıcı')+' · '+escape(formatTime(m.time))+'</small><div>'+escape(m.body)+'</div>';
+          media.add(row,m);
+        }
+        if (list.children[index] !== row) list.insertBefore(row,list.children[index] || null);
+      });
       if (!background || atEnd) list.scrollTop = list.scrollHeight;
       const unread = data.items.filter(m => m.unread && !m.mine).map(m => m.id);
       if (unread.length && !document.hidden) {
@@ -226,16 +246,19 @@ function thread(host, peer, alive, open) {
   newer.onclick = () => { if (!busy && cursors.length > 1) { cursors.pop(); void load(); } };
   form.onsubmit = async e => {
     e.preventDefault();
-    const body = input.value.trim();
-    if (!body || sending || form.hidden) return;
-    if (body !== draft) { draft = body; requestKey = uid(); }
-    const submit = form.querySelector('button');
+    const body = input.value.trim(), file = attachments.file;
+    if ((!body && !file) || sending || form.hidden || attachments.pending) return;
+    if (body !== draft || file !== draftFile) { draft = body; draftFile = file; requestKey = uid(); }
+    const submit = form.querySelector('.dm-send');
     error.textContent = ''; sending = true; submit.disabled = true;
+    attachments.closePalette();
     try {
-      await sendMessage(peer, body, requestKey);
+      if (file) await sendChatImage(peer, body, requestKey, file.base64);
+      else await sendMessage(peer, body, requestKey);
       if (!alive()) return;
       if (input.value.trim() === body) input.value = '';
-      draft = undefined; cursors.splice(1); await load();
+      if (file && attachments.file === file) attachments.reset();
+      draft = undefined; draftFile = null; cursors.splice(1); await load();
     } catch (e) { if (alive()) { error.textContent = e.message; await load(); } }
     finally { sending = false; submit.disabled = false; }
   };

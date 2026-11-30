@@ -411,3 +411,16 @@
 .dm-compose{border-top:1px solid var(--line);padding:.7rem .85rem;background:var(--panel)}
 .dm-compose textarea{resize:none;min-height:2.65rem;line-height:1.35;border-radius:1.4rem;padding:.62rem .85rem;background:var(--soft)}
 .dm-send{display:grid;place-items:center;flex:none;width:2.6rem;height:2.6rem;border-radius:50%;padding:0;background:var(--dm-gold);color:var(--dm-ink)}
+
+.dm-extras{border-top:1px solid var(--line);padding:.45rem .75rem;background:var(--panel)}
+.dm-emojis{display:grid;grid-template-columns:repeat(6,1fr);max-height:9rem;overflow:auto;gap:.12rem}
+.dm-emojis button,.dm-tool{padding:0;border:0;background:transparent;display:grid;place-items:center}
+.dm-emojis button{font-size:1.25rem;min-height:2rem}
+.dm-tool{flex:none;width:2rem;height:2.6rem;color:var(--text)}
+.dm-emojis button:hover,.dm-tool:hover,.dm-tool[aria-expanded="true"]{background:var(--soft)}
+.dm-attachment{display:flex;align-items:center;gap:.65rem;font-size:.85rem}
+.dm-attachment img{width:3.5rem;height:3rem;object-fit:contain;border-radius:.4rem;background:var(--soft)}
+.dm-attachment button{margin-inline-start:auto;padding:.15rem .55rem}
+.dm-history .dm-image{width:min(12rem,48vw);height:8.5rem;display:grid;place-items:center;background:var(--panel);border-radius:.5rem;margin-top:.3rem;overflow:hidden;font-size:.8rem}
+.dm-image img{display:block;width:100%;height:100%;object-fit:contain}
+@media(max-height:550px){.dm-emojis{max-height:4.4rem}.dm-history .dm-image{height:6rem}}
