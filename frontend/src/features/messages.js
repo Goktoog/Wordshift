@@ -195,7 +195,7 @@ function thread(host, peer, alive, open, signal) {
   const list = host.querySelector('ol'), form = host.querySelector('form'), input = form.querySelector('textarea');
   const note = host.querySelector('[data-status]'), error = host.querySelector('[data-error]');
   const older = host.querySelector('[data-older]'), newer = host.querySelector('[data-newer]');
-  const attachments = bindAttachments(host, form, input, error, alive);
+  const attachments = bindAttachments(host, form, input, error, alive, signal);
   const media = imageLoader(list, alive);
   signal.addEventListener('abort', () => media.stop(), {once:true});
   const cursors = [null];

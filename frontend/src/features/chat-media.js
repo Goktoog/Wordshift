@@ -1,4 +1,5 @@
 import { mountPicker, gifPath } from './chat-picker.js';
+import { commonsMedia } from '../services/commons-gifs.js';
 import { readChatImage } from '../services/social.js';
 
 const maxBytes = 4 * 1024 * 1024;
@@ -23,7 +24,7 @@ function imageType(bytes) {
   throw Error('JPG, PNG, WebP veya GIF seç.');
 }
 
-export function bindAttachments(host, form, input, error, alive) {
+export function bindAttachments(host, form, input, error, alive, signal) {
   const extras = host.querySelector('.dm-extras'), palette = extras.querySelector('.dm-picker');
   const chip = extras.querySelector('.dm-attachment'), preview = chip.querySelector('img');
   const picker = form.querySelector('[data-file]'), toggle = form.querySelector('[data-emoji]');
@@ -37,8 +38,8 @@ export function bindAttachments(host, form, input, error, alive) {
     version++; pending = false; attachment = null; chip.hidden = true;
     preview.removeAttribute('src'); picker.value = ''; paint();
   }
-  function togglePalette(show) { palette.hidden = !show; paint(); }
-  const resetPicker = mountPicker(palette, symbol => {
+  function togglePalette(show) { palette.hidden = !show; if(!show)controls.stop(); paint(); }
+  const controls = mountPicker(palette, symbol => {
     const start = input.selectionStart, end = input.selectionEnd;
     if (input.value.length - (end-start) + symbol.length > input.maxLength) {
       error.textContent = 'Mesaj en fazla 2000 karakter olabilir.'; return;
@@ -47,9 +48,15 @@ export function bindAttachments(host, form, input, error, alive) {
   }, key => {
     reset(); attachment = {gifKey:key}; preview.src = gifPath(key);
     chip.hidden = false; togglePalette(false); error.textContent=''; input.focus();
-  });
+  }, () => {togglePalette(false);input.focus();});
+  signal.addEventListener('abort',controls.stop,{once:true});
+  function closeOutside(e){
+    if(!palette.hidden && !palette.contains(e.target) && !toggle.contains(e.target))togglePalette(false);
+  }
+  document.addEventListener('pointerdown',closeOutside,{capture:true,signal});
+  document.addEventListener('focusin',closeOutside,{signal});
   toggle.onclick = () => {
-    if (palette.hidden) {resetPicker(); togglePalette(true);palette.querySelector('[data-kind]').focus();}
+    if (palette.hidden) {controls.reset(); togglePalette(true);palette.querySelector('[data-kind]').focus();}
     else togglePalette(false);
   };
   palette.onkeydown = e => { if (e.key==='Escape') { e.stopPropagation(); togglePalette(false); toggle.focus(); } };
@@ -121,6 +128,11 @@ export function imageLoader(list, alive) {
       img.onerror = failed; img.src = path || 'data:'+frame.dataset.mime+';base64,'+data;
       const zoom=document.createElement('button');zoom.type='button';zoom.setAttribute('aria-label','Görseli büyüt');
       zoom.append(img);zoom.onclick=()=>expand(frame,img);frame.replaceChildren(zoom);
+      const remote=commonsMedia(frame.dataset.gif);
+      if(remote){
+        const link=document.createElement('a');link.href=remote.source;link.rel='noopener noreferrer';link.target='_blank';
+        link.className='dm-gif-source';link.textContent='↗';link.setAttribute('aria-label','GIF kaynağı ve lisansı');link.title='Kaynak ve lisans';frame.append(link);
+      }
     } catch { failed(); }
   }
   const observer = window.IntersectionObserver ? new IntersectionObserver(entries => {

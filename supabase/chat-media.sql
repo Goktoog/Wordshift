@@ -1,4 +1,4 @@
--- Sorgu adı: Wordshift | Sohbet, GIF ve silme v14
+-- Sorgu adı: Wordshift | Sohbet ve GIF arama v15
 -- Önceki arkadaşlar ve özel mesajlar kurulumunun üzerine çalıştırılır.
 begin;
 
@@ -47,7 +47,7 @@ returns void language plpgsql security definer set search_path='' as $$
 declare who uuid:=wordshift_private.messaging_user(); caption text:=trim(coalesce(message_body,''));
 begin
  if peer is null or not wordshift_private.can_message(who,peer) then raise exception 'Mesaj göndermek için karşılıklı takip gerekir.';end if;
- if gif_id is null or gif_id not in ('cheer','love','wow','wink','sleep','laugh','cool','party') or
+ if gif_id is null or octet_length(gif_id)>1200 or gif_id !~* '^wm:([0-9a-f])/\1[0-9a-f]/[^/?#[:space:]\\]+[.]gif$' or
   request_key is null or char_length(caption)>2000 then raise exception 'Geçersiz GIF veya açıklama.';end if;
  insert into wordshift_private.messages(sender,recipient,request_id,body,gif_key,has_caption)
  values(who,peer,request_key,coalesce(nullif(caption,''),'GIF'),gif_id,caption<>'') on conflict(sender,request_id) do nothing;
