@@ -310,7 +310,6 @@ function thread(host, peer, alive, open, signal) {
       if (file?.gifKey) await sendCatalogGif(peer,body,requestKey,file.gifKey,file.gifPath);
       else if (file) await sendChatImage(peer, body, requestKey, file.base64);
       else await sendMessage(peer, body, requestKey);
-      popSound();
       if (!alive()) return;
       if (input.value.trim() === body) input.value = '';
       if (file && attachments.file === file) attachments.reset();
