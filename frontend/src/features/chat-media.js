@@ -93,6 +93,21 @@ export function bindAttachments(host, form, input, error, alive, signal) {
       || Array.from(clipboard?.files || []).find(f => f.type.startsWith('image/'));
     if (file) { e.preventDefault(); void select(file); }
   };
+  // Sürükle-bırak: görsel / GIF dosyasını sohbet paneline bırakınca yeni sekmede açılmaz, ek olarak eklenir.
+  let dragDepth = 0;
+  const hasFiles = e => Array.from(e.dataTransfer?.types || []).includes('Files');
+  const endDrag = () => { dragDepth = 0; host.classList.remove('dm-dragover'); };
+  host.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; if (!form.hidden) host.classList.add('dm-dragover'); }, {capture:true, signal});
+  host.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = form.hidden ? 'none' : 'copy'; }, {capture:true, signal});
+  host.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) endDrag(); }, {capture:true, signal});
+  host.addEventListener('drop', e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); e.stopPropagation(); endDrag();
+    if (form.hidden || picker.disabled) return;
+    const file = Array.from(e.dataTransfer.files || []).find(f => f.type.startsWith('image/'));
+    if (file) void select(file); else error.textContent = 'JPG, PNG, WebP veya GIF dosyası bırak.';
+  }, {capture:true, signal});
+  signal.addEventListener('abort', endDrag, {once:true});
   return {get file(){return attachment}, get pending(){return pending}, reset, paint,
     closePalette(){togglePalette(false)}};
 }

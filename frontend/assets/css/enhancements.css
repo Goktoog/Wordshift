@@ -457,3 +457,6 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 .dm-message-actions summary{cursor:pointer;list-style:none;display:inline-block;min-width:1.8rem;color:var(--muted);text-align:center;line-height:1.25}
 .dm-message-actions summary::-webkit-details-marker{display:none}
 .dm-message-actions button{display:block;margin:.25rem 0 0 auto;padding:.35rem .55rem;font-size:.78rem}
+
+/* Sohbet: dosya sürüklerken bırakma alanı vurgusu */
+.dm-dragover{outline:2px dashed var(--accent);outline-offset:-6px}
