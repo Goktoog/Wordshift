@@ -23,7 +23,7 @@ function mountMessages(container, peer, visible, open) {
   return () => { window.clearInterval(timer); controller.abort(); };
 }
 
-let dockAccount, badgeTimer, stopPanel, refreshBadge;
+let dockAccount, badgeTimer, stopPanel, refreshBadge, openPeer = null;
 
 let unreadByPeer = new Map();
 
@@ -36,7 +36,7 @@ function paintPersonBadge(button) {
 }
 
 function closeChat(restoreFocus = false) {
-  stopPanel?.(); stopPanel = null;
+  stopPanel?.(); stopPanel = null; openPeer = null;
   $('chatPanel').hidden = true;
   $('chatContent').replaceChildren();
   $('chatToggle').setAttribute('aria-expanded', 'false');
@@ -45,7 +45,7 @@ function closeChat(restoreFocus = false) {
 
 export function openChat(peer) {
   if (!dockAccount || user !== dockAccount) return;
-  stopPanel?.(); stopPanel = null;
+  stopPanel?.(); stopPanel = null; openPeer = peer || null;
   $('chatPanel').hidden = false;
   $('chatToggle').setAttribute('aria-expanded', 'true');
   stopPanel = mountMessages($('chatContent'), peer, () => !$('chatPanel').hidden, openChat);
@@ -73,8 +73,10 @@ export function mountChatDock(account) {
       unreadByPeer = new Map(rows.map(row => [row.peer, Number(row.count)]));
       const count = rows.reduce((sum, row) => sum + Number(row.count), 0);
       senders.hidden = true; senders.textContent = ''; senders.removeAttribute('title');
-      if (lastUnread !== null && count > lastUnread) popSound();
-      lastUnread = count;
+      // Açık sohbetin sesini sohbet penceresi kendisi çalar; burada yalnızca başka kişilerden gelenler sayılır (çift ses olmasın).
+      const elsewhere = rows.filter(row => row.peer !== openPeer).reduce((sum, row) => sum + Number(row.count), 0);
+      if (lastUnread !== null && elsewhere > lastUnread) popSound();
+      lastUnread = elsewhere;
       dock.querySelectorAll('.dm-person[data-peer]').forEach(paintPersonBadge);
       badge.hidden = !count;
       badge.textContent = count > 9 ? '9+' : count ? String(count) : '';
