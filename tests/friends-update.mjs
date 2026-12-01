@@ -157,13 +157,13 @@ await as(null);await assert.rejects(()=>imageData(imageId));await assert.rejects
 // Hiding is per participant. Only the sender can erase a message for everyone.
 const removeMessage=(id,both)=>db.query('select public.wordshift_delete_message($1,$2)',[id,both]);
 const clearConversation=peer=>db.query('select public.wordshift_clear_chat($1)',[peer]);
-const testGif='wm:8/81/Cat_funny_gif.gif';
+const testGif='klipy:hello-hi-662';
 const catalog=(peer,key,gifId=testGif)=>db.query("select public.wordshift_send_gif($1,'',$2,$3)",[peer,key,gifId]);
 await as(b);await assert.rejects(()=>removeMessage(imageId,true));await removeMessage(imageId,false);
 assert.equal(await imageData(imageId),null);assert.ok(!(await thread(a)).items.some(m=>m.id===imageId));
 await as(a);assert.equal(await imageData(imageId),gif);await removeMessage(imageId,true);assert.equal(await imageData(imageId),null);
 await as(b);await assert.rejects(()=>catalog(a,crypto.randomUUID()),/karşılıklı/);await db.query('select public.wordshift_follow($1)',[a]);
-for(const rejected of ['wink','https://example.com/x.gif','wm:7/21/foo.gif','wm:7/72/../../x.gif','wm:7/72/x.png']){
+for(const rejected of ['klipy:','klipy:../bad','giphy:XreQmk7ETCak0','wink','wm:8/81/Cat_funny_gif.gif','giphy:../file','giphy:','https://example.com/x.gif','wm:7/21/foo.gif','wm:7/72/../../x.gif','wm:7/72/x.png']){
  await assert.rejects(()=>catalog(a,crypto.randomUUID(),rejected),/Geçersiz/);
 }
 const gifKey=crypto.randomUUID();await catalog(a,gifKey);await catalog(a,gifKey);

@@ -1,5 +1,7 @@
 import { mountPicker, gifPath } from './chat-picker.js';
 import { commonsMedia } from '../services/commons-gifs.js';
+import { readKlipyGif } from '../services/klipy.js';
+import { readGiphyGif, giphyEnabled } from '../services/giphy.js';
 import { readChatImage } from '../services/social.js';
 
 const maxBytes = 4 * 1024 * 1024;
@@ -45,8 +47,8 @@ export function bindAttachments(host, form, input, error, alive, signal) {
       error.textContent = 'Mesaj en fazla 2000 karakter olabilir.'; return;
     }
     input.setRangeText(symbol, start, end, 'end'); togglePalette(false); input.focus();
-  }, key => {
-    reset(); attachment = {gifKey:key}; preview.src = gifPath(key);
+  }, gif => {
+    reset(); attachment = {gifKey:gif.key}; preview.src = gif.src;
     chip.hidden = false; togglePalette(false); error.textContent=''; input.focus();
   }, () => {togglePalette(false);input.focus();});
   signal.addEventListener('abort',controls.stop,{once:true});
@@ -119,7 +121,14 @@ export function imageLoader(list, alive) {
       frame.replaceChildren(retry);
     }
     try {
-      const path = gifPath(frame.dataset.gif);
+      const key=frame.dataset.gif;
+      const isGiphy=key.startsWith('giphy:');
+      const isKlipy=key.startsWith('klipy:');
+      if(isGiphy && !giphyEnabled){frame.textContent='Bu GIF artık gösterilemiyor.';return;}
+      const remote=isKlipy ? await readKlipyGif(key) : isGiphy ? await readGiphyGif(key) : commonsMedia(key);
+      if (!alive() || !frame.isConnected) return;
+      if ((isKlipy || isGiphy) && !remote) { frame.textContent='Bu GIF artık gösterilemiyor.'; return; }
+      const path = remote?.src || gifPath(key);
       const data = path ? null : await readChatImage(frame.dataset.image);
       if (!alive() || !frame.isConnected) return;
       if (!path && !data) { failed(); return; }
@@ -128,10 +137,9 @@ export function imageLoader(list, alive) {
       img.onerror = failed; img.src = path || 'data:'+frame.dataset.mime+';base64,'+data;
       const zoom=document.createElement('button');zoom.type='button';zoom.setAttribute('aria-label','Görseli büyüt');
       zoom.append(img);zoom.onclick=()=>expand(frame,img);frame.replaceChildren(zoom);
-      const remote=commonsMedia(frame.dataset.gif);
       if(remote){
         const link=document.createElement('a');link.href=remote.source;link.rel='noopener noreferrer';link.target='_blank';
-        link.className='dm-gif-source';link.textContent='↗';link.setAttribute('aria-label','GIF kaynağı ve lisansı');link.title='Kaynak ve lisans';frame.append(link);
+        link.className='dm-gif-source';link.textContent='↗';link.title=isKlipy?'KLIPY’de aç':isGiphy?'GIPHY’de aç':'Kaynak ve lisans';link.setAttribute('aria-label',link.title);frame.append(link);
       }
     } catch { failed(); }
   }
@@ -140,7 +148,7 @@ export function imageLoader(list, alive) {
   }, {root:list, rootMargin:'100px'}) : null;
   return {
     add(row,m) {
-      if (!types.includes(m.mediaType)) return;
+      if (!types.includes(m.mediaType) || m.gifKey?.startsWith('wm:')) return;
       const frame = document.createElement('div');
       frame.className = 'dm-image'; frame.dataset.image = m.id; frame.dataset.mime = m.mediaType;frame.dataset.gif=m.gifKey||'';
       row.append(frame);
