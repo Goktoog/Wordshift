@@ -2,6 +2,7 @@ import { $, escape, uid } from '../core/utils.js';
 import { user } from '../core/state.js';
 import { contacts, conversations, messageThread, sendMessage, sendChatImage, sendCatalogGif, deleteChatMessage, clearChat, unreadSenders, markRead, profilePhotos } from '../services/social.js';
 
+import { popSound } from '../ui/feedback.js';
 import { attachmentTools, attachmentButtons, bindAttachments, imageLoader } from './chat-media.js';
 
 const pageSize = 50;
@@ -63,7 +64,7 @@ export function mountChatDock(account) {
   const senders = $('chatSenders');
   senders.hidden = true; senders.textContent = ''; senders.removeAttribute('title');
   if (!dockAccount) return;
-  let version = 0;
+  let version = 0, lastUnread = null;
   refreshBadge = async () => {
     const ticket = ++version;
     try {
@@ -71,10 +72,9 @@ export function mountChatDock(account) {
       if (dockAccount !== account || user !== account || ticket !== version) return;
       unreadByPeer = new Map(rows.map(row => [row.peer, Number(row.count)]));
       const count = rows.reduce((sum, row) => sum + Number(row.count), 0);
-      const labels = rows.map(row => row.name+' ('+row.count+')');
-      senders.textContent = labels.slice(0,2).join(' · ')+(labels.length>2?' · +'+(labels.length-2)+' kişi':'');
-      senders.title = labels.join(', ');
-      senders.hidden = !count;
+      senders.hidden = true; senders.textContent = ''; senders.removeAttribute('title');
+      if (lastUnread !== null && count > lastUnread) popSound();
+      lastUnread = count;
       dock.querySelectorAll('.dm-person[data-peer]').forEach(paintPersonBadge);
       badge.hidden = !count;
       badge.textContent = count > 9 ? '9+' : count ? String(count) : '';
@@ -225,6 +225,7 @@ function thread(host, peer, alive, open, signal) {
   const media = imageLoader(list, alive);
   signal.addEventListener('abort', () => media.stop(), {once:true});
   const cursors = [null];
+  let loadedOnce = false;
   let first, version = 0, busy = false, sending = false, draft, draftFile, requestKey, signature;
   host.querySelector('[data-inbox]').onclick = () => open();
   host.querySelector('[data-clear]').onclick = async () => {
@@ -270,9 +271,11 @@ function thread(host, peer, alive, open, signal) {
         if (wanted.has(row.dataset.id)) rows.set(row.dataset.id,row);
         else { media.remove(row); row.remove(); }
       }
+      let incoming = false;
       data.items.forEach((m,index) => {
         let row = rows.get(m.id);
         if (!row) {
+          if (loadedOnce && cursors.length === 1 && m.unread && !m.mine) incoming = true;
           row = document.createElement('li'); row.dataset.id = m.id;
           row.className = m.mine ? 'dm-mine' : 'dm-theirs';
           const defaultLabel=m.mediaType==='image/gif'?'GIF':'Görsel';
@@ -282,6 +285,8 @@ function thread(host, peer, alive, open, signal) {
         }
         if (list.children[index] !== row) list.insertBefore(row,list.children[index] || null);
       });
+      if (incoming) popSound();
+      loadedOnce = true;
       if (!background || atEnd) list.scrollTop = list.scrollHeight;
       const unread = data.items.filter(m => m.unread && !m.mine).map(m => m.id);
       if (unread.length && !document.hidden) {
@@ -305,6 +310,7 @@ function thread(host, peer, alive, open, signal) {
       if (file?.gifKey) await sendCatalogGif(peer,body,requestKey,file.gifKey,file.gifPath);
       else if (file) await sendChatImage(peer, body, requestKey, file.base64);
       else await sendMessage(peer, body, requestKey);
+      popSound();
       if (!alive()) return;
       if (input.value.trim() === body) input.value = '';
       if (file && attachments.file === file) attachments.reset();

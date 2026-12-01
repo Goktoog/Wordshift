@@ -19,6 +19,13 @@ function tone(freq,delay,length,volume=.1,type='sine'){
 }
 // Short tick for the last three seconds of a timer.
 export function bonkSound(){tone(220,0,.12,.12,'triangle');tone(530,.03,.30,.08,'sine');tone(780,.055,.18,.035,'sine')}
+// Sohbet "pop" sesi (assets/sounds/pop.mp3). Arka arkaya çalmasın diye kısa bir bekleme süresi var.
+let lastPop=0,popAudio;
+export function popSound(){
+ if(!soundEnabled)return;
+ const now=Date.now();if(now-lastPop<900)return;lastPop=now;
+ try{popAudio||=new Audio('./assets/sounds/pop.mp3');popAudio.currentTime=0;popAudio.volume=.7;void popAudio.play().catch(()=>{})}catch{}
+}
 export function beep(){tone(1040,0,.13,.09,'triangle')}
 // "Dın dın dın": a match was found.
 export function matchFoundSound(){[0,.24,.48].forEach(d=>tone(880,d,.17,.13,'sine'))}
