@@ -1268,7 +1268,7 @@ declare who uuid:=wordshift_private.messaging_user();
 begin
  if for_everyone then
   -- Preserve the request key so an old send retry cannot restore a removed message.
-  update wordshift_private.messages set hidden_sender=true,hidden_recipient=true,body='·',gif_key=null,has_caption=false
+  update wordshift_private.messages set hidden_sender=true,hidden_recipient=true,body='·',gif_key=null,gif_path=null,has_caption=false
    where id=message_key and sender=who;
   if not found then raise exception 'Yalnızca kendi mesajlarını herkesten silebilirsin.';end if;
   delete from wordshift_private.message_images where message_id=message_key;
@@ -1378,6 +1378,39 @@ returns boolean language sql stable security definer set search_path='' as $$
  select wordshift_private.can_message(wordshift_private.messaging_user(),peer);
 $$;
 
+alter table wordshift_private.messages add column if not exists gif_path text;
+
+create or replace function public.wordshift_send_gif(peer uuid,message_body text,request_key uuid,gif_id text,media_path text)
+returns void language plpgsql security definer set search_path='' as $$
+declare who uuid:=wordshift_private.messaging_user();
+begin
+ if media_path is null or length(media_path)>512 or media_path !~ '^/ii/([A-Za-z0-9_-]+/)+[A-Za-z0-9_-]+[.]gif$'
+ then raise exception 'Geçersiz GIF dosya yolu.';end if;
+ perform public.wordshift_send_gif(peer,message_body,request_key,gif_id);
+ update wordshift_private.messages m set gif_path=media_path
+ where m.sender=who and m.recipient=peer and m.request_id=request_key and m.gif_key=gif_id
+ and (m.gif_path is null or m.gif_path=media_path);
+ if not found then raise exception 'Gönderim kimliği daha önce kullanıldı.';end if;
+end $$;
+revoke all on function public.wordshift_send_gif(uuid,text,uuid,text,text) from public,anon;
+grant execute on function public.wordshift_send_gif(uuid,text,uuid,text,text) to authenticated;
+
+create or replace function public.wordshift_unread_senders()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare who uuid:=wordshift_private.messaging_user();
+begin
+ return (
+  select coalesce(jsonb_agg(jsonb_build_object('peer',u.sender,'name',coalesce(p.name,'Kullanıcı'),'count',u.n)
+                            order by u.last_id desc),'[]'::jsonb)
+  from (
+   select m.sender,count(*) as n,max(m.id) as last_id from wordshift_private.messages m
+   where m.recipient=who and not m.hidden_recipient and m.read_at is null group by m.sender
+  ) u left join public.wordshift_profiles p on p.user_id=u.sender
+ );
+end $$;
+revoke all on function public.wordshift_unread_senders() from public,anon;
+grant execute on function public.wordshift_unread_senders() to authenticated;
+
 create or replace function public.wordshift_unread_count()
 returns bigint language plpgsql stable security definer set search_path='' as $$
 declare who uuid:=wordshift_private.messaging_user();
@@ -1400,7 +1433,7 @@ create or replace function public.wordshift_message_thread(peer uuid, before_id 
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare who uuid:=wordshift_private.messaging_user(); allowed boolean:=wordshift_private.can_message(who,peer); items jsonb;
 begin
- select coalesce(jsonb_agg(jsonb_build_object('id',m.id::text,'mine',m.sender=who,'unread',m.recipient=who and m.read_at is null,'body',m.body,'time',m.sent_at,'mediaType',case when m.gif_key is not null then 'image/gif' else i.mime end,'gifKey',m.gif_key,'hasCaption',coalesce(m.has_caption,case when i.mime='image/gif' then m.body<>'GIF' when i.mime is not null then m.body<>'Görsel' else true end)) order by m.id),'[]'::jsonb)
+ select coalesce(jsonb_agg(jsonb_build_object('id',m.id::text,'mine',m.sender=who,'unread',m.recipient=who and m.read_at is null,'body',m.body,'time',m.sent_at,'mediaType',case when m.gif_key is not null then 'image/gif' else i.mime end,'gifKey',m.gif_key,'gifPath',m.gif_path,'hasCaption',coalesce(m.has_caption,case when i.mime='image/gif' then m.body<>'GIF' when i.mime is not null then m.body<>'Görsel' else true end)) order by m.id),'[]'::jsonb)
  into items from (select x.* from wordshift_private.messages x
   where ((x.sender=who and x.recipient=peer and not x.hidden_sender) or (x.sender=peer and x.recipient=who and not x.hidden_recipient))
   and (before_id is null or x.id<before_id) order by x.id desc limit 50) m

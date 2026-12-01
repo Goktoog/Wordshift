@@ -1,6 +1,6 @@
 import { $, escape, uid } from '../core/utils.js';
 import { user } from '../core/state.js';
-import { contacts, conversations, messageThread, sendMessage, sendChatImage, sendCatalogGif, deleteChatMessage, clearChat, unreadCount, markRead, profilePhotos } from '../services/social.js';
+import { contacts, conversations, messageThread, sendMessage, sendChatImage, sendCatalogGif, deleteChatMessage, clearChat, unreadSenders, markRead, profilePhotos } from '../services/social.js';
 
 import { attachmentTools, attachmentButtons, bindAttachments, imageLoader } from './chat-media.js';
 
@@ -23,6 +23,16 @@ function mountMessages(container, peer, visible, open) {
 }
 
 let dockAccount, badgeTimer, stopPanel, refreshBadge;
+
+let unreadByPeer = new Map();
+
+function paintPersonBadge(button) {
+  const count = unreadByPeer.get(button.dataset.peer) || 0;
+  const badge = button.querySelector('.dm-unread');
+  badge.hidden = !count;
+  badge.textContent = count ? String(count) : '';
+  button.setAttribute('aria-label', button.dataset.name+' ile sohbeti aç'+(count ? ', '+count+' okunmamış mesaj' : ''));
+}
 
 function closeChat(restoreFocus = false) {
   stopPanel?.(); stopPanel = null;
@@ -48,14 +58,24 @@ export function mountChatDock(account) {
   refreshBadge = null;
   const dock = $('chatDock'), badge = $('chatCount');
   dock.hidden = !dockAccount;
-  badge.hidden = true; badge.textContent = '';
+  badge.hidden = true; badge.textContent = ''; badge.removeAttribute('aria-label');
+  unreadByPeer = new Map();
+  const senders = $('chatSenders');
+  senders.hidden = true; senders.textContent = ''; senders.removeAttribute('title');
   if (!dockAccount) return;
   let version = 0;
   refreshBadge = async () => {
     const ticket = ++version;
     try {
-      const count = Number(await unreadCount());
+      const rows = await unreadSenders();
       if (dockAccount !== account || user !== account || ticket !== version) return;
+      unreadByPeer = new Map(rows.map(row => [row.peer, Number(row.count)]));
+      const count = rows.reduce((sum, row) => sum + Number(row.count), 0);
+      const labels = rows.map(row => row.name+' ('+row.count+')');
+      senders.textContent = labels.slice(0,2).join(' · ')+(labels.length>2?' · +'+(labels.length-2)+' kişi':'');
+      senders.title = labels.join(', ');
+      senders.hidden = !count;
+      dock.querySelectorAll('.dm-person[data-peer]').forEach(paintPersonBadge);
       badge.hidden = !count;
       badge.textContent = count > 9 ? '9+' : count ? String(count) : '';
       badge.setAttribute('aria-label', count+' okunmamış mesaj');
@@ -147,6 +167,12 @@ function inbox(host, alive, open) {
     button.innerHTML = '<span class="dm-label"><strong>'+escape(person.name)+'</strong>'+
       (isChat ? '<span class="dm-preview">'+escape(person.preview)+'</span>' : '')+'</span>'+
       (isChat ? '<small>'+escape(formatTime(person.sent_at))+'</small>' : '<span class="dm-write">'+sendIcon+'</span>');
+    if (isChat) {
+      button.dataset.peer = person.peer; button.dataset.name = person.name;
+      const badge = document.createElement('span'); badge.className = 'dm-unread';
+      badge.setAttribute('aria-hidden','true'); button.append(badge);
+      paintPersonBadge(button);
+    }
     button.prepend(portrait(person)); button.onclick = () => open(person.peer || person.user_id);
     return button;
   }
@@ -276,7 +302,7 @@ function thread(host, peer, alive, open, signal) {
     error.textContent = ''; sending = true; submit.disabled = true;
     attachments.closePalette();
     try {
-      if (file?.gifKey) await sendCatalogGif(peer,body,requestKey,file.gifKey);
+      if (file?.gifKey) await sendCatalogGif(peer,body,requestKey,file.gifKey,file.gifPath);
       else if (file) await sendChatImage(peer, body, requestKey, file.base64);
       else await sendMessage(peer, body, requestKey);
       if (!alive()) return;

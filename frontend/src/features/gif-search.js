@@ -1,5 +1,4 @@
 import { findGifs, klipyEnabled } from '../services/klipy.js';
-import { blockedGifText } from '../services/gif-filter.js';
 
 export function gifSearch(host,choose) {
   host.innerHTML='<div class="dm-gif-search"><input type="search" maxlength="50" placeholder="Search KLIPY" aria-label="GIF ara"></div>'+
@@ -40,7 +39,6 @@ export function gifSearch(host,choose) {
   }
   function reset(term,debounce){
     stop();scroll.scrollTop=0;grid.replaceChildren();more.hidden=true;status.textContent='';
-    if(blockedGifText(term)){status.textContent='Bu ifadeyle GIF aranamaz.';return;}
     if(!klipyEnabled){input.disabled=true;status.textContent='GIF araması henüz etkinleştirilmedi.';return;}
     session={term:term.trim(),controller:new AbortController(),seen:new Set(),cursor:null,busy:false,done:false};
     if(debounce)delay=setTimeout(load,300);else void load();

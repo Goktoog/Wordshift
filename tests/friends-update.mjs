@@ -73,12 +73,15 @@ assert.equal((await thread(b)).items.length,1);await as(b);
 assert.deepEqual((await thread(a)).items.map(m=>[m.mine,m.body]),[[false,'Merhaba!']]);
 await send(a,'Selam!');assert.equal((await chats())[0].peer,a);
 const unread=()=>one('select public.wordshift_unread_count() v');
+const unreadBySender=()=>one('select public.wordshift_unread_senders() v');
 const mark=(peer,ids)=>db.query('select public.wordshift_mark_read($1,$2)',[peer,ids]);
 const permit=peer=>one('select public.wordshift_can_message($1) v',[peer]);
 assert.equal(await permit(a),true);assert.equal(await permit(c),false);
 const incoming=(await thread(a)).items.filter(m=>m.unread);assert.equal(incoming.length,1);
-assert.equal(Number(await unread()),1);await as(c);await mark(a,incoming.map(m=>m.id));
+assert.deepEqual(await unreadBySender(),[{peer:a,name:'Deniz',count:1}]);
+assert.equal(Number(await unread()),1);await as(c);assert.deepEqual(await unreadBySender(),[]);await mark(a,incoming.map(m=>m.id));
 await as(b);assert.equal(Number(await unread()),1);await mark(a,incoming.map(m=>m.id));assert.equal(Number(await unread()),0);
+assert.deepEqual(await unreadBySender(),[]);
 await as(c);assert.deepEqual((await thread(a)).items,[]);assert.deepEqual(await chats(),[]);
 await db.exec('reset role');await db.query('insert into public.wordshift_admins(user_id) values($1)',[c]);
 const visitor=crypto.randomUUID(),newMember=crypto.randomUUID();
@@ -166,6 +169,12 @@ await as(b);await assert.rejects(()=>catalog(a,crypto.randomUUID()),/karşılık
 for(const rejected of ['klipy:','klipy:../bad','giphy:XreQmk7ETCak0','wink','wm:8/81/Cat_funny_gif.gif','giphy:../file','giphy:','https://example.com/x.gif','wm:7/21/foo.gif','wm:7/72/../../x.gif','wm:7/72/x.png']){
  await assert.rejects(()=>catalog(a,crypto.randomUUID(),rejected),/Geçersiz/);
 }
+const gifPath='/ii/example/aa/file.gif', pathKey=crypto.randomUUID();
+const sendPath=path=>db.query("select public.wordshift_send_gif($1,'',$2,$3,$4)",[a,pathKey,testGif,path]);
+await assert.rejects(()=>sendPath('/ii/../file.gif'));await sendPath(gifPath);await sendPath(gifPath);
+await assert.rejects(()=>sendPath('/ii/example/other.gif'));
+await as(a);const received=(await thread(b)).items.find(m=>m.gifPath===gifPath);
+assert.equal(received.gifKey,testGif);await as(b);await removeMessage(received.id,true);
 const gifKey=crypto.randomUUID();await catalog(a,gifKey);await catalog(a,gifKey);
 const stickers=(await thread(a)).items.filter(m=>m.gifKey===testGif);assert.equal(stickers.length,1);
 assert.equal(stickers[0].hasCaption,false);assert.equal(await imageData(stickers[0].id),null);

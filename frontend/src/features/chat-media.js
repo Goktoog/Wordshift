@@ -1,6 +1,6 @@
 import { mountPicker, gifPath } from './chat-picker.js';
 import { commonsMedia } from '../services/commons-gifs.js';
-import { readKlipyGif } from '../services/klipy.js';
+import { readKlipyGif, storedKlipyMedia } from '../services/klipy.js';
 import { readGiphyGif, giphyEnabled } from '../services/giphy.js';
 import { readChatImage } from '../services/social.js';
 
@@ -48,7 +48,7 @@ export function bindAttachments(host, form, input, error, alive, signal) {
     }
     input.setRangeText(symbol, start, end, 'end'); togglePalette(false); input.focus();
   }, gif => {
-    reset(); attachment = {gifKey:gif.key}; preview.src = gif.src;
+    reset(); attachment = {gifKey:gif.key, gifPath:gif.path}; preview.src = gif.src;
     chip.hidden = false; togglePalette(false); error.textContent=''; input.focus();
   }, () => {togglePalette(false);input.focus();});
   signal.addEventListener('abort',controls.stop,{once:true});
@@ -125,7 +125,8 @@ export function imageLoader(list, alive) {
       const isGiphy=key.startsWith('giphy:');
       const isKlipy=key.startsWith('klipy:');
       if(isGiphy && !giphyEnabled){frame.textContent='Bu GIF artık gösterilemiyor.';return;}
-      const remote=isKlipy ? await readKlipyGif(key) : isGiphy ? await readGiphyGif(key) : commonsMedia(key);
+      const stored=storedKlipyMedia(key,frame.dataset.gifPath);
+      const remote=isKlipy ? stored || await readKlipyGif(key) : isGiphy ? await readGiphyGif(key) : commonsMedia(key);
       if (!alive() || !frame.isConnected) return;
       if ((isKlipy || isGiphy) && !remote) { frame.textContent='Bu GIF artık gösterilemiyor.'; return; }
       const path = remote?.src || gifPath(key);
@@ -134,7 +135,10 @@ export function imageLoader(list, alive) {
       if (!path && !data) { failed(); return; }
       const img = document.createElement('img');
       img.alt = frame.dataset.mime==='image/gif'?'Gönderilen GIF':'Gönderilen görsel';
-      img.onerror = failed; img.src = path || 'data:'+frame.dataset.mime+';base64,'+data;
+      img.onerror = stored ? () => {
+        delete frame.dataset.gifPath;
+        if (alive() && frame.isConnected) void load(frame);
+      } : failed; img.src = path || 'data:'+frame.dataset.mime+';base64,'+data;
       const zoom=document.createElement('button');zoom.type='button';zoom.setAttribute('aria-label','Görseli büyüt');
       zoom.append(img);zoom.onclick=()=>expand(frame,img);frame.replaceChildren(zoom);
       if(remote){
@@ -151,6 +155,7 @@ export function imageLoader(list, alive) {
       if (!types.includes(m.mediaType) || m.gifKey?.startsWith('wm:')) return;
       const frame = document.createElement('div');
       frame.className = 'dm-image'; frame.dataset.image = m.id; frame.dataset.mime = m.mediaType;frame.dataset.gif=m.gifKey||'';
+      if(m.gifPath)frame.dataset.gifPath=m.gifPath;
       row.append(frame);
       if (observer) observer.observe(frame); else queueMicrotask(() => void load(frame));
     },

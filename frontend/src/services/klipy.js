@@ -1,5 +1,4 @@
 import { klipyApiKey } from './klipy-config.js';
-import { blockedGifText } from './gif-filter.js';
 
 export const klipyEnabled = Boolean(klipyApiKey);
 const base = 'https://api.klipy.com/api/v1/' + encodeURIComponent(klipyApiKey) + '/gifs/';
@@ -13,14 +12,20 @@ function mediaUrl(format) {
   } catch { return ''; }
 }
 
-function gif(item) {
-  if (item?.type !== 'gif' || !validSlug.test(item.slug || '') || item.nsfw === true) return null;
-  if ([item.slug, item.title, item.description, ...(Array.isArray(item.tags) ? item.tags : [item.tags])]
-    .some(tag=>blockedGifText(typeof tag==='object' ? tag?.name : tag))) return null;
+export function storedKlipyMedia(key, path) {
+  if (!key?.startsWith('klipy:') || !validSlug.test(key.slice(6)) || typeof path!=='string' || path.length>512 ||
+      !/^\/ii\/(?:[A-Za-z0-9_-]+\/)+[A-Za-z0-9_-]+\.gif$/.test(path)) return null;
+  return {src:'https://static.klipy.com'+path,source:'https://klipy.com/gifs/'+key.slice(6)};
+}
+
+function gif(item, fromItems = false) {
+  if (!item || (item.type !== 'gif' && !(fromItems && item.type == null)) || !validSlug.test(item.slug || '') || item.nsfw === true) return null;
   const files=item.file;
   const src=mediaUrl(files?.md?.gif) || mediaUrl(files?.hd?.gif) || mediaUrl(files?.sm?.gif);
   if (!src) return null;
-  return {key:'klipy:'+item.slug, title:item.title || 'GIF', src,
+  const key='klipy:'+item.slug, path=new URL(src).pathname;
+  return {key, title:item.title || 'GIF', src,
+    path:storedKlipyMedia(key,path)?.src===src ? path : null,
     thumbnail:mediaUrl(files?.sm?.gif) || mediaUrl(files?.xs?.gif) || src,
     source:'https://klipy.com/gifs/'+item.slug};
 }
@@ -37,11 +42,10 @@ async function request(path, params, signal) {
 }
 
 export async function findGifs(term, page, signal) {
-  if (blockedGifText(term)) return {results:[],next:null};
   const params={page:page || 1,per_page:16,locale:'tr',format_filter:'gif'};
   if (term) params.q=term;
   const data=await request(term?'search':'trending',params,signal);
-  return {results:data.data.map(gif).filter(Boolean), next:data.has_next===true ? params.page+1 : null};
+  return {results:data.data.map(item=>gif(item)).filter(Boolean), next:data.has_next===true ? params.page+1 : null};
 }
 
 // Resolve only visible message attachments, in batches within the current render.
@@ -51,7 +55,7 @@ async function resolveBatch() {
   pending=new Map();
   try {
     const data=await request('items',{slugs:[...batch.keys()].join(',')});
-    const bySlug=new Map(data.data.map(item=>[item.slug,gif(item)]));
+    const bySlug=new Map(data.data.map(item=>[item.slug,gif(item,true)]));
     for (const [slug,list] of batch) list.forEach(({resolve})=>resolve(bySlug.get(slug) || null));
   } catch(error) {
     for (const list of batch.values()) list.forEach(({reject})=>reject(error));
@@ -59,7 +63,7 @@ async function resolveBatch() {
 }
 export function readKlipyGif(key) {
   const slug=key.slice('klipy:'.length);
-  if (!validSlug.test(slug) || blockedGifText(slug)) return Promise.resolve(null);
+  if (!validSlug.test(slug)) return Promise.resolve(null);
   return new Promise((resolve,reject)=>{
     if (!pending.size) queueMicrotask(resolveBatch);
     if (!pending.has(slug)) pending.set(slug,[]);

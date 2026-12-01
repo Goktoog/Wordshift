@@ -33,6 +33,7 @@ export const conversations = offset => rpc('wordshift_conversations', {page_offs
 export const messageThread = (peer, before = null) => rpc('wordshift_message_thread', {peer, before_id: before});
 export const sendMessage = (peer, body, requestKey) => rpc('wordshift_send_message', {peer, message_body: body, request_key: requestKey});
 export const canMessage = peer => rpc('wordshift_can_message', {peer});
+export const unreadSenders = () => rpc('wordshift_unread_senders', {});
 export const unreadCount = () => rpc('wordshift_unread_count', {});
 export const markRead = (peer, ids) => rpc('wordshift_mark_read', {peer, message_ids: ids});
 
@@ -46,6 +47,6 @@ export async function profilePhotos(ids) {
 export const sendChatImage = (peer, body, key, base64) => rpc('wordshift_send_image', {peer, message_body: body, request_key: key, image_base64: base64});
 export const readChatImage = id => rpc('wordshift_message_image', {message_key: id});
 
-export const sendCatalogGif = (peer,body,key,gif) => rpc('wordshift_send_gif',{peer,message_body:body,request_key:key,gif_id:gif});
+export const sendCatalogGif = (peer,body,key,gif,path) => rpc('wordshift_send_gif',{peer,message_body:body,request_key:key,gif_id:gif,...(path ? {media_path:path} : {})});
 export const deleteChatMessage = (id,everyone) => rpc('wordshift_delete_message',{message_key:id,for_everyone:everyone});
 export const clearChat = peer => rpc('wordshift_clear_chat',{peer});
