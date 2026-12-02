@@ -480,10 +480,13 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 .fleet-hull.single-hull{object-fit:contain}
 
 .board button.battle-hit{background:#213744}
-.deck-tile{position:absolute;inset:0;transform:rotate(var(--rotation));pointer-events:none}
-.deck-tile::before,.deck-tile.wreck::after{content:"";position:absolute;inset:0;background-image:var(--deck);background-repeat:no-repeat;background-size:var(--crop);background-position:var(--slice) center}
-.deck-tile.wreck::before{clip-path:polygon(0 0,58% 0,39% 34%,53% 39%,32% 60%,45% 65%,25% 100%,0 100%);transform:translate(-2%,1%) rotate(-4deg);filter:brightness(.72) saturate(.68)}
-.deck-tile.wreck::after{clip-path:polygon(62% 0,100% 0,100% 100%,30% 100%,50% 64%,39% 58%,59% 38%,45% 32%);transform:translate(2%,-2%) rotate(4deg);filter:brightness(.60) saturate(.78)}
+.boards .board button.ship:disabled,.boards .board button.battle-hit:disabled,.boards .board button.miss:disabled{opacity:1}
+.deck-tile,.deck-tile .timber{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.deck-tile img{display:block;position:absolute;top:0;height:100%;max-width:none;pointer-events:none}
+.deck-tile.wreck{overflow:visible;filter:drop-shadow(0 1px 1px #0a1219)}
+.timber-a{clip-path:polygon(9% 15%,92% 23%,76% 30%,87% 33%,32% 37%,39% 31%,3% 34%);transform:translate(-3%,-5%) rotate(-12deg);filter:sepia(.75) brightness(.94)}
+.timber-b{clip-path:polygon(3% 38%,63% 37%,53% 42%,95% 40%,78% 55%,47% 57%,52% 52%,9% 62%);transform:translate(3%,2%) rotate(7deg);filter:sepia(.7) brightness(1.02)}
+.timber-c{clip-path:polygon(15% 66%,44% 59%,40% 66%,91% 56%,85% 76%,52% 76%,55% 71%,7% 84%);transform:translate(-2%,7%) rotate(-8deg);filter:sepia(.83) brightness(.86)}
 .fleet-reset{display:inline-flex;align-items:center;gap:.4em;border:2px solid var(--accent);font-weight:700}
 .board button:has(.battle-burst){z-index:4;overflow:visible}
 .battle-burst{pointer-events:none;position:absolute;inset:-15%;z-index:5}
@@ -493,3 +496,16 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 @keyframes battle-flare{0%{transform:scale(.15);opacity:1}45%{opacity:1}100%{transform:scale(1.35);opacity:0}}
 @keyframes battle-spark{from{transform:rotate(var(--angle)) translateY(0);opacity:1}to{transform:rotate(var(--angle)) translateY(-320%) scale(.55);opacity:0}}
 .battle-burst.quiet::before{animation:none;opacity:.35}.battle-burst.quiet::after{display:none}
+
+.invite-person .person-initial{position:relative;flex:none;overflow:hidden}
+.invite-person .person-initial img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.board button:has(.battle-splash){z-index:4;overflow:visible}
+.battle-splash{position:absolute;inset:0;pointer-events:none;z-index:6;display:grid;place-items:center}
+.battle-splash b,.battle-splash i{display:block;position:absolute;border-radius:50%;pointer-events:none}
+.battle-splash b{width:15%;aspect-ratio:1;background:radial-gradient(circle at 34% 24%,#a3bac4,#374759 38%,#111b24 80%);animation:sea-shot-drop .17s ease-in both}
+.battle-splash i{width:88%;aspect-ratio:1;border:2px solid #a9edff;box-shadow:0 0 4px #59bade77;animation:sea-shot-ring .45s ease-out both;animation-delay:.14s}
+.battle-splash i:nth-of-type(2){animation-delay:.20s;width:72%}
+.battle-splash i:nth-of-type(3){animation-delay:.26s;width:54%;animation-duration:.37s}
+@keyframes sea-shot-drop{from{transform:translate(-180%,-320%) scale(1.25);opacity:1}85%{opacity:1}to{transform:translate(0,0) scale(.65);opacity:0}}
+@keyframes sea-shot-ring{from{transform:scale(.08);opacity:0}12%{opacity:.95}to{transform:scale(1.35);opacity:0}}
+.battle-splash.quiet i{animation:none;width:45%;opacity:.65}

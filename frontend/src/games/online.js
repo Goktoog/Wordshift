@@ -1,4 +1,4 @@
-import {battleCell,fleetPieces,primeShotAudio,shotImpact} from './battle-shots.js';
+import {battleCell,fleetPieces,ownBoardCells,primeShotAudio,shotImpact} from './battle-shots.js';
 import {mountTurnHud,pickerMarkup} from './duel-hud.js';
 import { mountInvitePicker } from '../features/room-invites.js';
 import { mountRematch } from './rematch.js';
@@ -116,7 +116,10 @@ export function online(autoQuick=false){
      const target=$(board)?.children[cell];
      if(target&&next.status==='finished'){
       target.disabled=true;target.className=hit?'battle-hit':'miss';
-      target.innerHTML=battleCell(part,true,hit);
+      if(hit&&board==='ownBoard'){
+       const cells=ownBoardCells(ownFleet(next),next.incoming);
+       Array.from($(board).children).forEach((button,i)=>button.innerHTML=cells[i]);
+      }else target.innerHTML=battleCell(part,true,hit);
      }
      shotImpact(target,hit);
     }
@@ -124,7 +127,7 @@ export function online(autoQuick=false){
    catch(e){if(active()){let status=root.querySelector('#connectionStatus');if(!status){root.innerHTML='<p id="connectionStatus" role="status"></p><button id="retryRoom">Yeniden bağlan</button>';$('retryRoom').onclick=()=>void send()}status=root.querySelector('#connectionStatus');status.textContent='Bağlantı kurulamadı: '+e.message+' · Yeniden deneniyor.'}return null}
    finally{busy=false;mutating=false;release()}
   }
-  function ownPieces(s){
+  function ownFleet(s){
    const ships=shipsFromCells(s.fleet||[]);
    ships.forEach((ship,i)=>{
     const dir=s.ownHeadings?.[i];
@@ -135,7 +138,7 @@ export function online(autoQuick=false){
      ships[i]=fleet[i];
     }
    });
-   return fleetPieces(ships);
+   return ships;
   }
   function newShots(before,after){
    const events=[];
@@ -143,7 +146,7 @@ export function online(autoQuick=false){
     events.push({board:'enemyBoard',cell,hit:after.hits.includes(cell),part:after.wrecks?.[cell]});
    }
    for(const cell of after.incoming||[])if(!before.incoming?.includes(cell)){
-    const part=ownPieces(after)[cell];events.push({board:'ownBoard',cell,hit:!!part,part});
+    const part=fleetPieces(ownFleet(after))[cell];events.push({board:'ownBoard',cell,hit:!!part,part});
    }
    return events;
   }
@@ -278,10 +281,10 @@ export function online(autoQuick=false){
     const own=$('ownBoard'),enemy=$('enemyBoard');
     const ownKey=JSON.stringify([s.fleet,s.incoming,s.ownHeadings]);
     if(own.dataset.key!==ownKey){
-     own.dataset.key=ownKey;const pieces=ownPieces(s);
+     own.dataset.key=ownKey;const cells=ownBoardCells(ownFleet(s),s.incoming);
      own.innerHTML=Array.from({length:25},(_,cell)=>{
-      const fired=s.incoming.includes(cell),part=pieces[cell],hit=fired&&!!part;
-      return '<button disabled class="'+(hit?'battle-hit':fired?'miss':part?'ship':'')+'">'+battleCell(part,fired,hit)+'</button>';
+      const fired=s.incoming.includes(cell),occupied=s.fleet.includes(cell),hit=fired&&occupied;
+      return '<button disabled class="'+(hit?'battle-hit':fired?'miss':occupied?'ship':'')+'">'+cells[cell]+'</button>';
      }).join('');
     }
     const shotKey=JSON.stringify([s.shots,s.hits,s.wrecks]);

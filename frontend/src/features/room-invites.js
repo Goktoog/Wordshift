@@ -1,6 +1,6 @@
 import { escape } from '../core/utils.js';
 import { user, page } from '../core/state.js';
-import { contacts } from '../services/social.js';
+import { contacts, profilePhotos } from '../services/social.js';
 import { client } from '../services/cloud.js';
 import { gameTitles } from '../games/catalog.js';
 import { inviteSound, toast } from '../ui/feedback.js';
@@ -51,6 +51,17 @@ export function mountInvitePicker(host,room){
     list.append(row);
    }
    labels();
+   if(people.length){
+    const photos=await profilePhotos(people.map(p=>p.user_id)).catch(()=>[]);
+    if(!host.isConnected||owner!==user)return;
+    const urls=new Map(photos.map(p=>[p.user_id,p.avatar]));
+    for(const button of list.querySelectorAll('[data-invite-user]')){
+     const url=urls.get(button.dataset.inviteUser),face=button.parentElement.querySelector('.person-initial');
+     if(!url||face.querySelector('img'))continue;
+     const image=document.createElement('img');image.alt='';image.loading='lazy';
+     image.onerror=()=>image.remove();image.src=url;face.append(image);
+    }
+   }
   }catch(e){if(ticket===request){note.textContent=e.message;more.hidden=false}}
  }
  more.onclick=()=>void load();

@@ -1,3 +1,4 @@
+import {hullAt} from './fleet-layout.js';
 import {motion,soundEnabled} from '../features/settings.js';
 
 export function fleetPieces(fleet){
@@ -8,11 +9,23 @@ export function fleetPieces(fleet){
  return pieces;
 }
 
-// Use the same cell-sized crop for the intact deck and the two splintered halves.
-function tile(part,damaged){
- const [size,index,direction]=part;
- const horizontal=size===1?50:100*index/(size-1);
- return '<span aria-hidden="true" class="deck-tile'+(damaged?' wreck':'')+'" style="--rotation:'+direction*90+'deg;--deck:url(./assets/fleet/ship-'+size+'.png);--crop:'+(size===1?'contain':size*100+'% 100%')+';--slice:'+horizontal+'%"></span>';
+// A healthy ship uses the same continuous image and pivot as the placement board.
+export function ownBoardCells(ships,shots){
+ const pieces=fleetPieces(ships);
+ const healthy=ships.filter(ship=>!ship.cells.some(cell=>shots.includes(cell)));
+ return Array.from({length:25},(_,cell)=>{
+  if(healthy.some(ship=>ship.cells.includes(cell)))return hullAt(healthy,cell);
+  const part=pieces[cell],fired=shots.includes(cell);
+  return battleCell(part,fired,fired&&!!part);
+ });
+}
+
+function tile([size,index,direction],damaged){
+ // Each clipped layer uses a real image resolved relative to the page, as in the tray.
+ const src='./assets/fleet/ship-'+size+'.png';
+ const image='<img draggable="false" alt="" src="'+src+'" style="width:'+(100*size)+'%;left:'+(-100*index)+'%;object-fit:'+(size===1?'contain':'fill')+'">';
+ const layers=damaged?'<i class="timber timber-a">'+image+'</i><i class="timber timber-b">'+image+'</i><i class="timber timber-c">'+image+'</i>':image;
+ return '<span class="deck-tile'+(damaged?' wreck':'')+'" aria-hidden="true" style="transform:rotate('+direction*90+'deg)">'+layers+'</span>';
 }
 export function battleCell(part,fired,hit){
  if(hit)return part?tile(part,true):'<span aria-label="İsabet">İsabet</span>';
@@ -52,7 +65,14 @@ export function shotImpact(button,hit){
    }
   }catch{}
  }
- if(!hit||!button||motion==='off')return;
+ if(!button||motion==='off')return;
+ if(!hit){
+  const splash=document.createElement('span');
+  splash.className='battle-splash'+(motion==='reduced'?' quiet':'');
+  splash.setAttribute('aria-hidden','true');
+  splash.innerHTML=motion==='full'?'<b></b><i></i><i></i><i></i>':'<i></i>';
+  button.append(splash);setTimeout(()=>splash.remove(),650);return;
+ }
  const burst=document.createElement('span');
  burst.className='battle-burst'+(motion==='reduced'?' quiet':'');burst.setAttribute('aria-hidden','true');
  if(motion==='full'){

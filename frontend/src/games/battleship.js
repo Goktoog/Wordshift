@@ -1,4 +1,4 @@
-import {battleCell,fleetPieces,primeShotAudio,shotImpact} from './battle-shots.js';
+import {battleCell,fleetPieces,ownBoardCells,primeShotAudio,shotImpact} from './battle-shots.js';
 import { $, escape, shuffle } from '../core/utils.js';
 import { session, timer, setTimer, user, page, current } from '../core/state.js';
 import { record, begin, opts, finish, topStudy, exitBind, answerMarkup, bindAnswer, equal } from '../features/session.js';
@@ -51,11 +51,11 @@ function placement() {
 }
 
 export function battle(){clearInterval(timer);let s=session;if(!s.placed){placement();return}let won=s.enemy.every(i=>s.shots.includes(i)),lost=s.mine.every(i=>s.botShots.includes(i));if(won||lost){$('view').innerHTML=topStudy(won?'Zafer!':'Bot kazandı.')+'<div class="hero"><h2>'+s.score+' doğru cevap</h2><button id="again" class="primary">Yeni maç</button></div>';exitBind();$('again').onclick=()=>begin('battle',current(),s.difficulty,false,s.settings);return}let x=s.pool[s.i%s.pool.length];function board(fleet,shots,enemy){
- const pieces=fleetPieces(fleet);
+ const pieces=fleetPieces(fleet),own=enemy?null:ownBoardCells(fleet,shots);
  const buttons=Array.from({length:25},(_,cell)=>{
   const fired=shots.includes(cell),part=pieces[cell],hit=fired&&!!part;
   const disabled=!enemy||s.phase!=='shoot'||fired;
-  return '<button '+(enemy?'data-shot':'data-incoming')+'="'+cell+'" aria-label="Satır '+(1+Math.floor(cell/5))+', sütun '+(1+cell%5)+'" '+(disabled?'disabled':'')+' class="'+(hit?'battle-hit':fired?'miss':part&&!enemy?'ship':'')+'">'+battleCell(enemy&&!hit?null:part,fired,hit)+'</button>';
+  return '<button '+(enemy?'data-shot':'data-incoming')+'="'+cell+'" aria-label="Satır '+(1+Math.floor(cell/5))+', sütun '+(1+cell%5)+'" '+(disabled?'disabled':'')+' class="'+(hit?'battle-hit':fired?'miss':part&&!enemy?'ship':'')+'">'+(enemy?battleCell(hit?part:null,fired,hit):own[cell])+'</button>';
  });
  return '<div class="board">'+buttons.join('')+'</div>';
 }
@@ -63,7 +63,10 @@ $('view').innerHTML=topStudy('Amiral Battı')+'<div class="boards"><div><h3>Seni
   s.phase='impact';
   $('view').querySelectorAll('[data-shot]').forEach(button=>button.disabled=true);
   target.className=part?'battle-hit':'miss';
-  target.innerHTML=battleCell(part,true,!!part);
+  if(target.hasAttribute('data-incoming')&&part){
+   const own=ownBoardCells(s.fleet,s.botShots);
+   $('view').querySelectorAll('[data-incoming]').forEach(button=>button.innerHTML=own[+button.dataset.incoming]);
+  }else target.innerHTML=battleCell(part,true,!!part);
   shotImpact(target,!!part);
   setTimeout(()=>{if(session===s&&page==='play'&&s.phase==='impact')proceed()},650);
  }
