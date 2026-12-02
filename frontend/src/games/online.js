@@ -1,3 +1,4 @@
+import {battleCell,fleetPieces,primeShotAudio,shotImpact} from './battle-shots.js';
 import {mountTurnHud,pickerMarkup} from './duel-hud.js';
 import { mountInvitePicker } from '../features/room-invites.js';
 import { mountRematch } from './rematch.js';
@@ -15,7 +16,7 @@ import { lobby, room, gameWords, roomPlayers } from '../services/pvp.js';
 import { avatar } from '../ui/components.js';
 import { sound, bonkSound, matchFoundSound, countdownBeep } from '../ui/feedback.js';
 import { mountMeteor } from './online-meteor.js';
-import { shipCells, canPlace, rotateShip, randomLayout, placementBoard, fleetTray, bindShipDrag, returnShip, hullAt, shipsFromCells } from './fleet-layout.js';
+import { shipCells, canPlace, rotateShip, randomLayout, placementBoard, fleetTray, bindShipDrag, returnShip, shipsFromCells } from './fleet-layout.js';
 import { creditOnline, wrongWordsMarkup } from '../features/pvp-credit.js';
 const titles=gameTitles;
 // Browsers slow timers in background tabs; a worker keeps polling once a second so the match-found sound and countdown beeps still arrive.
@@ -79,7 +80,7 @@ export function online(autoQuick=false){
  async function connect(id){
   const hud=mountTurnHud();
   let state=null,players=null,playersLoading=false,announced=false,stopBackground=null,busy=false,mutating=false,inFlight=null,ownTick=null,offset=0,lastPoll=0,key='',scene=null,pick=null,feedbackKey='',opponentFeedbackKey='',fleet=[3,2,1].map(length=>({length,direction:0,cells:[]})),selected=0;
-  let closed=false;
+  let closed=false,finishAt=0;
   const cleanup=()=>{closed=true;clearInterval(ownTick);stopBackground?.();scene?.stop()};
   closeRoom=cleanup;
   clearInterval(timer);root.innerHTML='<p>Maç yükleniyor…</p>';
@@ -104,9 +105,47 @@ export function online(autoQuick=false){
     const cursor=action==='poll'&&['draw','taboo'].includes(state?.mode)&&Array.isArray(state.log)?state.log.length:value;
     const next=await room(id,action,token,cursor,extra);
     if(next.logFrom!==undefined)next.log=(state?.log||[]).slice(0,next.logFrom).concat(next.logDelta||[]);if(!active()||closed)return null;
-    if(next.nextRoom){cleanup();void connect(next.nextRoom);return next}offset=Date.parse(next.serverNow)+(Date.now()-start)/2-Date.now();state=next;if(!announced&&['placing','active'].includes(next.status)){announced=true;matchFoundSound()}creditState(next);draw();const status=root.querySelector('#connectionStatus');if(status)status.textContent='Bağlı · '+(Math.round((Date.now()-start)))+' ms';return next}
+    if(next.nextRoom){cleanup();void connect(next.nextRoom);return next}offset=Date.parse(next.serverNow)+(Date.now()-start)/2-Date.now();const previous=state;state=next;if(!announced&&['placing','active'].includes(next.status)){announced=true;matchFoundSound()}creditState(next);
+    const shots=next.mode==='battle'&&previous?.status==='active'?newShots(previous,next):[];
+    if(next.status==='finished'&&shots.length){
+     finishAt=Date.now()+650;
+     setTimeout(()=>{if(!closed&&active()&&state.status==='finished'){finishAt=0;draw()}},660);
+    }
+    draw();
+    for(const {board,cell,part,hit} of shots){
+     const target=$(board)?.children[cell];
+     if(target&&next.status==='finished'){
+      target.disabled=true;target.className=hit?'battle-hit':'miss';
+      target.innerHTML=battleCell(part,true,hit);
+     }
+     shotImpact(target,hit);
+    }
+    const status=root.querySelector('#connectionStatus');if(status)status.textContent='Bağlı · '+(Math.round((Date.now()-start)))+' ms';return next}
    catch(e){if(active()){let status=root.querySelector('#connectionStatus');if(!status){root.innerHTML='<p id="connectionStatus" role="status"></p><button id="retryRoom">Yeniden bağlan</button>';$('retryRoom').onclick=()=>void send()}status=root.querySelector('#connectionStatus');status.textContent='Bağlantı kurulamadı: '+e.message+' · Yeniden deneniyor.'}return null}
    finally{busy=false;mutating=false;release()}
+  }
+  function ownPieces(s){
+   const ships=shipsFromCells(s.fleet||[]);
+   ships.forEach((ship,i)=>{
+    const dir=s.ownHeadings?.[i];
+    if(Number.isInteger(dir)){
+     if(dir>=2)ship.cells.reverse();
+     ship.direction=dir;
+    }else if(ship.cells.length&&ship.cells.every(c=>fleet[i].cells.includes(c))){
+     ships[i]=fleet[i];
+    }
+   });
+   return fleetPieces(ships);
+  }
+  function newShots(before,after){
+   const events=[];
+   for(const cell of after.shots||[])if(!before.shots?.includes(cell)){
+    events.push({board:'enemyBoard',cell,hit:after.hits.includes(cell),part:after.wrecks?.[cell]});
+   }
+   for(const cell of after.incoming||[])if(!before.incoming?.includes(cell)){
+    const part=ownPieces(after)[cell];events.push({board:'ownBoard',cell,hit:!!part,part});
+   }
+   return events;
   }
   function creditState(s){
    if(!s||!s.id||!s.question||!s.answer||s.answer.lost||s.status==='waiting')return;
@@ -124,6 +163,7 @@ export function online(autoQuick=false){
   }
   function paintWho(){if($('whoMe'))$('whoMe').innerHTML=whoMarkup(state.me,true);if($('whoOpp'))$('whoOpp').innerHTML=whoMarkup(3-state.me,false)}
   function draw(){
+   if(state.status==='finished'&&Date.now()<finishAt)return;
    const s=state;const newKey=s.status+':'+(s.mode==='tower'?'course':s.round)+':'+(['battle','buzzer'].includes(s.mode)?s.phase+':'+s.turn:'')+(s.mode==='buzzer'?':'+s.avatars.join(',')+':'+s.ready.join(','):'');
    if(newKey!==key||!$('pvpStage')){const previousKey=key;key=newKey;scene?.stop();scene=null;pick=null;
     root.innerHTML=`<div class="pvp-scoreboard"><div><span id="whoMe"></span>${s.names.length===2&&['active','placing'].includes(s.status)?pickerMarkup:''}<strong id="myScore">0</strong><small id="myLives"></small></div><span>VS</span><div><span id="whoOpp"></span><strong id="theirScore">0</strong><small id="theirLives"></small></div></div><p id="connectionStatus" role="status">Bağlanılıyor…</p><div id="pvpStage"></div>`;
@@ -235,16 +275,32 @@ export function online(autoQuick=false){
    if(s.mode==='battle'&&s.status==='placing'&&s.ready[s.me-1]&&$('fleetWaiting'))$('fleetWaiting').textContent='Filon hazır. Rakibin yerleştirmesi bekleniyor…';
    if(s.mode==='battle'&&s.status==='active'&&$('ownBoard')){
     $('battleEvent').textContent=s.event?.text||'Kelimeyi bil, atış hakkı kazan.';
-    const ownKey=JSON.stringify([s.fleet,s.incoming]);if($('ownBoard').dataset.key!==ownKey){$('ownBoard').dataset.key=ownKey;const ownFleet=shipsFromCells(s.fleet).map((ship,i)=>ship.cells.length && ship.cells.every(cell=>fleet[i].cells.includes(cell))?fleet[i]:ship);
-    $('ownBoard').innerHTML=Array.from({length:25},(_,i)=>`<button disabled class="${s.incoming.includes(i)?s.fleet.includes(i)?'hit':'miss':s.fleet.includes(i)?'ship':''}">${s.incoming.includes(i)?s.fleet.includes(i)?'✹':'·':''}${hullAt(ownFleet,i)}</button>`).join('');}
-    const shotKey=s.round+':'+s.phase+':'+s.shots.join(',')+':'+mutating+':'+(t>=end)+':'+(t<start);
-    if($('enemyBoard').dataset.key!==shotKey){$('enemyBoard').dataset.key=shotKey;$('enemyBoard').innerHTML=Array.from({length:25},(_,i)=>`<button data-online-shot="${i}" aria-label="Satır ${Math.floor(i/5)+1}, sütun ${i%5+1}" ${mutating||s.turn!==s.me||s.phase!=='shoot'||s.shots.includes(i)||t>=end||t<start?'disabled':''} class="${s.shots.includes(i)?s.hits.includes(i)?'hit':'miss':''}">${s.shots.includes(i)?s.hits.includes(i)?'✹':'·':''}</button>`).join('');root.querySelectorAll('[data-online-shot]').forEach(b=>b.onclick=async()=>{const result=await send('shot',+b.dataset.onlineShot);if(result?.event?.hit!==undefined)sound(result.event.hit)})}
+    const own=$('ownBoard'),enemy=$('enemyBoard');
+    const ownKey=JSON.stringify([s.fleet,s.incoming,s.ownHeadings]);
+    if(own.dataset.key!==ownKey){
+     own.dataset.key=ownKey;const pieces=ownPieces(s);
+     own.innerHTML=Array.from({length:25},(_,cell)=>{
+      const fired=s.incoming.includes(cell),part=pieces[cell],hit=fired&&!!part;
+      return '<button disabled class="'+(hit?'battle-hit':fired?'miss':part?'ship':'')+'">'+battleCell(part,fired,hit)+'</button>';
+     }).join('');
+    }
+    const shotKey=JSON.stringify([s.shots,s.hits,s.wrecks]);
+    if(enemy.dataset.key!==shotKey){
+     enemy.dataset.key=shotKey;
+     enemy.innerHTML=Array.from({length:25},(_,cell)=>{
+      const fired=s.shots.includes(cell),hit=s.hits.includes(cell);
+      return '<button data-online-shot="'+cell+'" aria-label="Satır '+(1+Math.floor(cell/5))+', sütun '+(1+cell%5)+'" class="'+(hit?'battle-hit':fired?'miss':'')+'">'+battleCell(s.wrecks?.[cell],fired,hit)+'</button>';
+     }).join('');
+     enemy.querySelectorAll('button').forEach(button=>button.onclick=()=>{primeShotAudio();return send('shot',+button.dataset.onlineShot)});
+    }
+    const locked=mutating||s.turn!==s.me||s.phase!=='shoot'||t>=end||t<start;
+    Array.from(enemy.children).forEach((button,cell)=>button.disabled=locked||s.shots.includes(cell));
    }
   }
   function drawFleet(){
    const stage=$('pvpStage'),s=state;
    if(s.ready[s.me-1]){stage.innerHTML='<div class="card"><h2>Filon hazır</h2><p id="fleetWaiting">Rakibin yerleştirmesi bekleniyor…</p><span class="timer" id="pvpClock"></span></div>';return}
-   stage.innerHTML=`<div class="card"><div class="top"><h2>Filonu yerleştir</h2><span class="timer" id="pvpClock"></span></div><p>Gemiyi tahtaya sürükle veya seçip boş kareye dokun. Taşımak için gemiyi tuttuğun kareden sürükle. Geri almak için üstteki gemiye dokun veya gemiyi tepsiye sürükle. Hazır dediğinde kilitlenir.</p>${fleetTray(fleet,selected,'data-fleet-select')}<p id="fleetError" role="status"></p>${placementBoard(fleet,selected,'data-fleet-cell')}<button class="section" id="randomFleet">Rastgele yerleştir</button> <button class="primary section" id="fleetReady" ${fleet.every(s=>s.cells.length)?'':'disabled'}>Hazırım</button></div>`;
+   stage.innerHTML=`<div class="card"><div class="top"><h2>Filonu yerleştir</h2><span class="timer" id="pvpClock"></span></div><p>Gemiyi tahtaya sürükle veya seçip boş kareye dokun. Taşımak için gemiyi tuttuğun kareden sürükle. Geri almak için üstteki gemiye dokun veya gemiyi tepsiye sürükle. Hazır dediğinde kilitlenir.</p>${fleetTray(fleet,selected,'data-fleet-select')}<p id="fleetError" role="status"></p>${placementBoard(fleet,selected,'data-fleet-cell')}<button class="section" id="randomFleet">Rastgele yerleştir</button> <button class="fleet-reset section" id="resetFleet">↺ Filoyu sıfırla</button> <button class="primary section" id="fleetReady" ${fleet.every(s=>s.cells.length)?'':'disabled'}>Hazırım</button></div>`;
    const redraw=()=>drawFleet(),error=()=>$('fleetError').textContent='Gemi sınır dışına taşıyor veya başka gemiyle çakışıyor.';
    bindShipDrag(stage,fleet,'data-fleet-cell',(index,start)=>{
     const ship=fleet[index],group=shipCells(start,ship.length,ship.direction);
@@ -252,12 +308,13 @@ export function online(autoQuick=false){
     ship.cells=group;selected=index;redraw();
    },index=>{selected=index;returnShip(fleet,index);redraw();});
    $('randomFleet').onclick=()=>{fleet=randomLayout();redraw()};
+   $('resetFleet').onclick=()=>{fleet.forEach((ship,i)=>returnShip(fleet,i));selected=0;redraw()};
    stage.querySelectorAll('[data-fleet-rotate],[data-hull-rotate]').forEach(b=>b.onclick=()=>{
     selected=Number(b.dataset.fleetRotate??b.dataset.hullRotate);
     if(!rotateShip(fleet,selected)){error();return}redraw();
    });
    stage.querySelectorAll('[data-fleet-cell]').forEach(b=>b.onclick=()=>{const cell=+b.dataset.fleetCell,owner=fleet.findIndex(s=>s.cells.includes(cell));if(owner>=0){selected=owner;redraw();return}const ship=fleet[selected],cells=shipCells(cell,ship.length,ship.direction);if(!canPlace(fleet,selected,cells)){error();return}ship.cells=cells;redraw()});
-   $('fleetReady').onclick=async()=>{const result=await send('fleet',-1,fleet.map(s=>s.cells));if(result?.status==='placing')drawFleet()};
+   $('fleetReady').onclick=async()=>{primeShotAudio();const result=await send('fleet',fleet[2].direction,fleet.map(s=>s.cells));if(result?.status==='placing')drawFleet()};
   }
  }
 }

@@ -478,3 +478,18 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 
 .fleet-board [data-hull-ship]{touch-action:none;cursor:grab;user-select:none}
 .fleet-hull.single-hull{object-fit:contain}
+
+.board button.battle-hit{background:#213744}
+.deck-tile{position:absolute;inset:0;transform:rotate(var(--rotation));pointer-events:none}
+.deck-tile::before,.deck-tile.wreck::after{content:"";position:absolute;inset:0;background-image:var(--deck);background-repeat:no-repeat;background-size:var(--crop);background-position:var(--slice) center}
+.deck-tile.wreck::before{clip-path:polygon(0 0,58% 0,39% 34%,53% 39%,32% 60%,45% 65%,25% 100%,0 100%);transform:translate(-2%,1%) rotate(-4deg);filter:brightness(.72) saturate(.68)}
+.deck-tile.wreck::after{clip-path:polygon(62% 0,100% 0,100% 100%,30% 100%,50% 64%,39% 58%,59% 38%,45% 32%);transform:translate(2%,-2%) rotate(4deg);filter:brightness(.60) saturate(.78)}
+.fleet-reset{display:inline-flex;align-items:center;gap:.4em;border:2px solid var(--accent);font-weight:700}
+.board button:has(.battle-burst){z-index:4;overflow:visible}
+.battle-burst{pointer-events:none;position:absolute;inset:-15%;z-index:5}
+.battle-burst::before,.battle-burst::after{content:"";position:absolute;border-radius:50%;inset:12%;background:radial-gradient(circle,#fffbd3 5%,#ffdc69 18%,#ff8a29 35%,#e7431933 60%,transparent 75%);animation:battle-flare .52s ease-out both}
+.battle-burst::after{inset:6%;border:2px solid #efb97788;background:none;animation-duration:.62s}
+.battle-burst i{position:absolute;top:48%;left:47%;width:7%;height:9%;border-radius:3px;background:#ffa53c;animation:battle-spark .52s ease-out both}
+@keyframes battle-flare{0%{transform:scale(.15);opacity:1}45%{opacity:1}100%{transform:scale(1.35);opacity:0}}
+@keyframes battle-spark{from{transform:rotate(var(--angle)) translateY(0);opacity:1}to{transform:rotate(var(--angle)) translateY(-320%) scale(.55);opacity:0}}
+.battle-burst.quiet::before{animation:none;opacity:.35}.battle-burst.quiet::after{display:none}
