@@ -10,7 +10,8 @@ import { $, escape } from '../core/utils.js';
 import { user,page,setTimer,timer,save } from '../core/state.js';
 import { go } from '../core/router.js';
 import { starterSets } from '../features/starters.js';
-import { lobby, room, gameWords } from '../services/pvp.js';
+import { lobby, room, gameWords, roomPlayers } from '../services/pvp.js';
+import { avatar } from '../ui/components.js';
 import { sound, bonkSound, matchFoundSound, countdownBeep } from '../ui/feedback.js';
 import { mountMeteor } from './online-meteor.js';
 import { shipCells, canPlace, rotateShip, randomLayout, placementBoard } from './fleet-layout.js';
@@ -75,7 +76,7 @@ export function online(autoQuick=false){
  }
  $('quickMatch').onclick=()=>void enter('quick');$('createRoom').onclick=()=>void enter('create');$('joinRoom').onsubmit=e=>{e.preventDefault();void enter('join')};void enter(autoQuick?'quick':'resume');
  async function connect(id){
-  let state=null,announced=false,stopBackground=null,busy=false,mutating=false,inFlight=null,ownTick=null,offset=0,lastPoll=0,key='',scene=null,pick=null,feedbackKey='',opponentFeedbackKey='',fleet=[3,2,1].map(length=>({length,direction:0,cells:[]})),selected=0;
+  let state=null,players=null,playersLoading=false,announced=false,stopBackground=null,busy=false,mutating=false,inFlight=null,ownTick=null,offset=0,lastPoll=0,key='',scene=null,pick=null,feedbackKey='',opponentFeedbackKey='',fleet=[3,2,1].map(length=>({length,direction:0,cells:[]})),selected=0;
   let closed=false;
   const cleanup=()=>{closed=true;clearInterval(ownTick);stopBackground?.();scene?.stop()};
   closeRoom=cleanup;
@@ -113,10 +114,19 @@ export function online(autoQuick=false){
   }
   function frame(){if(closed||departure)return;if(!active()){clearInterval(ownTick);stopBackground?.();scene?.stop();return}if(Date.now()-lastPoll>=((['buzzer','draw','taboo'].includes(state?.mode)||arcadeModes.includes(state?.mode))&&state.status==='active'?350:1000)){lastPoll=Date.now();void send()}update()}
   await send();if(!active()||closed)return;ownTick=setInterval(frame,100);setTimer(ownTick);stopBackground=backgroundTick(frame);
+  // Profile card above each score: photo, name, level and XP (yours from your account, the opponent's from the server).
+  function whoMarkup(seat,self){
+   const name=state.names[seat-1]||'Rakip bekleniyor',info=seat===state.me?{avatar:user.avatar,level:user.level,xp:user.xp}:(players?.[seat-1]||null);
+   const meta=info?.level?escape(info.level)+' · '+Number(info.xp||0)+' XP':'';
+   return '<span class="pvp-who">'+avatar({avatar:info?.avatar||'',name:state.names[seat-1]||'?'})+'<span class="pvp-who-text"><b>'+escape(name)+(self?' · Sen':'')+'</b>'+(meta?'<small class="pvp-who-meta">'+meta+'</small>':'')+'</span></span>';
+  }
+  function paintWho(){if($('whoMe'))$('whoMe').innerHTML=whoMarkup(state.me,true);if($('whoOpp'))$('whoOpp').innerHTML=whoMarkup(3-state.me,false)}
   function draw(){
    const s=state;const newKey=s.status+':'+(s.mode==='tower'?'course':s.round)+':'+(['battle','buzzer'].includes(s.mode)?s.phase+':'+s.turn:'')+(s.mode==='buzzer'?':'+s.avatars.join(',')+':'+s.ready.join(','):'');
    if(newKey!==key||!$('pvpStage')){const previousKey=key;key=newKey;scene?.stop();scene=null;pick=null;
-    root.innerHTML=`<div class="pvp-scoreboard"><div><span>${escape(s.names[s.me-1])} · Sen</span><strong id="myScore">0</strong><small id="myLives"></small></div><span>VS</span><div><span>${escape(s.names[2-s.me]||'Rakip bekleniyor')}</span><strong id="theirScore">0</strong><small id="theirLives"></small></div></div><p id="connectionStatus" role="status">Bağlanılıyor…</p><div id="pvpStage"></div>`;
+    root.innerHTML=`<div class="pvp-scoreboard"><div><span id="whoMe"></span><strong id="myScore">0</strong><small id="myLives"></small></div><span>VS</span><div><span id="whoOpp"></span><strong id="theirScore">0</strong><small id="theirLives"></small></div></div><p id="connectionStatus" role="status">Bağlanılıyor…</p><div id="pvpStage"></div>`;
+    paintWho();
+    if(s.names.length===2&&!players&&!playersLoading){playersLoading=true;roomPlayers(id).then(rows=>{players=rows.map(r=>({avatar:r.avatar,level:r.level,xp:r.xp}));paintWho()}).catch(()=>{players=[]}).finally(()=>{playersLoading=false})}
     const stage=$('pvpStage');
     if(s.status==='waiting'){
      stage.innerHTML=`<div class="hero"><h2>Rakip bekleniyor</h2><p>${titles[s.mode]} · ${escape(poolLabel(s.level))} · ${escape(s.title)}</p><p>Oda kodu</p><strong class="room-code">${escape(s.code)}</strong><button id="copyCode">Kodu kopyala</button><p class="muted">Kodu arkadaşına gönder; Oyunlar → Çevrimiçi PvP → Odaya katıl. Bekleme en fazla 10 dakika sürer. Hızlı eşleşmede aynı seviyede oyuncu gelmesi gerekir.</p></div>`;

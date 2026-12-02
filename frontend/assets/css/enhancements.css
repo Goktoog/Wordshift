@@ -460,3 +460,8 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 
 /* Sohbet: dosya sürüklerken bırakma alanı vurgusu */
 .dm-dragover{outline:2px dashed var(--accent);outline-offset:-6px}
+
+.pvp-who{display:flex;align-items:center;justify-content:center;gap:10px;text-align:left}
+.pvp-who .avatar{flex:none;width:46px;height:46px}
+.pvp-who-text{display:grid;gap:2px;min-width:0}
+.pvp-scoreboard .pvp-who-meta{display:block;margin:0;color:var(--muted);font-size:.85rem}

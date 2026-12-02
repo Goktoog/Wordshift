@@ -25,6 +25,7 @@ export async function lobby(action,{mode='meteor',set=null,code='',pool=''}={}) 
  if(owner?.guest&&user===owner&&owner.roomId!==id){owner.roomId=id;save()}
  return id;
 }
+export async function roomPlayers(id){return (await playRpc('room_players',{room_id:id}))||[]}
 export async function room(id,action='poll',token=0,value=-1,extra=null){
  return playRpc('room',{room_id:id,action,token,value,extra});
 }
