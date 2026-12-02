@@ -475,3 +475,6 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 [data-emotes]:not([hidden]){position:absolute;z-index:8;display:flex;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px;max-width:80vw}[data-emotes] button,[data-show-emotes]{padding:.3rem .45rem;min-height:34px;font-size:1.1rem}
 .solo-turn{display:inline-flex;align-items:center;gap:8px;margin:4px 0 10px}.solo-turn .avatar{width:30px;height:30px}.solo-turn .turn-caption{font-size:.85rem}
 @media(max-height:820px),(max-width:700px){.pvp-scoreboard.in-game{position:sticky;top:0;z-index:7;background:var(--panel);padding:6px 10px;gap:6px}.pvp-scoreboard.in-game .pvp-who-meta{display:none}.pvp-scoreboard.in-game strong{font-size:1rem}.pvp-scoreboard.in-game .avatar{width:30px;height:30px}.pvp-scoreboard.in-game>div{min-width:0}.pvp-scoreboard.in-game [data-show-emotes]{font-size:1rem;min-height:26px;padding:1px 5px}}
+
+.fleet-board [data-hull-ship]{touch-action:none;cursor:grab;user-select:none}
+.fleet-hull.single-hull{object-fit:contain}

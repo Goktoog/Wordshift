@@ -15,7 +15,7 @@ import { lobby, room, gameWords, roomPlayers } from '../services/pvp.js';
 import { avatar } from '../ui/components.js';
 import { sound, bonkSound, matchFoundSound, countdownBeep } from '../ui/feedback.js';
 import { mountMeteor } from './online-meteor.js';
-import { shipCells, canPlace, rotateShip, randomLayout, placementBoard, fleetTray, bindShipDrag, hullAt, shipsFromCells } from './fleet-layout.js';
+import { shipCells, canPlace, rotateShip, randomLayout, placementBoard, fleetTray, bindShipDrag, returnShip, hullAt, shipsFromCells } from './fleet-layout.js';
 import { creditOnline, wrongWordsMarkup } from '../features/pvp-credit.js';
 const titles=gameTitles;
 // Browsers slow timers in background tabs; a worker keeps polling once a second so the match-found sound and countdown beeps still arrive.
@@ -244,14 +244,13 @@ export function online(autoQuick=false){
   function drawFleet(){
    const stage=$('pvpStage'),s=state;
    if(s.ready[s.me-1]){stage.innerHTML='<div class="card"><h2>Filon hazır</h2><p id="fleetWaiting">Rakibin yerleştirmesi bekleniyor…</p><span class="timer" id="pvpClock"></span></div>';return}
-   stage.innerHTML=`<div class="card"><div class="top"><h2>Filonu yerleştir</h2><span class="timer" id="pvpClock"></span></div><p>Gemiyi seç, boş kareye yerleştir. Yerleştirdikten sonra da taşıyabilir veya döndürebilirsin. Hazır dediğinde kilitlenir.</p>${fleetTray(fleet,selected,'data-fleet-select')}<p id="fleetError" role="status"></p>${placementBoard(fleet,selected,'data-fleet-cell')}<button class="section" id="randomFleet">Rastgele yerleştir</button> <button class="primary section" id="fleetReady" ${fleet.every(s=>s.cells.length)?'':'disabled'}>Hazırım</button></div>`;
+   stage.innerHTML=`<div class="card"><div class="top"><h2>Filonu yerleştir</h2><span class="timer" id="pvpClock"></span></div><p>Gemiyi tahtaya sürükle veya seçip boş kareye dokun. Taşımak için gemiyi tuttuğun kareden sürükle. Geri almak için üstteki gemiye dokun veya gemiyi tepsiye sürükle. Hazır dediğinde kilitlenir.</p>${fleetTray(fleet,selected,'data-fleet-select')}<p id="fleetError" role="status"></p>${placementBoard(fleet,selected,'data-fleet-cell')}<button class="section" id="randomFleet">Rastgele yerleştir</button> <button class="primary section" id="fleetReady" ${fleet.every(s=>s.cells.length)?'':'disabled'}>Hazırım</button></div>`;
    const redraw=()=>drawFleet(),error=()=>$('fleetError').textContent='Gemi sınır dışına taşıyor veya başka gemiyle çakışıyor.';
-   stage.querySelectorAll('[data-fleet-select]').forEach(b=>b.onclick=()=>{selected=+b.dataset.fleetSelect;redraw()});
    bindShipDrag(stage,fleet,'data-fleet-cell',(index,start)=>{
     const ship=fleet[index],group=shipCells(start,ship.length,ship.direction);
     if(!canPlace(fleet,index,group)){error();return}
     ship.cells=group;selected=index;redraw();
-   });
+   },index=>{selected=index;returnShip(fleet,index);redraw();});
    $('randomFleet').onclick=()=>{fleet=randomLayout();redraw()};
    stage.querySelectorAll('[data-fleet-rotate],[data-hull-rotate]').forEach(b=>b.onclick=()=>{
     selected=Number(b.dataset.fleetRotate??b.dataset.hullRotate);

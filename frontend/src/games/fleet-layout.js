@@ -53,49 +53,95 @@ export function rotateShip(fleet,index){
 
 export function placementBoard(fleet,selected,attribute){
  const cells=Array.from({length:25},(_,cell)=>{
-  const index=fleet.findIndex(ship=>ship.cells.includes(cell)), ship=fleet[index],turn=ship?.direction||0;
+  const index=fleet.findIndex(ship=>ship.cells.includes(cell)), ship=fleet[index];
   const label='Satır '+(Math.floor(cell/5)+1)+', sütun '+(cell%5+1)+(ship?', '+ship.length+' hücrelik gemi':', boş');
   const icon=hullAt(fleet,cell);
   const rotate=ship?.cells[0]===cell?'<button type="button" class="hull-rotate" data-hull-rotate="'+index+'" aria-label="'+ship.length+' hücrelik gemiyi 90 derece döndür" title="90° döndür">↻</button>':'';
-  return '<div class="fleet-square"><button '+attribute+'="'+cell+'" aria-label="'+label+'" class="'+(ship?(index===selected?'ship selected-ship':'ship'):'')+'">'+icon+'</button>'+rotate+'</div>';
+  return '<div class="fleet-square"><button '+attribute+'="'+cell+'" '+(ship?'data-hull-ship="'+index+'" ':'')+'aria-label="'+label+'" class="'+(ship?(index===selected?'ship selected-ship':'ship'):'')+'">'+icon+'</button>'+rotate+'</div>';
  });
  return '<div class="board fleet-board">'+cells.join('')+'</div>';
 }
 
 export function fleetTray(fleet,selected,attr){
- return '<div class="fleet-tools">'+fleet.map((s,i)=>'<button type="button" class="ship-choice" '+attr+'="'+i+'" data-drag-ship="'+i+'" aria-pressed="'+(selected===i)+'" aria-label="'+s.length+' yelkenli gemi"><img draggable="false" src="./assets/fleet/ship-'+s.length+'.png" alt="">'+(s.cells.length?'<b aria-hidden="true">✓</b>':'')+'</button>').join('')+'</div>';
+ return '<div class="fleet-tools">'+fleet.map((s,i)=>'<button type="button" class="ship-choice" '+attr+'="'+i+'" data-drag-ship="'+i+'" aria-pressed="'+(selected===i)+'" aria-label="'+s.length+' yelkenli gemi'+(s.cells.length?', tepsiye geri al':', yerleştirmek için seç')+'"><img draggable="false" src="./assets/fleet/ship-'+s.length+'.png" alt="">'+(s.cells.length?'<b aria-hidden="true">✓</b>':'')+'</button>').join('')+'</div>';
 }
 export function hullAt(fleet,cell){
  const ship=fleet.find(s=>s.cells.length && Math.min(...s.cells)===cell);
  if(!ship)return '';
  const n=ship.length,dir=ship.direction||0,span='calc('+n*100+'% + '+(n-1)*5+'px)',mid='calc('+50*n+'% + '+(n-1)*2.5+'px)';
- return '<img class="fleet-hull" draggable="false" alt="" src="./assets/fleet/ship-'+n+'.png" style="width:'+span+';left:'+(dir%2?'50%':mid)+';top:'+(dir%2?mid:'50%')+';transform:translate(-50%,-50%) rotate('+dir*90+'deg)">';
+ return '<img class="fleet-hull'+(n===1?' single-hull':'')+'" draggable="false" alt="" src="./assets/fleet/ship-'+n+'.png" style="width:'+span+';left:'+(dir%2?'50%':mid)+';top:'+(dir%2?mid:'50%')+';transform:translate(-50%,-50%) rotate('+dir*90+'deg)">';
 }
-// Pointer capture handles a finger or mouse; tapping a ship and a square still works.
-export function bindShipDrag(host,fleet,attr,drop){
+// Keep the grabbed hull square under the pointer, including after rotation.
+export function bindShipDrag(host,fleet,attr,drop,selectTray){
+ const tray=host.querySelector('.fleet-tools');
  let drag=null;
- host.querySelectorAll('[data-drag-ship]').forEach(button=>{
+ function cancel(){
+  drag?.ghost?.remove();
+  drag=null;
+ }
+ function startCell(ship,grabbed,target){
+  if(grabbed===null)return target;
+  const origin=ship.cells[0];
+  const x=target%5-(grabbed%5-origin%5);
+  const y=Math.floor(target/5)-Math.floor(grabbed/5)+Math.floor(origin/5);
+  return x>=0&&x<5&&y>=0&&y<5?y*5+x:-1;
+ }
+ host.querySelectorAll('[data-drag-ship],[data-hull-ship]').forEach(button=>{
+  const fromTray=button.hasAttribute('data-drag-ship');
+  const index=Number(fromTray?button.dataset.dragShip:button.dataset.hullShip);
+  let suppressClick=false;
+  if(fromTray)button.onclick=()=>selectTray(index);
+  // Capture the synthetic click that can follow a drag, including an invalid drop.
+  button.addEventListener('click',event=>{
+   if(suppressClick&&event.detail!==0){event.stopImmediatePropagation();event.preventDefault()}
+   suppressClick=false;
+  },true);
   button.onpointerdown=e=>{
-   if(e.button!==0)return;
-   drag={id:e.pointerId,index:+button.dataset.dragShip,x:e.clientX,y:e.clientY};
+   if(e.button!==0||drag||e.isPrimary===false)return;
+   suppressClick=false;
+   drag={id:e.pointerId,button,x:e.clientX,y:e.clientY,grabbed:fromTray?null:Number(button.getAttribute(attr))};
    button.setPointerCapture?.(e.pointerId);
   };
   button.onpointermove=e=>{
-   if(!drag||drag.id!==e.pointerId)return;
-   if(!drag.ghost && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){
-    drag.ghost=document.createElement('img');drag.ghost.className='ship-ghost';drag.ghost.src='./assets/fleet/ship-'+fleet[drag.index].length+'.png';document.body.append(drag.ghost);
+   if(drag?.button!==button||drag.id!==e.pointerId)return;
+   if(!drag.ghost){
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<=6)return;
+    const ship=fleet[index],ghost=document.createElement('img');
+    ghost.className='ship-ghost';ghost.alt='';ghost.src='./assets/fleet/ship-'+ship.length+'.png';
+    ghost.style.transform='translate(-50%,-50%) rotate('+ship.direction*90+'deg)';
+    drag.offsetX=0;drag.offsetY=0;
+    if(!fromTray){
+     const hull=host.querySelector('[data-hull-ship="'+index+'"] .fleet-hull');
+     const rect=hull.getBoundingClientRect();
+     ghost.style.width=hull.clientWidth+'px';ghost.style.height=hull.clientHeight+'px';
+     ghost.style.objectFit=ship.length===1?'contain':'fill';
+     drag.offsetX=rect.left+rect.width/2-drag.x;
+     drag.offsetY=rect.top+rect.height/2-drag.y;
+    }
+    document.body.append(ghost);drag.ghost=ghost;suppressClick=true;
    }
-   if(drag.ghost){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px'}
+   drag.ghost.style.left=(e.clientX+drag.offsetX)+'px';drag.ghost.style.top=(e.clientY+drag.offsetY)+'px';
   };
   button.onpointerup=e=>{
-   if(!drag||drag.id!==e.pointerId)return;
-   const {ghost,index}=drag;drag=null;if(!ghost)return;
-   ghost.remove();const cell=document.elementFromPoint(e.clientX,e.clientY)?.closest('['+attr+']');
-   if(cell&&host.contains(cell))drop(index,Number(cell.getAttribute(attr)));
+   if(drag?.button!==button||drag.id!==e.pointerId)return;
+   const {ghost,grabbed}=drag;cancel();if(!ghost)return;
+   const target=document.elementFromPoint(e.clientX,e.clientY);
+   if(!target||!host.contains(target))return;
+   if(!fromTray&&tray.contains(target)){selectTray(index);return}
+   const cell=target.closest('['+attr+']')||target.closest('.fleet-square')?.querySelector('['+attr+']');
+   if(cell)drop(index,startCell(fleet[index],grabbed,Number(cell.getAttribute(attr))));
   };
-  button.onlostpointercapture=button.onpointercancel=()=>{drag?.ghost?.remove();drag=null};
+  button.onlostpointercapture=button.onpointercancel=e=>{
+   if(drag?.button===button&&drag.id===e.pointerId)cancel();
+  };
  });
 }
+
+export function returnShip(fleet,index){
+ fleet[index].cells=[];
+ fleet[index].direction=0;
+}
+
 export function shipsFromCells(cells){
  let start=0;
  return [3,2,1].map(length=>{

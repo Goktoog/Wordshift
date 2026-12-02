@@ -3,7 +3,7 @@ import { session, timer, setTimer, user, page, current } from '../core/state.js'
 import { record, begin, opts, finish, topStudy, exitBind, answerMarkup, bindAnswer, equal } from '../features/session.js';
 import { toast, sound } from '../ui/feedback.js';
 
-import { shipCells as cells, canPlace, randomFleet, randomLayout, rotateShip, placementBoard, fleetTray, bindShipDrag, hullAt } from './fleet-layout.js';
+import { shipCells as cells, canPlace, randomFleet, randomLayout, rotateShip, placementBoard, fleetTray, bindShipDrag, returnShip, hullAt } from './fleet-layout.js';
 import { botProfile, answerChance, chooseShot } from './bot-skill.js';
 import { turnTimer, timerMarkup } from './turn-timer.js';
 
@@ -15,13 +15,12 @@ function placement() {
  const ready = s.fleet.every(ship => ship.cells.length);
  $('view').innerHTML = topStudy('Filonu yerleştir') + `<div class="card">
  <p>Bot seviyesi: <strong>${botProfile(s.difficulty).label}</strong></p>
- <p>Gemiyi sürükle veya seçip tahtada başlangıç karesine dokun. Yerleştirdiğin gemiyi de seçip taşıyabilir veya döndürebilirsin.</p>
+ <p>Gemiyi tahtaya sürükle veya seçip boş kareye dokun. Taşımak için gemiyi tuttuğun kareden sürükle. Geri almak için üstteki gemiye dokun veya gemiyi tepsiye sürükle.</p>
  ${fleetTray(s.fleet,s.selectedShip,'data-select-ship')}
  <p id="fleetHint" role="status">Seçili: ${selected.length} hücrelik gemi. Geminin üzerindeki ↻ ile 90° döndür.</p>
  ${placementBoard(s.fleet,s.selectedShip,'data-place')}
  <div class="actions section"><button id="randomFleet">Rastgele yerleştir</button><button id="resetFleet">Baştan yerleştir</button><button class="primary" id="startBattle" ${ready ? '' : 'disabled'}>Savaşa başla</button></div></div>`;
  exitBind();
- $('view').querySelectorAll('[data-select-ship]').forEach(b => b.onclick = () => {s.selectedShip = +b.dataset.selectShip; placement()});
  $('view').querySelectorAll('[data-rotate-ship],[data-hull-rotate]').forEach(b=>b.onclick=()=>{
    s.selectedShip=Number(b.dataset.rotateShip??b.dataset.hullRotate);
    const ok=rotateShip(s.fleet,s.selectedShip);placement();
@@ -31,7 +30,7 @@ function placement() {
   const ship=s.fleet[index],group=cells(start,ship.length,ship.direction);
   if(!canPlace(s.fleet,index,group)){toast('Gemi buraya sığmıyor.');return}
   ship.cells=group;s.selectedShip=index;placement();
- });
+ },index=>{s.selectedShip=index;returnShip(s.fleet,index);placement();});
  $('randomFleet').onclick=()=>{s.fleet=randomLayout();placement()};
  $('view').querySelectorAll('[data-place]').forEach(b => b.onclick = () => {
    const start = +b.dataset.place, owner = s.fleet.findIndex(ship => ship.cells.includes(start));

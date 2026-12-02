@@ -24,6 +24,22 @@ reply=base('runner');resume='room-1';openOnline();await settle();assert.ok($('on
 reply=base('blocks');openOnline();await settle();assert.deepEqual([...document.querySelectorAll('.word-blocks h3')].map(x=>x.textContent),['İngilizce','Türkçe']);
 // Fleet editing uses valid geometry; ready is disabled until all three ships are placed.
 reply=base('battle','placing');openOnline();await settle();assert.equal($('fleetReady').disabled,true);document.querySelector('[data-fleet-cell="0"]').click();assert.equal(document.querySelector('[data-fleet-rotate]'),null);document.querySelector('[data-hull-rotate="0"]').click();assert.match(document.querySelector('.fleet-hull').style.transform,/90deg/);document.querySelector('[data-fleet-select="1"]').click();document.querySelector('[data-fleet-cell="3"]').click();document.querySelector('[data-fleet-select="2"]').click();document.querySelector('[data-fleet-cell="24"]').click();assert.equal($('fleetReady').disabled,false);
+const cellAt=n=>document.querySelector('[data-fleet-cell="'+n+'"]');
+const shipTray=i=>document.querySelector('[data-fleet-select="'+i+'"]');
+function dragFleetCell(from,target){
+ const source=cellAt(from),p={pointerId:7,button:0,clientX:35,clientY:40};
+ source.onpointerdown(p);source.onpointermove({...p,clientY:55});
+ document.elementFromPoint=()=>target;
+ source.onpointerup({...p,clientY:55});
+}
+const occupied=i=>Array.from(document.querySelectorAll('[data-hull-ship="'+i+'"]'),b=>Number(b.dataset.fleetCell));
+dragFleetCell(5,cellAt(11));assert.deepEqual(occupied(0),[6,11,16]);
+dragFleetCell(11,cellAt(3));assert.deepEqual(occupied(0),[6,11,16]);
+dragFleetCell(11,cellAt(9));assert.deepEqual(occupied(0),[6,11,16]); // would overlap the ship at 4
+shipTray(1).click();assert.deepEqual(occupied(1),[]);assert.equal($('fleetReady').disabled,true);
+cellAt(2).click();assert.deepEqual(occupied(1),[2,3]);assert.equal($('fleetReady').disabled,false);
+dragFleetCell(24,shipTray(0));assert.deepEqual(occupied(2),[]);assert.deepEqual(occupied(0),[6,11,16]);assert.equal($('fleetReady').disabled,true);
+cellAt(24).click();assert.ok(cellAt(24).querySelector('.single-hull'));assert.equal($('fleetReady').disabled,false);
 $('randomFleet').click();assert.equal(document.querySelectorAll('.fleet-board .ship').length,6);
 assert.equal(document.querySelectorAll('[data-hull-rotate]').length,3);
 document.querySelector('[data-hull-rotate="2"]').click();assert.equal($('fleetReady').disabled,false);
