@@ -16,11 +16,12 @@ globalThis.authClient={auth:{onAuthStateChange:()=>({}),getSession:async()=>({da
 const {initAuth}=await import('../frontend/src/features/auth.js');
 const {initNavigation}=await import('../frontend/src/core/router.js');
 const state=await import('../frontend/src/core/state.js');
+assert.equal(document.getElementById('auth').hidden,true);
 initNavigation();initAuth();await new Promise(r=>setTimeout(r,20));
 const $=id=>document.getElementById(id);
 if(scenario==='google'){assert.equal(state.user.name,'Ayşe Yılmaz');assert.equal(state.user.id,'google-user');assert.equal(w.location.hash,'');assert.equal($('auth').hidden,true)}
 if(['recovery','hash-recovery'].includes(scenario)){assert.equal(state.user,null);assert.equal(loads,0);assert.equal($('authTitle').textContent,'Yeni şifreni belirle.');assert.equal($('authSubmit').disabled,false)}
 if(scenario==='expired'){assert.equal(state.user,null);assert.equal($('authSubmit').disabled,true);assert.match($('authMessage').textContent,/süresi dolmuş/)}
 if(scenario==='cancelled'){assert.equal(state.user,null);assert.match($('authMessage').textContent,/iptal edildi/);assert.equal(w.location.hash,'')}
-if(scenario==='stale'){$('guest').click();assert.equal(state.user.guest,true);release();await new Promise(r=>setTimeout(r,20));assert.equal(state.user.guest,true);assert.equal(state.db.users.some(x=>x.id==='google-user'),false)}
+if(scenario==='stale'){assert.equal($('auth').hidden,true);assert.equal($('sessionLoading').hidden,false);$('guest').click();assert.equal(state.user.guest,true);release();await new Promise(r=>setTimeout(r,20));assert.equal(state.user.guest,true);assert.equal(state.db.users.some(x=>x.id==='google-user'),false)}
 await w.happyDOM.abort();console.log('PASS auth callback (mocked): '+scenario);

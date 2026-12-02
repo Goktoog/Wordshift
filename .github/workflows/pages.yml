@@ -19,6 +19,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Prepare versioned frontend for Pages
+        env:
+          KLIPY_API_KEY: ${{ vars.KLIPY_API_KEY }}
+          GIPHY_API_KEY: ${{ vars.GIPHY_API_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import { writeFileSync } from 'node:fs';
+          const klipyKey = (process.env.KLIPY_API_KEY || '').trim();
+          writeFileSync('frontend/src/services/klipy-config.js', 'export const klipyApiKey = ' + JSON.stringify(klipyKey) + ';\n');
+          const key = (process.env.GIPHY_API_KEY || '').trim();
+          writeFileSync('frontend/src/services/giphy-config.js', 'export const giphyApiKey = ' + JSON.stringify(key) + ';\n');
+          JS
+          node --input-type=module <<'JS'
+          import { starterSets } from './frontend/src/data/starter-sets.js';
+          for (const level of ['A1','A2','B1','B2','C1','C2']) {
+            const words = starterSets.find(set => set.name === level)?.items.filter(item => item.type === 'word').length;
+            if (!words) throw Error(level + ' hazır seti eksik.');
+            console.log(level, words);
+          }
+          JS
+          mv frontend/src "frontend/src-${GITHUB_SHA}"
+          sed -i -e "s|./src/main.js|./src-${GITHUB_SHA}/main.js|" \
+                 -e "s|\.css\"|.css?v=${GITHUB_SHA}\"|g" frontend/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend
