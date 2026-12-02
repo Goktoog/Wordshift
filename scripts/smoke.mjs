@@ -5,13 +5,13 @@ if (!globalThis.crypto) globalThis.crypto=webcrypto;
 // This is not a substitute for real browser UI tests.
 const els = new Map();
 const elem = id => {
-  if (!els.has(id)) els.set(id, {id,hidden:false,style:{},dataset:{},value:'',showModal(){this.open=true},close(){this.open=false},innerHTML:'',classList:{add(){},remove(){},toggle(){}},querySelectorAll(){return []},querySelector(){return this},append(){},setAttribute(){},insertAdjacentHTML(){}});
+  if (!els.has(id)) els.set(id, {id,hidden:false,style:{},dataset:{},value:'',showModal(){this.open=true},close(){this.open=false},innerHTML:'',classList:{add(){},remove(){},toggle(){}},querySelectorAll(){return []},querySelector(){return this},append(){},removeAttribute(){},addEventListener(){},replaceChildren(){},remove(){},setAttribute(){},insertAdjacentHTML(){}});
   return els.get(id);
 };
 globalThis.confirm=()=>true;globalThis.history={replaceState(){},pushState(){}};globalThis.window={location:{href:'http://localhost/'},setInterval(){return 0},clearInterval(){},addEventListener(){}};
-globalThis.document={createElement:elem,getElementById:elem,querySelector:elem,querySelectorAll(){return []},body:{dataset:{}}};
+globalThis.document={documentElement:{dataset:{}},createElement:elem,getElementById:elem,querySelector:elem,querySelectorAll(){return []},body:{dataset:{}}};
 const storage=new Map();
-globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
 await import('../frontend/src/main.js');
 elem('guest').onclick();
 const state=await import('../frontend/src/core/state.js');

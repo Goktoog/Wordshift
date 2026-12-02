@@ -1,3 +1,4 @@
+import {mountTurnHud,pickerMarkup} from './duel-hud.js';
 import { mountInvitePicker } from '../features/room-invites.js';
 import { mountRematch } from './rematch.js';
 import { mountStudio } from './studio.js';
@@ -14,7 +15,7 @@ import { lobby, room, gameWords, roomPlayers } from '../services/pvp.js';
 import { avatar } from '../ui/components.js';
 import { sound, bonkSound, matchFoundSound, countdownBeep } from '../ui/feedback.js';
 import { mountMeteor } from './online-meteor.js';
-import { shipCells, canPlace, rotateShip, randomLayout, placementBoard } from './fleet-layout.js';
+import { shipCells, canPlace, rotateShip, randomLayout, placementBoard, fleetTray, bindShipDrag, hullAt, shipsFromCells } from './fleet-layout.js';
 import { creditOnline, wrongWordsMarkup } from '../features/pvp-credit.js';
 const titles=gameTitles;
 // Browsers slow timers in background tabs; a worker keeps polling once a second so the match-found sound and countdown beeps still arrive.
@@ -76,6 +77,7 @@ export function online(autoQuick=false){
  }
  $('quickMatch').onclick=()=>void enter('quick');$('createRoom').onclick=()=>void enter('create');$('joinRoom').onsubmit=e=>{e.preventDefault();void enter('join')};void enter(autoQuick?'quick':'resume');
  async function connect(id){
+  const hud=mountTurnHud();
   let state=null,players=null,playersLoading=false,announced=false,stopBackground=null,busy=false,mutating=false,inFlight=null,ownTick=null,offset=0,lastPoll=0,key='',scene=null,pick=null,feedbackKey='',opponentFeedbackKey='',fleet=[3,2,1].map(length=>({length,direction:0,cells:[]})),selected=0;
   let closed=false;
   const cleanup=()=>{closed=true;clearInterval(ownTick);stopBackground?.();scene?.stop()};
@@ -118,14 +120,14 @@ export function online(autoQuick=false){
   function whoMarkup(seat,self){
    const name=state.names[seat-1]||'Rakip bekleniyor',info=seat===state.me?{avatar:user.avatar,level:user.level,xp:user.xp}:(players?.[seat-1]||null);
    const meta=info?.level?escape(info.level)+' · '+Number(info.xp||0)+' XP':'';
-   return '<span class="pvp-who">'+avatar({avatar:info?.avatar||'',name:state.names[seat-1]||'?'})+'<span class="pvp-who-text"><b>'+escape(name)+(self?' · Sen':'')+'</b>'+(meta?'<small class="pvp-who-meta">'+meta+'</small>':'')+'</span></span>';
+   return '<span class="pvp-who"><span class="turn-ring">'+avatar({avatar:info?.avatar||'',name:state.names[seat-1]||'?'})+'<span class="reaction-bubble" role="img" hidden></span></span><span class="pvp-who-text"><small class="turn-caption"></small><b>'+escape(name)+(self?' · Sen':'')+'</b>'+(meta?'<small class="pvp-who-meta">'+meta+'</small>':'')+'</span></span>';
   }
   function paintWho(){if($('whoMe'))$('whoMe').innerHTML=whoMarkup(state.me,true);if($('whoOpp'))$('whoOpp').innerHTML=whoMarkup(3-state.me,false)}
   function draw(){
    const s=state;const newKey=s.status+':'+(s.mode==='tower'?'course':s.round)+':'+(['battle','buzzer'].includes(s.mode)?s.phase+':'+s.turn:'')+(s.mode==='buzzer'?':'+s.avatars.join(',')+':'+s.ready.join(','):'');
    if(newKey!==key||!$('pvpStage')){const previousKey=key;key=newKey;scene?.stop();scene=null;pick=null;
-    root.innerHTML=`<div class="pvp-scoreboard"><div><span id="whoMe"></span><strong id="myScore">0</strong><small id="myLives"></small></div><span>VS</span><div><span id="whoOpp"></span><strong id="theirScore">0</strong><small id="theirLives"></small></div></div><p id="connectionStatus" role="status">Bağlanılıyor…</p><div id="pvpStage"></div>`;
-    paintWho();
+    root.innerHTML=`<div class="pvp-scoreboard"><div><span id="whoMe"></span>${s.names.length===2&&['active','placing'].includes(s.status)?pickerMarkup:''}<strong id="myScore">0</strong><small id="myLives"></small></div><span>VS</span><div><span id="whoOpp"></span><strong id="theirScore">0</strong><small id="theirLives"></small></div></div><p id="connectionStatus" role="status">Bağlanılıyor…</p><div id="pvpStage"></div>`;
+    paintWho();hud.bind(root,send);
     if(s.names.length===2&&!players&&!playersLoading){playersLoading=true;roomPlayers(id).then(rows=>{players=rows.map(r=>({avatar:r.avatar,level:r.level,xp:r.xp}));paintWho()}).catch(()=>{players=[]}).finally(()=>{playersLoading=false})}
     const stage=$('pvpStage');
     if(s.status==='waiting'){
@@ -144,7 +146,7 @@ export function online(autoQuick=false){
        save();
       }
      }
-     scene=mountRematch(stage,s,{send,words:mode=>gameWords(mode,matchSet),title:matchSet.name,history:()=>go('profile'),
+     scene=mountRematch(stage,s,{send,words:mode=>gameWords(mode,matchSet),title:matchSet?.name||'Hazır set',history:()=>go('profile'),
       newMatch:async()=>{await send('leave');if(active()&&!closed)online()},wrongWords:wrongWordsMarkup(s.id),
       gallows:s.mode==='detective'&&s.names.length===2?'<div class="gallows-pair">'+duelGallows(s)+'</div>':''});
      $('onlineBack').textContent='Oyunlara dön';
@@ -186,16 +188,16 @@ export function online(autoQuick=false){
     }else if(s.mode==='runner'){
      stage.innerHTML=`<h2>Word Runner · Tur ${s.round+1}</h2><div class="game-screen runner-scene" id="onlineRunner"><div class="hud">Sen <span id="raceStatus"></span></div><div class="rival-label">Rakip</div><div class="runner human rival-runner"><i class="head"></i><i class="body"></i><i class="leg left"></i><i class="leg right"></i><i class="arm"></i></div><div class="ground"></div><div id="onlineHuman" class="runner human"><i class="head"></i><i class="body"></i><i class="leg left"></i><i class="leg right"></i><i class="arm"></i></div><div id="onlineObstacle" class="obstacle ${s.round%2?'high':''}"><span>${s.round%2?'↓':'↑'}</span></div><div id="runnerResult" class="run-feedback"></div></div><div class="card section" id="onlineQuestion"><div class="top"><h2>${s.round%2?'Eğilmek':'Zıplamak'} için cevapla</h2><span id="pvpClock" class="timer"></span></div>${questionMarkup(s)}</div>`;bindQuestion();
     }else if(s.mode==='battle'){
-     stage.innerHTML=`<div class="top"><h2>Amiral Battı</h2><span class="timer" id="pvpClock"></span></div><p id="battleEvent" role="status"></p><div class="boards"><section><h3>Senin filon</h3><div class="board" id="ownBoard"></div></section><section><h3>Rakibin gizli filosu</h3><div class="board" id="enemyBoard"></div></section></div><div class="card section"><h2>${s.turn===s.me?s.phase==='shoot'?'Doğru bildin. Bir kareye ateş et!':'Sıra sende':'Rakibin oynuyor…'}</h2>${s.turn===s.me&&s.phase==='question'?questionMarkup(s):''}</div>`;bindQuestion();
+     stage.innerHTML=`<div class="top"><h2>Amiral Battı</h2><span class="timer" id="pvpClock"></span></div><p id="battleEvent" role="status"></p><div class="boards"><section><h3>Senin filon</h3><div class="board" id="ownBoard"></div></section><section><h3>Rakibin gizli filosu</h3><div class="board" id="enemyBoard"></div></section></div><div class="card section"><h2 data-battle-prompt>${s.turn===s.me?s.phase==='shoot'?'Doğru bildin. Bir kareye ateş et!':'Sıra sende':'Rakibin oynuyor…'}</h2>${s.turn===s.me&&s.phase==='question'?questionMarkup(s):''}</div>`;bindQuestion();
     }
    }
    update();
   }
-  function questionMarkup(s){return `<h2>${escape(s.question.front)}</h2><div class="choices">${s.question.options.map((o,i)=>`<button data-online-answer="${i}">${escape(o)}</button>`).join('')}</div><p id="answerStatus" role="status"></p>`}
+  function questionMarkup(s){return `<h2 data-actual-question>${escape(s.question.front)}</h2><div class="choices">${s.question.options.map((o,i)=>`<button data-online-answer="${i}">${escape(o)}</button>`).join('')}</div><p id="answerStatus" role="status"></p>`}
   function bindQuestion(){root.querySelectorAll('[data-online-answer]').forEach(b=>b.onclick=async()=>{const before=state.round,asked=state.question;const result=await send('answer',+b.dataset.onlineAnswer);if(result){if(result.round===before)sound(!!result.answer?.ok);else if(result.mode==='battle'){sound(false);const known=/Doğrusu:\s*(.+)$/.exec(result.event?.text||'');if(asked)creditOnline({room:result.id,round:before,kind:'a',front:asked.front,back:known?known[1]:'',ok:false})}}})}
   function update(){
    if(!state||!active())return;const s=state,t=now(),start=Date.parse(s.startsAt),end=Date.parse(s.deadline),left=Math.max(0,Math.ceil((end-t)/1000));
-   const board=root.querySelector('.pvp-scoreboard');if(board)board.hidden=s.status==='finished';
+   const board=root.querySelector('.pvp-scoreboard');if(board){board.hidden=s.status==='finished';board.classList.toggle('in-game',s.status==='active')}
    if($('myLives'))$('myLives').textContent=['runner','meteor','buzzer','crossing','tower'].includes(s.mode)?'♥ '+s.lives[s.me-1]+' / 3 can':'';if($('theirLives'))$('theirLives').textContent=['runner','meteor','buzzer','crossing','tower'].includes(s.mode)?'♥ '+s.lives[2-s.me]+' / 3 can':'';
    if($('myScore'))$('myScore').textContent=String(s.scores[s.me-1]);if($('theirScore'))$('theirScore').textContent=String(s.scores[2-s.me]);
    if(s.status==='finished')scene?.update(s);
@@ -229,10 +231,12 @@ export function online(autoQuick=false){
     if(s.answer){const signature=s.round+':'+s.answer.ok;if(signature!==feedbackKey){feedbackKey=signature;human.classList.add(s.answer.ok?(s.round%2?'duck':'jump'):'crash');obstacle.style.opacity='0';$('runnerResult').textContent=s.answer.ok?'✓':'✕';if(!s.answer.ok)setTimeout(()=>{if(human.isConnected){human.classList.remove('crash');human.classList.add('respawning')}},600)}}
    }
    if(s.mode==='battle'&&s.status==='placing'&&s.ready[s.me-1]&&!$('fleetWaiting'))drawFleet();
+   hud.update(root,s,t);
    if(s.mode==='battle'&&s.status==='placing'&&s.ready[s.me-1]&&$('fleetWaiting'))$('fleetWaiting').textContent='Filon hazır. Rakibin yerleştirmesi bekleniyor…';
    if(s.mode==='battle'&&s.status==='active'&&$('ownBoard')){
     $('battleEvent').textContent=s.event?.text||'Kelimeyi bil, atış hakkı kazan.';
-    $('ownBoard').innerHTML=Array.from({length:25},(_,i)=>`<button disabled class="${s.incoming.includes(i)?s.fleet.includes(i)?'hit':'miss':s.fleet.includes(i)?'ship':''}">${s.incoming.includes(i)?s.fleet.includes(i)?'✹':'·':s.fleet.includes(i)?'⛴':''}</button>`).join('');
+    const ownKey=JSON.stringify([s.fleet,s.incoming]);if($('ownBoard').dataset.key!==ownKey){$('ownBoard').dataset.key=ownKey;const ownFleet=shipsFromCells(s.fleet).map((ship,i)=>ship.cells.length && ship.cells.every(cell=>fleet[i].cells.includes(cell))?fleet[i]:ship);
+    $('ownBoard').innerHTML=Array.from({length:25},(_,i)=>`<button disabled class="${s.incoming.includes(i)?s.fleet.includes(i)?'hit':'miss':s.fleet.includes(i)?'ship':''}">${s.incoming.includes(i)?s.fleet.includes(i)?'✹':'·':''}${hullAt(ownFleet,i)}</button>`).join('');}
     const shotKey=s.round+':'+s.phase+':'+s.shots.join(',')+':'+mutating+':'+(t>=end)+':'+(t<start);
     if($('enemyBoard').dataset.key!==shotKey){$('enemyBoard').dataset.key=shotKey;$('enemyBoard').innerHTML=Array.from({length:25},(_,i)=>`<button data-online-shot="${i}" aria-label="Satır ${Math.floor(i/5)+1}, sütun ${i%5+1}" ${mutating||s.turn!==s.me||s.phase!=='shoot'||s.shots.includes(i)||t>=end||t<start?'disabled':''} class="${s.shots.includes(i)?s.hits.includes(i)?'hit':'miss':''}">${s.shots.includes(i)?s.hits.includes(i)?'✹':'·':''}</button>`).join('');root.querySelectorAll('[data-online-shot]').forEach(b=>b.onclick=async()=>{const result=await send('shot',+b.dataset.onlineShot);if(result?.event?.hit!==undefined)sound(result.event.hit)})}
    }
@@ -240,9 +244,14 @@ export function online(autoQuick=false){
   function drawFleet(){
    const stage=$('pvpStage'),s=state;
    if(s.ready[s.me-1]){stage.innerHTML='<div class="card"><h2>Filon hazır</h2><p id="fleetWaiting">Rakibin yerleştirmesi bekleniyor…</p><span class="timer" id="pvpClock"></span></div>';return}
-   stage.innerHTML=`<div class="card"><div class="top"><h2>Filonu yerleştir</h2><span class="timer" id="pvpClock"></span></div><p>Gemiyi seç, boş kareye yerleştir. Yerleştirdikten sonra da taşıyabilir veya döndürebilirsin. Hazır dediğinde kilitlenir.</p><div class="fleet-tools">${fleet.map((ship,i)=>`<div class="fleet-tool ${i===selected?'selected':''}"><button data-fleet-select="${i}">⛴ ${ship.length} hücre</button><button data-fleet-rotate="${i}" ${ship.length===1?'disabled':''}>↻ Döndür · ${ship.direction%2?'Dikey':'Yatay'}</button></div>`).join('')}</div><p id="fleetError" role="status"></p>${placementBoard(fleet,selected,'data-fleet-cell')}<button class="section" id="randomFleet">Rastgele yerleştir</button> <button class="primary section" id="fleetReady" ${fleet.every(s=>s.cells.length)?'':'disabled'}>Hazırım</button></div>`;
+   stage.innerHTML=`<div class="card"><div class="top"><h2>Filonu yerleştir</h2><span class="timer" id="pvpClock"></span></div><p>Gemiyi seç, boş kareye yerleştir. Yerleştirdikten sonra da taşıyabilir veya döndürebilirsin. Hazır dediğinde kilitlenir.</p>${fleetTray(fleet,selected,'data-fleet-select')}<p id="fleetError" role="status"></p>${placementBoard(fleet,selected,'data-fleet-cell')}<button class="section" id="randomFleet">Rastgele yerleştir</button> <button class="primary section" id="fleetReady" ${fleet.every(s=>s.cells.length)?'':'disabled'}>Hazırım</button></div>`;
    const redraw=()=>drawFleet(),error=()=>$('fleetError').textContent='Gemi sınır dışına taşıyor veya başka gemiyle çakışıyor.';
    stage.querySelectorAll('[data-fleet-select]').forEach(b=>b.onclick=()=>{selected=+b.dataset.fleetSelect;redraw()});
+   bindShipDrag(stage,fleet,'data-fleet-cell',(index,start)=>{
+    const ship=fleet[index],group=shipCells(start,ship.length,ship.direction);
+    if(!canPlace(fleet,index,group)){error();return}
+    ship.cells=group;selected=index;redraw();
+   });
    $('randomFleet').onclick=()=>{fleet=randomLayout();redraw()};
    stage.querySelectorAll('[data-fleet-rotate],[data-hull-rotate]').forEach(b=>b.onclick=()=>{
     selected=Number(b.dataset.fleetRotate??b.dataset.hullRotate);

@@ -10,8 +10,8 @@ const localDay = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getD
 const catalogs = new Map();
 
 function catalog(level) {
-  if (catalogs.has(level)) return catalogs.get(level);
   const set = starterSets.find(s => s.id === 'starter-' + level.toLowerCase());
+  if (catalogs.has(level) && catalogs.get(level).set===set) return catalogs.get(level);
   const words = new Map(), ids = new Map();
   for (const item of set?.items || []) {
     if (item.type !== 'word') continue;

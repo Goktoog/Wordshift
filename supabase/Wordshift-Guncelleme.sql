@@ -393,6 +393,7 @@ on conflict (front) do nothing;
 
 create table if not exists wordshift_private.sentences(id text primary key,level text not null,front text not null,back text not null);
 revoke all on wordshift_private.sentences from public,anon,authenticated;
+do $seed$ begin if to_regclass('wordshift_private.catalog_imports') is null then
 insert into wordshift_private.sentences(id,level,front,back) values
 ('sentence-A1-0','A1','Benim bir kedim var.','I have a cat.'),
 ('sentence-A1-1','A1','O benim kız kardeşim.','She is my sister.'),
@@ -431,6 +432,7 @@ insert into wordshift_private.sentences(id,level,front,back) values
 ('sentence-C2-4','C2','Bu ihmallerin sonucu ne ölçüde etkilediği belirsizliğini koruyor.','The extent to which these omissions affected the outcome remains unclear.'),
 ('sentence-C2-5','C2','Sonuç hiçbir şekilde kaçınılmaz değildi.','By no means was the outcome inevitable.')
 on conflict(id) do update set level=excluded.level,front=excluded.front,back=excluded.back;
+end if;end $seed$;
 create table if not exists wordshift_private.match_history(
  id uuid primary key,mode text not null,level text not null,title text not null,
  players uuid[] not null,names text[] not null,scores integer[] not null,lives integer[] not null,
@@ -1446,6 +1448,11 @@ revoke all on function public.wordshift_contacts(boolean,text,integer),public.wo
 grant execute on function public.wordshift_contacts(boolean,text,integer),public.wordshift_conversations(integer),
  public.wordshift_send_message(uuid,text,uuid),public.wordshift_message_thread(uuid,bigint) to authenticated;
 
+do $preserve$ begin
+ if to_regprocedure('wordshift_private.room_hud(uuid,text,uuid,text,integer,integer,jsonb)') is not null then
+ execute $ddl$create or replace function public.wordshift_pvp_room(room_id uuid,action text default 'poll',token integer default 0,value integer default -1,extra jsonb default 'null') returns jsonb language sql security definer set search_path='' as 'select wordshift_private.room_hud(auth.uid(),null,room_id,action,token,value,extra)'$ddl$;
+ execute $ddl$create or replace function public.wordshift_guest_room(guest_key text,guest_level text,room_id uuid,action text default 'poll',token integer default 0,value integer default -1,extra jsonb default 'null') returns jsonb language sql security definer set search_path='' as 'select wordshift_private.room_hud(wordshift_private.guest_id(guest_key),case when guest_level in (''A1'',''A2'',''B1'',''B2'',''C1'',''C2'') then guest_level else ''A1'' end,room_id,action,token,value,extra)'$ddl$;
+ end if;end $preserve$;
 notify pgrst, 'reload schema';
 commit;
 select 'Misafir profil ve liderlik erişimi doğrulandı. Dokuz çevrimiçi oyun hazır.' as sonuc;

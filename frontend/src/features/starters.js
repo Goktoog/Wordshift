@@ -19,10 +19,9 @@ export function questionMedia(item) {
 }
 
 // Older personal copies have different item IDs but retain the source image and answer.
-const examSolutions=new Map(starterSets.flatMap(s=>s.items).filter(x=>x.sourceQuestion).map(x=>[x.questionImage,x]));
 export function answerExplanation(item){
  if(item.sourceQuestion && /^Yüklenen PDF cevap anahtarına göre doğru seçenek:/i.test(item.extra||'')){
-  const original=examSolutions.get(item.questionImage);
+  const original=starterSets.flatMap(s=>s.items).find(x=>x.sourceQuestion&&x.questionImage===item.questionImage);
   if(original?.back===item.back)return original.extra;
  }
  return item.extra||'';

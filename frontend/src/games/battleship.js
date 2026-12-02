@@ -3,7 +3,7 @@ import { session, timer, setTimer, user, page, current } from '../core/state.js'
 import { record, begin, opts, finish, topStudy, exitBind, answerMarkup, bindAnswer, equal } from '../features/session.js';
 import { toast, sound } from '../ui/feedback.js';
 
-import { shipCells as cells, canPlace, randomFleet, randomLayout, rotateShip, placementBoard } from './fleet-layout.js';
+import { shipCells as cells, canPlace, randomFleet, randomLayout, rotateShip, placementBoard, fleetTray, bindShipDrag, hullAt } from './fleet-layout.js';
 import { botProfile, answerChance, chooseShot } from './bot-skill.js';
 import { turnTimer, timerMarkup } from './turn-timer.js';
 
@@ -15,10 +15,8 @@ function placement() {
  const ready = s.fleet.every(ship => ship.cells.length);
  $('view').innerHTML = topStudy('Filonu yerleştir') + `<div class="card">
  <p>Bot seviyesi: <strong>${botProfile(s.difficulty).label}</strong></p>
- <p>Gemiyi seç, ardından tahtada başlangıç karesine dokun. Yerleştirdiğin gemiyi de seçip taşıyabilir veya döndürebilirsin.</p>
- <div class="fleet-tools">${s.fleet.map((ship, i) => `<div class="fleet-tool ${i === s.selectedShip ? 'selected' : ''}">
- <button data-select-ship="${i}" aria-pressed="${i === s.selectedShip}">⛴ ${ship.length} hücre · ${ship.cells.length ? 'Yerleştirildi' : 'Yerleştir'}${i === s.selectedShip ? ' ✓' : ''}</button>
- <button data-rotate-ship="${i}" ${ship.length === 1 ? 'disabled' : ''} aria-label="${ship.length} hücrelik gemiyi döndür">↻ Döndür · ${ship.direction%2 ? 'Dikey' : 'Yatay'}</button></div>`).join('')}</div>
+ <p>Gemiyi sürükle veya seçip tahtada başlangıç karesine dokun. Yerleştirdiğin gemiyi de seçip taşıyabilir veya döndürebilirsin.</p>
+ ${fleetTray(s.fleet,s.selectedShip,'data-select-ship')}
  <p id="fleetHint" role="status">Seçili: ${selected.length} hücrelik gemi. Geminin üzerindeki ↻ ile 90° döndür.</p>
  ${placementBoard(s.fleet,s.selectedShip,'data-place')}
  <div class="actions section"><button id="randomFleet">Rastgele yerleştir</button><button id="resetFleet">Baştan yerleştir</button><button class="primary" id="startBattle" ${ready ? '' : 'disabled'}>Savaşa başla</button></div></div>`;
@@ -28,6 +26,11 @@ function placement() {
    s.selectedShip=Number(b.dataset.rotateShip??b.dataset.hullRotate);
    const ok=rotateShip(s.fleet,s.selectedShip);placement();
    if(!ok)$('fleetHint').textContent='Döndürmek için yer yok. Gemiyi boş bir alana taşı.';
+ });
+ bindShipDrag($('view'),s.fleet,'data-place',(index,start)=>{
+  const ship=s.fleet[index],group=cells(start,ship.length,ship.direction);
+  if(!canPlace(s.fleet,index,group)){toast('Gemi buraya sığmıyor.');return}
+  ship.cells=group;s.selectedShip=index;placement();
  });
  $('randomFleet').onclick=()=>{s.fleet=randomLayout();placement()};
  $('view').querySelectorAll('[data-place]').forEach(b => b.onclick = () => {
@@ -46,7 +49,7 @@ function placement() {
  };
 }
 
-export function battle(){clearInterval(timer);let s=session;if(!s.placed){placement();return}let won=s.enemy.every(i=>s.shots.includes(i)),lost=s.mine.every(i=>s.botShots.includes(i));if(won||lost){$('view').innerHTML=topStudy(won?'Zafer!':'Bot kazandı.')+'<div class="hero"><h2>'+s.score+' doğru cevap</h2><button id="again" class="primary">Yeni maç</button></div>';exitBind();$('again').onclick=()=>begin('battle',current(),s.difficulty,false,s.settings);return}let x=s.pool[s.i%s.pool.length];function board(ships,shots,enemy){return '<div class="board">'+Array.from({length:25},(_,i)=>'<button '+(enemy?'data-shot="'+i+'"':'disabled')+' class="'+(shots.includes(i)?ships.includes(i)?'hit':'miss':!enemy&&ships.includes(i)?'ship':'')+'" '+(enemy&&(s.phase!=='shoot'||shots.includes(i))?'disabled':'')+'>'+ (shots.includes(i)?ships.includes(i)?'✹':'·':!enemy&&ships.includes(i)?'⛴':'')+'</button>').join('')+'</div>'}$('view').innerHTML=topStudy('Amiral Battı')+'<div class="boards"><div><h3>Senin filon</h3>'+board(s.mine,s.botShots,false)+'</div><div><h3>Bot filosu</h3><small>'+botProfile(s.difficulty).label+'</small>'+board(s.enemy,s.shots,true)+'</div></div><div class="card section"><p class="muted">'+escape(s.message||'Kelimeyi bil, atış hakkı kazan.')+'</p>'+(s.phase==='reveal'?'':timerMarkup())+(s.phase==='shoot'?'<h2>Bir hedef seç!</h2>':s.phase==='reveal'?'<h2>'+escape(x.front)+'</h2><p class="feedback bad answer-reveal" role="status">✕ Doğru cevap: '+escape(x.back)+'</p><p class="muted">Sıra rakibe geçiyor…</p>':'<h2>'+escape(x.front)+'</h2>'+answerMarkup(x))+'</div>';exitBind();function botTurn(){if(s.enemy.every(i=>s.shots.includes(i))){battle();return}const botItem=s.pool[(s.i+1)%s.pool.length];
+export function battle(){clearInterval(timer);let s=session;if(!s.placed){placement();return}let won=s.enemy.every(i=>s.shots.includes(i)),lost=s.mine.every(i=>s.botShots.includes(i));if(won||lost){$('view').innerHTML=topStudy(won?'Zafer!':'Bot kazandı.')+'<div class="hero"><h2>'+s.score+' doğru cevap</h2><button id="again" class="primary">Yeni maç</button></div>';exitBind();$('again').onclick=()=>begin('battle',current(),s.difficulty,false,s.settings);return}let x=s.pool[s.i%s.pool.length];function board(ships,shots,enemy){return '<div class="board">'+Array.from({length:25},(_,i)=>'<button '+(enemy?'data-shot="'+i+'"':'disabled')+' class="'+(shots.includes(i)?ships.includes(i)?'hit':'miss':!enemy&&ships.includes(i)?'ship':'')+'" '+(enemy&&(s.phase!=='shoot'||shots.includes(i))?'disabled':'')+'>'+ (shots.includes(i)?ships.includes(i)?'✹':'·':'')+(enemy?'':hullAt(s.fleet,i))+'</button>').join('')+'</div>'}$('view').innerHTML=topStudy('Amiral Battı')+'<div class="boards"><div><h3>Senin filon</h3>'+board(s.mine,s.botShots,false)+'</div><div><h3>Bot filosu</h3><small>'+botProfile(s.difficulty).label+'</small>'+board(s.enemy,s.shots,true)+'</div></div><div class="card section"><p data-battle-prompt class="muted">'+escape(s.message||'Kelimeyi bil, atış hakkı kazan.')+'</p>'+(s.phase==='reveal'?'':timerMarkup())+(s.phase==='shoot'?'<h2>Bir hedef seç!</h2>':s.phase==='reveal'?'<h2>'+escape(x.front)+'</h2><p class="feedback bad answer-reveal" role="status">✕ Doğru cevap: '+escape(x.back)+'</p><p class="muted">Sıra rakibe geçiyor…</p>':'<h2 data-actual-question>'+escape(x.front)+'</h2>'+answerMarkup(x))+'</div>';exitBind();function botTurn(){if(s.enemy.every(i=>s.shots.includes(i))){battle();return}const botItem=s.pool[(s.i+1)%s.pool.length];
   if(Math.random()<answerChance(botProfile(s.difficulty),botItem)){
     const hits=s.botShots.filter(i=>s.mine.includes(i));
     const target=chooseShot(s.botShots,hits,s.difficulty);

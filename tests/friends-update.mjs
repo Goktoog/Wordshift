@@ -44,6 +44,7 @@ for(const name of ['setup','community','social','Wordshift-Guncelleme','Wordshif
 // Simulate an existing installation missing the invite RPC from the schema cache.
 await db.exec('drop function public.wordshift_room_invites(text,uuid,uuid)');
 for(const name of ['room-invites','friends-messages','friends-messages'])await db.exec(read('../supabase/'+name+'.sql'));
+await db.exec(read('../supabase/Wordshift-2026-12-02.sql'));
 const a=crypto.randomUUID(),b=crypto.randomUUID(),c=crypto.randomUUID();
 for(const [id,name] of [[a,'Deniz'],[b,'Ece'],[c,'Ada']]){
  await db.query('insert into auth.users values($1)',[id]);
@@ -111,7 +112,12 @@ await as(a);assert.equal((await invite('resend',id,b)).status,'pending');
 await as(b);assert.equal((await invite('inbox'))[0].room,id);await as(a);await room(id,'leave');
 const current=await create();await invite('send',current,b);await as(b);const mine=await create();await invite('send',mine,a);assert.equal(await invite('accept',current),current);
 assert.equal((await room(mine)).status,'finished');
-assert.equal((await room(current)).status,'active');assert.equal((await room(current)).secret,undefined);
+assert.equal((await room(current)).status,'active');
+const reacted=await room(current,'emote','clap');assert.ok(reacted.reactions[1].id);
+await assert.rejects(()=>room(current,'emote','laugh'));
+await as(c);await assert.rejects(()=>room(current,'emote','clap'));
+await as(a);assert.equal((await room(current)).reactions[1].kind,'clap');await as(b);
+assert.equal((await room(current)).secret,undefined);
 await as(a);assert.equal((await room(current)).secret,'train');await room(current,'leave');
 const offer=(await room(current,'offer',{mode:'draw',words:[],title:'Çiz'})).offer;
 await as(b);await room(current,'decline_offer',offer.id);
@@ -195,5 +201,25 @@ panel.update({...base,offer:{by:1,id:'1',mode:'battle'}});assert.equal(stage.que
 panel.update({...base,offer:{by:2,id:'2',mode:'draw'},replayNotice:{by:2,id:'1',mode:'battle'}});
 assert.match(stage.querySelector('[data-replay-notice]').textContent,/Ece.*reddetti/);assert.match(stage.querySelector('#offerNote').textContent,/Ece.*Çiz ve Bil/);
 stage.querySelector('#declineOffer').click();assert.deepEqual(last,['decline_offer',-1,'2']);
+await db.exec('reset role');
+await db.query('insert into public.wordshift_admins(user_id) values($1)',[a]);
+const fetchArchive=()=>one('select public.wordshift_catalog() v');
+const edit=(group,id,expected,patch)=>db.query('select public.wordshift_catalog_edit($1,$2,$3,$4)',[group,id,JSON.stringify(expected),patch==null?null:JSON.stringify(patch)]);
+await as(null);const startCatalog=await fetchArchive();
+const group=startCatalog.sets[0],original=group.items[0],patch={front:'example',back:'örnek'};
+await assert.rejects(()=>edit(group.id,original.id,original,patch));
+await as(b);await assert.rejects(()=>edit(group.id,original.id,original,patch));
+await as(a);await edit(group.id,original.id,original,patch);
+await assert.rejects(()=>edit(group.id,original.id,original,null));
+await edit(group.id,original.id,{...original,...patch},null);
+const sentence=startCatalog.sentences[0];await edit('sentence-duel',sentence.id,sentence,null);
+const removed=startCatalog.sets[1];await edit(removed.id,null,removed.revision,null);
+await db.exec('reset role');await db.exec(read('../supabase/Wordshift-2026-12-02.sql'));
+await db.exec(read('../supabase/pvp.sql'));
+await db.exec(read('../supabase/Wordshift-Guncelleme.sql'));
+await as(null);const changed=await fetchArchive();
+assert.ok(!changed.sets.find(s=>s.id===removed.id));
+assert.ok(!changed.sets[0].items.find(x=>x.id===original.id));
+assert.ok(!changed.sentences.find(s=>s.id===sentence.id));
 await db.close();await win.happyDOM.abort();
 console.log('PASS promotion, placement, concrete drawing deck, near-guess parity, cumulative migration twice, code-free invite, decline, counteroffer and new room.');

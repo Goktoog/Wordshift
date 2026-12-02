@@ -88,6 +88,7 @@ export function buzzer(){
       host.innerHTML=buzzerTable({names,avatars,lives,front:item.front,canBuzz:phase==='buzz',hitBy})+
         `<div class="bng-status"><p role="status">${escape(message)}</p></div>`+
         (phase==='answer'&&actor===0?buzzerAnswers(options):'');
+      host.querySelector('.bng-prompt').dataset.owner=phase==='answer'?(actor===0?'me':'bot'):phase==='feedback'?'bot':'both';
       $('bngBuzz').onclick=()=>{if(alive()&&phase==='buzz'){tick();if(phase==='buzz')claim(0)}};
       bindBuzzerAnswers(host,(choice,text)=>{
         if(!alive()||phase!=='answer'||actor!==0)return;

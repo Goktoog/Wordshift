@@ -36,6 +36,7 @@ function setMode(next) {
  $('emailField').hidden=reset; $('email').disabled=reset;
  $('passwordField').hidden=forgot; $('password').disabled=forgot;
  $('confirmPasswordField').hidden=!(signup||reset); $('confirmPassword').disabled=!(signup||reset); $('confirmPassword').required=signup||reset;
+ $('password').minLength=signup||reset?6:1;
  $('password').autocomplete=signup||reset?'new-password':'current-password';
  $('passwordLabel').textContent=reset?'Yeni şifre':'Şifre';
  $('googleAuth').hidden=!normal; $('authDivider').hidden=!normal;
@@ -99,7 +100,7 @@ export function initAuth() {
   const email=$('email').value.trim(),password=$('password').value,name=$('signupName').value.trim();
   message();
   if((action==='signup'||action==='reset')&&password!==$('confirmPassword').value){message('Şifreler eşleşmiyor.',true);$('confirmPassword').focus();return}
-  if(action!=='forgot'&&password.length<6){message('Şifre en az 6 karakter olmalı.',true);return}
+  if((action==='signup'||action==='reset')&&password.length<6){message('Şifre en az 6 karakter olmalı.',true);return}
   if(action==='signup'&&!name){message('Kullanıcı adını yaz.',true);return}
   if(action==='reset'&&!recoveryReady){message('Geçerli bir sıfırlama bağlantısı açmalısın.',true);return}
   setBusy(true);message('Bağlanılıyor…');
@@ -122,7 +123,8 @@ export function initAuth() {
     :await c.auth.signInWithPassword({email,password});
    if(result.error)throw result.error;
    if(result.data.session){await login(result.data.user,epoch);message()}
-   else{concealPasswords(true);message('E-postandaki doğrulama bağlantısına tıkla, ardından giriş yap.')}
+   else if(action==='signup'){setMode('login');$('email').value=email;message('E-postandaki doğrulama bağlantısına tıkla, ardından bu adreste şifrenle giriş yap.')}
+   else message('Oturum başlatılamadı. E-postanı doğrulayıp tekrar giriş yap.',true);
   }catch(err){message(authError(err),true)}finally{setBusy(false)}
  };
  const enterGuest=page=>{authEpoch++;resetCloud();show(startGuest(makeUser('Misafir','',true)),page)};

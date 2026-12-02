@@ -20,7 +20,7 @@ globalThis.authClient={rpc:async(name,args)=>{
  onAuthStateChange:cb=>{listener=cb;return {data:{subscription:{unsubscribe(){}}}}},
  getSession:async()=>({data:{session:null}}),
  signUp:async data=>{signupCalls++;signup=data;return {data:{session:null,user:{id:'real'}}}},
- signInWithPassword:async()=>({data:{session:{},user:{id:'real',email:'test@example.com',user_metadata:{display_name:'Ahmet'}}}}),
+ signInWithPassword:async({password})=>password==='incorrect'?{error:{message:'Invalid login credentials'}}:({data:{session:{},user:{id:'real',email:'test@example.com',user_metadata:{display_name:'Ahmet'}}}}),
  signOut:async()=>{signOutCalls++;return {}},
  signInWithOAuth:async data=>{oauth=data;return {}},
  resetPasswordForEmail:async(email,options)=>{resetRequest={email,options};return {error:resetError}},
@@ -53,6 +53,7 @@ $('confirmPassword').value='test-password';await submit();assert.equal(signupCal
 assert.equal(signup.options.emailRedirectTo,'https://goktoog.github.io/Wordshift/');assert.match($('authMessage').textContent,/doğrulama/);assert.equal($('confirmPassword').value,'');
 await $('googleAuth').onclick();assert.equal(oauth.provider,'google');assert.equal(oauth.options.redirectTo,'https://goktoog.github.io/Wordshift/');
 document.querySelector('[data-auth="login"]').click();assert.equal($('confirmPassword').disabled,true);assert.equal($('password').autocomplete,'current-password');
+assert.equal(state.user,null);$('password').value='incorrect';await submit();assert.equal(state.user,null);assert.ok($('authMessage').textContent);
 $('password').value='test-password';await submit();assert.equal(state.user.id,'real');assert.equal(state.user.sets.length,0);assert.ok(!state.db.users.some(u=>u.id===guestId));assert.equal($('app').hidden,false);
 await $('logout').onclick();assert.equal(state.user,null);assert.equal(signOutCalls,1);assert.equal(state.session,null);
 $('forgotPassword').click();assert.equal($('password').disabled,true);assert.equal($('passwordField').hidden,true);

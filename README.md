@@ -6,6 +6,16 @@ Wordshift; kendi çalışma setlerini oluşturabildiğin, dil alıştırmaları 
 
 ### [▶ Uygulamayı aç](https://goktoog.github.io/Wordshift/)
 
+## Hazır arşiv kurulumu
+
+2 Aralık güncellemesinde Supabase tarafında “Wordshift kurulumu tamamlandı” sonucunu aldıysan doğrudan güncel siteyi yayımlayabilirsin. GitHub Pages iş akışı `main` dalından `frontend/` klasörünü yayımlar.
+
+Mevcut Wordshift veritabanına bu güncellemeyi ilk kez uygularken [SQL Editor kurulum klasöründeki](supabase/sql-editor-2026-12-02/) dosyaları sırayla kullan.
+
+1. SQL Editor'de `01-Aktarimi-Hazirla.sql` dosyasını çalıştır.
+2. Table Editor'de `public.wordshift_20261202_aktarim` tablosunu aç. **Insert → Import data from CSV** ile `02-Hazir-Setler.csv` dosyasını içe aktar.
+3. SQL Editor'de `03-Arsivi-Etkinlestir.sql` dosyasını çalıştır. Sonuç satırında **Wordshift kurulumu tamamlandı** yazar.
+
 ## Nasıl kullanılır?
 
 1. Siteyi aç. Hemen denemek için **Misafir olarak dene**'yi seç; hesap istemez, ilerlemen tarayıcıda kalır ve çıkış yaptığında veya site verilerini temizlediğinde silinir.

@@ -9,9 +9,10 @@ import { escape } from '../core/utils.js';
 import { logAnswer, computeLevel } from './level.js';
 import { noteMistake } from './mistakes.js';
 const norm = s => String(s || '').trim().toLocaleLowerCase('tr');
-let staticIndex = null;
+let staticIndex = null, indexedSet, indexedSentence;
 function index() {
-  if (staticIndex) return staticIndex;
+  if (staticIndex && indexedSet===starterSets[0] && indexedSentence===sentences[0]) return staticIndex;
+  indexedSet=starterSets[0];indexedSentence=sentences[0];
   staticIndex = new Map();
   for (const x of [...starterSets.flatMap(s => s.items.filter(i => i.type === 'word')), ...sentences]) {
     const k = norm(x.front); if (!staticIndex.has(k)) staticIndex.set(k, []); staticIndex.get(k).push(x);

@@ -49,3 +49,30 @@ export function guessSound(hint){
  if(hint==='Tekrar dene.'){sound(false);return}
  tone(440,0,.14,.08);tone(554,.15,.17,.08);
 }
+
+export function turnSound(){tone(720,0,.12,.042);tone(1020,.10,.25,.035)}
+export function flagSound(){tone(420,0,.10,.035);tone(420,.14,.10,.035);tone(320,.28,.14,.035)}
+
+// Short offline substitutes when a remote voice recording cannot start in time.
+export function reactionFallback(kind){
+ if(!soundEnabled)return;
+ const c=context();if(!c)return;
+ if(kind==='clap'){
+  const buffer=c.createBuffer(1,Math.ceil(c.sampleRate*.085),c.sampleRate);
+  const wave=buffer.getChannelData(0);
+  for(let i=0;i<wave.length;i++)wave[i]=(Math.random()*2-1)*Math.exp(-5*i/wave.length);
+  for(const delay of [0,.14,.31,.47]){
+   const source=c.createBufferSource(),gain=c.createGain();
+   source.buffer=buffer;gain.gain.value=.10;source.connect(gain);gain.connect(c.destination);source.start(c.currentTime+delay);
+  }
+  return;
+ }
+ const syllables={laugh:[[0,.15,220,140],[.18,.14,246,150],[.36,.22,205,120]],cry:[[0,.38,340,540],[.38,.36,535,295]],growl:[[0,.58,86,52]]};
+ for(const [delay,duration,from,to] of syllables[kind]||[]){
+  const source=c.createOscillator(),filter=c.createBiquadFilter(),gain=c.createGain(),start=c.currentTime+delay;
+  source.type='sawtooth';source.frequency.setValueAtTime(from,start);source.frequency.exponentialRampToValueAtTime(to,start+duration);
+  filter.type='lowpass';filter.frequency.value=kind==='growl'?460:1250;
+  gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(.055,start+.035);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
+  source.connect(filter);filter.connect(gain);gain.connect(c.destination);source.start(start);source.stop(start+duration);
+ }
+}

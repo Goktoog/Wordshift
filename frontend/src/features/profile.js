@@ -1,3 +1,4 @@
+import {openCatalog} from './catalog-admin.js';
 import { goalCard, bindGoal } from './goals.js';
 import { mountMatchHistory } from '../games/pvp-panels.js';
 import { uploadImage } from '../services/cloud.js';
@@ -96,7 +97,7 @@ export function profile(u){
  $('out').insertAdjacentHTML('afterend',goalCard(u,true));bindGoal(()=>profile(u));
  const slot=$('adminSlot');
  const refreshCounts=editable&&mountFollowStats($('followStats'),u.id);
- if(editable)void userProfile(u.id).then(p=>{if(!slot.isConnected||user!==u)return;if(p)refreshCounts(p);isAdminUser=!!p?.is_admin;if(isAdminUser)slot.innerHTML=adminBadge(u.badgeColor||p.badge_color)}).catch(()=>{});
+ if(editable)void userProfile(u.id).then(p=>{if(!slot.isConnected||user!==u)return;if(p)refreshCounts(p);isAdminUser=!!p?.is_admin;if(isAdminUser){slot.innerHTML=adminBadge(u.badgeColor||p.badge_color)+' <button id="manageArchive">Hazır arşivi yönet</button>';slot.querySelector('button').onclick=openCatalog}}).catch(()=>{});
  if($('studyLevel'))$('studyLevel').onclick=()=>go('starter','starter-'+levelProgress(u).level.toLowerCase());
  $('placementBtn').onclick=()=>openPlacement(()=>profile(u));
  $('openSettings').onclick=()=>go('settings');
