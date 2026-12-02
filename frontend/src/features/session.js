@@ -1,6 +1,3 @@
-import { drawingWords } from '../games/drawing-words.js';
-import { arcadeModes } from '../games/short-run.js';
-import { botOptions } from '../games/bot-skill.js';
 import { sentenceSet } from '../data/sentences.js';
 import { starterSets } from './starters.js';
 import { $, escape, shuffle, levels } from '../core/utils.js';
@@ -18,16 +15,15 @@ import { gameModes } from '../games/catalog.js';
 export { gameModes };
 export function chooseSet(m){
  if(m==='sentences'){begin(m,sentenceSet(user.level||'A1'));return}
- modal('<h2>Çalışma setini seç</h2><select name="set">'+[...user.sets,...starterSets].map(s=>'<option value="'+escape(s.id)+'">'+escape(s.name)+(s.starterSource?' · Başlangıç':'')+'</option>').join('')+'</select>'+(['runner','battle','buzzer'].includes(m)?'<label>Zorluk</label><select name="difficulty">'+(m==='runner'?'<option value="easy">Kolay</option><option value="normal" selected>Normal</option><option value="hard">Zor</option>':botOptions())+'</select>':''),d=>{
-  begin(m,[...user.sets,...starterSets].find(s=>s.id===d.get('set')),d.get('difficulty')||'normal',false,{limit:20});
- });
+ modal('<h2>Çalışma setini seç</h2><select name="set">'+[...user.sets,...starterSets].map(s=>'<option value="'+escape(s.id)+'">'+escape(s.name)+(s.starterSource?' · Başlangıç':'')+'</option>').join('')+'</select>'+(['runner','battle','buzzer'].includes(m)?'<label>Zorluk</label><select name="difficulty"><option value="easy">Kolay</option><option value="normal" selected>Normal</option><option value="hard">Zor</option></select>':''),d=>begin(m,[...user.sets,...starterSets].find(s=>s.id===d.get('set')),d.get('difficulty')||'normal',false,{limit:20}));
 }
 export function record(x,ok,withSound=true){
  const set=current();if(!set)return;
  updateProgress(user,set,x,ok);
  user.stats.total++;user.stats.correct+=ok?1:0;if(ok)user.xp+=10;
  noteMistake(user,x,ok,session?.m!=='cards');
- const up=logAnswer(user,x,ok,session?.m==='cards'?'card':'checked');
+ // Kartlarda cevabı çevirip bakıldığı için kart cevapları seviye kanıtı sayılmaz.
+ const up=session?.m==='cards'?null:logAnswer(user,x,ok);
  user.level=computeLevel(user);
  save();header();if(withSound)sound(ok);
  if(up)toast('🎉 Seviye atladın: '+up.from+' → '+up.to);
@@ -54,7 +50,7 @@ export function begin(m,set,difficulty='normal',onlyReview=false,settings={}){
  if(filter==='questions')source=source.filter(x=>x.type!=='word');
  else if(filter==='source-exam')source=source.filter(x=>x.sourceQuestion);
  else if(filter!=='all')source=source.filter(x=>x.type===filter);
- const suitable=m==='draw'?drawingWords(source):m==='buzzer'?source.filter(buzzerEligible):['test','exam','learn'].includes(m)?source:source.filter(x=>x.type==='word');
+ const suitable=m==='buzzer'?source.filter(buzzerEligible):['test','exam','learn'].includes(m)?source:source.filter(x=>x.type==='word');
  const ordered=m==='buzzer'?mixedQuestions(suitable,suitable.length):filter==='source-exam'?suitable.slice().sort((a,b)=>a.questionNumber-b.questionNumber):shuffle(suitable);
  const limit=Number(settings.limit)||0, pool=limit?ordered.slice(0,limit):ordered;
  if(!pool.length){toast(onlyReview?'Tekrar edilecek uygun içerik yok.':'Bu içerik seçimiyle bu modda çalışılacak öğe yok. Kelimeler veya Tüm içerikler seçimini dene.');return}
@@ -63,7 +59,6 @@ export function begin(m,set,difficulty='normal',onlyReview=false,settings={}){
  history.pushState(settings.origin|| (set.mistakes?{page:'mistakes'}:gameModes.includes(m)?{page:'games'}:{page:set.starterSource?'starter':set.publicSource?'shared':'detail',arg:set.starterSource?set.id:set.publicSource?{owner:set.ownerId,id:set.id}:set.id}),'');
  setSession({m,pool,i:0,score:0,skipped:0,flip:false,difficulty,deadline:Date.now()+(filter==='source-exam'?10800000:1800000),reviewOnly:onlyReview,settings});
  setPage(gameModes.includes(m)?'play':'study');
- if(arcadeModes.includes(m)){session.lives=m==='detective'?7:3;session.pool=ordered}
  if(m==='blocks'){
   session.pool=pool.slice(0,8);
   const L=session.pool.map(x=>({x,side:'a'}));let R;
@@ -87,7 +82,7 @@ export function exitBind(){$('exit').onclick=()=>{
 }}
 export function finish(){
  clearInterval(timer);const s=session,set=current(),remaining=reviewItems(user,set);
- $('view').innerHTML=topStudy(arcadeModes.includes(s.m)?(s.m==='detective'?'Çöp adam tamamlandı':'Canların tükendi'):'Tamamlandı!')+`<div class="hero"><span class="ico">🏆</span><h1>${s.score} ${s.m==='crossing'?'güvenli geçiş':'doğru'}</h1><p class="muted">${arcadeModes.includes(s.m)?s.i:s.pool.length} içerik · ${s.skipped||0} boş · ${user.xp} toplam XP</p><div class="actions"><button class="primary" id="again">Tekrar başla</button>${remaining.length?`<button id="reviewAgain">Bilmediklerim / boşlar (${remaining.length})</button>`:''}</div></div>`;
+ $('view').innerHTML=topStudy('Tamamlandı!')+`<div class="hero"><span class="ico">🏆</span><h1>${s.score} doğru</h1><p class="muted">${s.pool.length} içerik · ${s.skipped||0} boş · ${user.xp} toplam XP</p><div class="actions"><button class="primary" id="again">Tekrar başla</button>${remaining.length?`<button id="reviewAgain">Bilmediklerim / boşlar (${remaining.length})</button>`:''}</div></div>`;
  exitBind();$('again').onclick=()=>begin(s.m,set,s.difficulty,false,s.settings);
  if($('reviewAgain'))$('reviewAgain').onclick=()=>begin('learn',set,s.difficulty,true,{origin:s.settings?.origin});
 }

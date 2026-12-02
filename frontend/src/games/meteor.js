@@ -1,4 +1,3 @@
-import { motion } from '../features/settings.js';
 import { $, escape } from '../core/utils.js';
 import { session, timer } from '../core/state.js';
 import { record, opts, finish, topStudy, exitBind, equal } from '../features/session.js';
@@ -55,14 +54,13 @@ export function meteor() {
     const a = arena.getBoundingClientRect(), r = b.getBoundingClientRect(), from = base();
     const tx = r.left - a.left + r.width / 2, ty = r.top - a.top + r.height / 2, deg = angleTo(tx, ty);
     aim(deg);
-    if (motion === 'off') { resolve(equal(o[+b.dataset.meteor], x.back), b, null); return; }
     const m = document.createElement('div'); m.className = 'missile'; m.innerHTML = MISSILE; m.style.transform = 'rotate(' + deg + 'deg)'; arena.append(m);
-    const t0 = performance.now(), dur = motion === 'reduced' ? 160 : 600; let lastPuff = 0, n = 0;
+    const t0 = performance.now(), dur = 600; let lastPuff = 0, n = 0;
     const step = now => {
       if (!alive()) return;
       const k = Math.min(1, (now - t0) / dur), px = from.x + (tx - from.x) * k, py = from.y + (ty - from.y) * k;
       m.style.left = px + 'px'; m.style.top = py + 'px';
-      if (motion === 'full' && now - lastPuff > 35) { lastPuff = now; const p = document.createElement('i'); p.className = 'puff ' + (n++ % 3 ? 'smoke' : 'fire'); p.style.left = px + 'px'; p.style.top = py + 'px'; arena.append(p); setTimeout(() => p.remove(), 750); }
+      if (now - lastPuff > 35) { lastPuff = now; const p = document.createElement('i'); p.className = 'puff ' + (n++ % 3 ? 'smoke' : 'fire'); p.style.left = px + 'px'; p.style.top = py + 'px'; arena.append(p); setTimeout(() => p.remove(), 750); }
       if (k < 1) requestAnimationFrame(step); else { m.remove(); resolve(equal(o[+b.dataset.meteor], x.back), b, { x: tx, y: ty }); }
     };
     requestAnimationFrame(step);

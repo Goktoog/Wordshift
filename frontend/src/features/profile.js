@@ -1,4 +1,3 @@
-import { goalCard, bindGoal } from './goals.js';
 import { mountMatchHistory } from '../games/pvp-panels.js';
 import { uploadImage } from '../services/cloud.js';
 import { $, escape } from '../core/utils.js';
@@ -13,7 +12,7 @@ import { go } from '../core/router.js';
 import { cropImage } from '../ui/image-cropper.js';
 import { cityPickerMarkup, bindCityPicker } from '../ui/city-picker.js';
 import { canonicalCity } from '../data/cities.js';
-import { mountFollowStats } from './people.js';
+import { mountSocial } from './people.js';
 import { levelProgress } from './level.js';
 import { openPlacement } from './placement.js';
 const pencil='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z"/></svg>';
@@ -80,8 +79,13 @@ function levelCard(u,own){
  if(!own)return '';
  const p=levelProgress(u);
  const pl=u.placement?`Son sınav: ${escape(u.placement.level)} · ${escape(u.placement.date)}`:'Henüz seviye sınavına girmedin';
- const coverage=p.next?`<p><strong>${p.learned} / ${p.total}</strong> farklı ${escape(p.level)} kelimesi öğrenildi · %${p.coverage}</p><div class="progress" role="progressbar" aria-label="Öğrenilen kelime oranı" aria-valuenow="${p.coverage}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.coverage}%"></i></div><p>${escape(p.next)} için hedef <strong>${p.required} kelime (%75)</strong>. Kalan ${Math.max(0,p.required-p.learned)} kelime.</p><p>İkinci bir günde tekrar bekleyen <strong>${p.pending}</strong> kelime var.</p><p class="muted">Bir kelimeyi iki farklı günde doğru hatırladığında öğrenilmiş sayılır. Karttaki “Biliyorum” da sayılır. Yanlış cevapladığın kelime tekrara döner.</p>${p.needVerified?`<p>Öğrenilenlerden alıştırma veya oyunda doğrulanan · ${Math.min(p.verified,p.needVerified)}/${p.needVerified}</p>`:''}`:'';
- return `<div class="card section" id="levelCard"><p class="eyebrow">SEVİYE İLERLEMESİ</p><h2>${escape(p.level)}${p.next?` → ${escape(p.next)}`:' · en üst seviye'}</h2>${coverage}<p class="muted">${pl}.</p>${p.total?'<button id="studyLevel">'+escape(p.level)+' kelimelerini çalış</button> ':''}<button id="placementBtn">Seviye tespit sınavına gir</button></div>`;
+ let detail='';
+ if(p.next){
+  const e=p.ev,rate=Math.round(e.rate*100);
+  detail=`<div class="progress" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.pct}%"></i></div><p class="muted">${escape(p.next)} içeriğinde ${Math.min(e.n,p.needAnswers)}/${p.needAnswers} cevap · doğruluk %${rate} (hedef %${p.needRate})${e.n&&e.distinct<p.needDistinct?` · ${e.distinct}/${p.needDistinct} farklı içerik`:''}</p>`;
+  if(p.suggest)detail+=`<p class="notice">${escape(p.level)} içeriğini iyi biliyorsun (%${Math.round(p.here.rate*100)} doğru). ${escape(p.next)} sorularını dene; yeterince doğru yaparsan seviyen hemen yükselir.</p>`;
+ }
+ return `<div class="card section" id="levelCard"><p class="eyebrow">SEVİYE İLERLEMESİ</p><h2 style="margin:6px 0">${escape(p.level)}${p.next?` → ${escape(p.next)}`:' · en üst seviye'}</h2>${detail}<p class="notice">Öğrenme, test, deneme ve oyunlarda ${p.next?`${escape(p.next)} seviyesinden en az ${p.needAnswers} soruyu (en az ${p.needDistinct} farklı içerik) %${p.needRate}+ doğru cevaplarsan seviye atlarsın. `:''}Kartlar seviyeye sayılmaz. ${pl}.</p><button id="placementBtn" class="primary">Seviye sınavına gir</button></div>`;
 }
 
 export function profile(u){
@@ -89,19 +93,15 @@ export function profile(u){
  isAdminUser=false;
  const banner=`<div class="banner profile-cover">${u.banner?`<img src="${escape(u.banner)}" alt="Profil kapak görseli">`:''}${editable?`<button type="button" id="editBanner" class="media-edit cover-edit" aria-label="Kapak görselini değiştir" title="Kapak görselini değiştir">${pencil}<span>Kapak görselini değiştir</span></button>`:''}</div>`;
  const picture=editable?`<button type="button" id="editAvatar" class="profile-avatar-button" aria-label="Profil fotoğrafını değiştir" title="Profil fotoğrafını değiştir">${avatar(u)}<span class="avatar-edit-overlay">${pencil}</span></button>`:avatar(u);
- $('view').innerHTML=banner+`<div class="profile-info">${picture}<div><h1 style="margin:0">${styledName(u.name,u.nameStyle)}</h1><span id="adminSlot"></span><span class="badge">${escape(u.level)}</span> <span class="muted">${escape(u.city||'Şehir belirtilmedi')}</span></div>${editable?'<div class="follow-stats" id="followStats"></div>':''}</div>${levelCard(u,own)}<div class="grid"><div class="card stat"><span class="muted">XP</span><strong>${u.xp}</strong></div><div class="card stat"><span class="muted">Çözülen içerik</span><strong>${u.stats.total}</strong></div><div class="card stat"><span class="muted">Set</span><strong>${u.sets.length}</strong></div></div><p class="notice section">Seviye rozeti, etiketlenen ve tekrar edilen kelimelerden hesaplanan tahmini bir ilerleme göstergesidir; resmi CEFR sonucu değildir.</p>`+(own?(editable?'<button id="editProfile" class="primary">Profili düzenle</button> ':'')+'<button id="openSettings">Ayarlar</button> <button id="out">Çıkış yap</button>':'<button id="return">Sıralamaya dön</button>');
+ $('view').innerHTML=banner+`<div class="profile-info">${picture}<div><h1 style="margin:0">${styledName(u.name,u.nameStyle)}</h1><span id="adminSlot"></span><span class="badge">${escape(u.level)}</span> <span class="muted">${escape(u.city||'Şehir belirtilmedi')}</span></div></div>${levelCard(u,own)}<div class="grid"><div class="card stat"><span class="muted">XP</span><strong>${u.xp}</strong></div><div class="card stat"><span class="muted">Çözülen içerik</span><strong>${u.stats.total}</strong></div><div class="card stat"><span class="muted">Set</span><strong>${u.sets.length}</strong></div></div><p class="notice section">Seviye rozeti, etiketlenen ve tekrar edilen kelimelerden hesaplanan tahmini bir ilerleme göstergesidir; resmi CEFR sonucu değildir.</p>`+(own?(editable?'<button id="editProfile" class="primary">Profili düzenle</button> ':'')+'<button id="out">Çıkış yap</button>':'<button id="return">Sıralamaya dön</button>');
  $('view').insertAdjacentHTML('beforeend','<div class="section"><h2>Oluşturduğu çalışma setleri</h2>'+u.sets.map(s=>'<div class="card"><button data-profile-set="'+escape(s.id)+'"><strong>'+escape(s.name)+'</strong></button><p class="muted">'+s.items.length+' içerik</p></div>').join('')+'</div>');
  $('view').querySelectorAll('[data-profile-set]').forEach(b=>b.onclick=()=>go('detail',b.dataset.profileSet));
  if(!own){$('return').onclick=()=>go('leaderboard');return}
- $('out').insertAdjacentHTML('afterend',goalCard(u,true));bindGoal(()=>profile(u));
  const slot=$('adminSlot');
- const refreshCounts=editable&&mountFollowStats($('followStats'),u.id);
- if(editable)void userProfile(u.id).then(p=>{if(!slot.isConnected||user!==u)return;if(p)refreshCounts(p);isAdminUser=!!p?.is_admin;if(isAdminUser)slot.innerHTML=adminBadge(u.badgeColor||p.badge_color)}).catch(()=>{});
- if($('studyLevel'))$('studyLevel').onclick=()=>go('starter','starter-'+levelProgress(u).level.toLowerCase());
+ if(editable)void userProfile(u.id).then(p=>{if(!slot.isConnected||user!==u)return;isAdminUser=!!p?.is_admin;if(isAdminUser)slot.innerHTML=adminBadge(u.badgeColor||p.badge_color)}).catch(()=>{});
  $('placementBtn').onclick=()=>openPlacement(()=>profile(u));
- $('openSettings').onclick=()=>go('settings');
  $('out').onclick=$('logout').onclick;
- if(!editable){$('view').insertAdjacentHTML('beforeend','<section class="section" id="matchHistory"></section>');mountMatchHistory($('matchHistory'));return}
+ if(!editable)return;
  $('editProfile').onclick=()=>editProfile(u);$('editAvatar').onclick=()=>chooseMedia(u,'avatar');$('editBanner').onclick=()=>chooseMedia(u,'banner');
- if(!u.guest){$('view').insertAdjacentHTML('beforeend','<section class="section" id="matchHistory"></section>');mountMatchHistory($('matchHistory'));}
+ if(!u.guest){$('view').insertAdjacentHTML('beforeend','<section class="section" id="matchHistory"></section>');mountMatchHistory($('matchHistory'));void mountSocial(u.id);}
 }
