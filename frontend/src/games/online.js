@@ -117,15 +117,18 @@ export function online(autoQuick=false){
      if(target&&next.status==='finished'){
       target.disabled=true;target.className=hit?'battle-hit':'miss';
       if(hit&&board==='ownBoard'){
-       const cells=ownBoardCells(ownFleet(next),next.incoming);
+       const cells=ownBoardCells(ownFleet(next),next.incoming,boardKey(next));
        Array.from($(board).children).forEach((button,i)=>button.innerHTML=cells[i]);
-      }else target.innerHTML=battleCell(part,true,hit);
+      }else target.innerHTML=battleCell(part,true,hit,boardKey(next,board==='enemyBoard'),cell);
      }
      shotImpact(target,hit);
     }
     const status=root.querySelector('#connectionStatus');if(status)status.textContent='Bağlı · '+(Math.round((Date.now()-start)))+' ms';return next}
    catch(e){if(active()){let status=root.querySelector('#connectionStatus');if(!status){root.innerHTML='<p id="connectionStatus" role="status"></p><button id="retryRoom">Yeniden bağlan</button>';$('retryRoom').onclick=()=>void send()}status=root.querySelector('#connectionStatus');status.textContent='Bağlantı kurulamadı: '+e.message+' · Yeniden deneniyor.'}return null}
    finally{busy=false;mutating=false;release()}
+  }
+  function boardKey(s,enemy=false){
+   return s.id+'/'+(enemy?3-s.me:s.me);
   }
   function ownFleet(s){
    const ships=shipsFromCells(s.fleet||[]);
@@ -281,7 +284,7 @@ export function online(autoQuick=false){
     const own=$('ownBoard'),enemy=$('enemyBoard');
     const ownKey=JSON.stringify([s.fleet,s.incoming,s.ownHeadings]);
     if(own.dataset.key!==ownKey){
-     own.dataset.key=ownKey;const cells=ownBoardCells(ownFleet(s),s.incoming);
+     own.dataset.key=ownKey;const cells=ownBoardCells(ownFleet(s),s.incoming,boardKey(s));
      own.innerHTML=Array.from({length:25},(_,cell)=>{
       const fired=s.incoming.includes(cell),occupied=s.fleet.includes(cell),hit=fired&&occupied;
       return '<button disabled class="'+(hit?'battle-hit':fired?'miss':occupied?'ship':'')+'">'+cells[cell]+'</button>';
@@ -292,7 +295,7 @@ export function online(autoQuick=false){
      enemy.dataset.key=shotKey;
      enemy.innerHTML=Array.from({length:25},(_,cell)=>{
       const fired=s.shots.includes(cell),hit=s.hits.includes(cell);
-      return '<button data-online-shot="'+cell+'" aria-label="Satır '+(1+Math.floor(cell/5))+', sütun '+(1+cell%5)+'" class="'+(hit?'battle-hit':fired?'miss':'')+'">'+battleCell(s.wrecks?.[cell],fired,hit)+'</button>';
+      return '<button data-online-shot="'+cell+'" aria-label="Satır '+(1+Math.floor(cell/5))+', sütun '+(1+cell%5)+'" class="'+(hit?'battle-hit':fired?'miss':'')+'">'+battleCell(hit?s.wrecks?.[cell]:null,fired,hit,boardKey(s,true),cell)+'</button>';
      }).join('');
      enemy.querySelectorAll('button').forEach(button=>button.onclick=()=>{primeShotAudio();return send('shot',+button.dataset.onlineShot)});
     }

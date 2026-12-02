@@ -46,16 +46,18 @@ function placement() {
    if (!s.fleet.every(ship => ship.cells.length)) return;
    primeShotAudio();
    s.mine = s.fleet.flatMap(ship => ship.cells); s.enemyFleet = randomLayout(); s.enemy = s.enemyFleet.flatMap(ship=>ship.cells);
- s.placed = true; battle();
+   s.wreckSeed = Math.random().toString(36).slice(2);
+   s.placed = true; battle();
  };
 }
 
-export function battle(){clearInterval(timer);let s=session;if(!s.placed){placement();return}let won=s.enemy.every(i=>s.shots.includes(i)),lost=s.mine.every(i=>s.botShots.includes(i));if(won||lost){$('view').innerHTML=topStudy(won?'Zafer!':'Bot kazandı.')+'<div class="hero"><h2>'+s.score+' doğru cevap</h2><button id="again" class="primary">Yeni maç</button></div>';exitBind();$('again').onclick=()=>begin('battle',current(),s.difficulty,false,s.settings);return}let x=s.pool[s.i%s.pool.length];function board(fleet,shots,enemy){
- const pieces=fleetPieces(fleet),own=enemy?null:ownBoardCells(fleet,shots);
+export function battle(){clearInterval(timer);let s=session;if(!s.placed){placement();return}let won=s.enemy.every(i=>s.shots.includes(i)),lost=s.mine.every(i=>s.botShots.includes(i));if(won||lost){$('view').innerHTML=topStudy(won?'Zafer!':'Bot kazandı.')+'<div class="hero"><h2>'+s.score+' doğru cevap</h2><button id="again" class="primary">Yeni maç</button></div>';exitBind();$('again').onclick=()=>begin('battle',current(),s.difficulty,false,s.settings);return}let x=s.pool[s.i%s.pool.length];function boardKey(enemy){return s.wreckSeed+'/'+(enemy?'bot':'player')}
+function board(fleet,shots,enemy){
+ const pieces=fleetPieces(fleet),own=enemy?null:ownBoardCells(fleet,shots,boardKey(false));
  const buttons=Array.from({length:25},(_,cell)=>{
   const fired=shots.includes(cell),part=pieces[cell],hit=fired&&!!part;
   const disabled=!enemy||s.phase!=='shoot'||fired;
-  return '<button '+(enemy?'data-shot':'data-incoming')+'="'+cell+'" aria-label="Satır '+(1+Math.floor(cell/5))+', sütun '+(1+cell%5)+'" '+(disabled?'disabled':'')+' class="'+(hit?'battle-hit':fired?'miss':part&&!enemy?'ship':'')+'">'+(enemy?battleCell(hit?part:null,fired,hit):own[cell])+'</button>';
+  return '<button '+(enemy?'data-shot':'data-incoming')+'="'+cell+'" aria-label="Satır '+(1+Math.floor(cell/5))+', sütun '+(1+cell%5)+'" '+(disabled?'disabled':'')+' class="'+(hit?'battle-hit':fired?'miss':part&&!enemy?'ship':'')+'">'+(enemy?battleCell(hit?part:null,fired,hit,boardKey(true),cell):own[cell])+'</button>';
  });
  return '<div class="board">'+buttons.join('')+'</div>';
 }
@@ -64,9 +66,9 @@ $('view').innerHTML=topStudy('Amiral Battı')+'<div class="boards"><div><h3>Seni
   $('view').querySelectorAll('[data-shot]').forEach(button=>button.disabled=true);
   target.className=part?'battle-hit':'miss';
   if(target.hasAttribute('data-incoming')&&part){
-   const own=ownBoardCells(s.fleet,s.botShots);
+   const own=ownBoardCells(s.fleet,s.botShots,boardKey(false));
    $('view').querySelectorAll('[data-incoming]').forEach(button=>button.innerHTML=own[+button.dataset.incoming]);
-  }else target.innerHTML=battleCell(part,true,!!part);
+  }else target.innerHTML=battleCell(part,true,!!part,boardKey(true),target.dataset.shot);
   shotImpact(target,!!part);
   setTimeout(()=>{if(session===s&&page==='play'&&s.phase==='impact')proceed()},650);
  }

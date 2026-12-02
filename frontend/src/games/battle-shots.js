@@ -10,27 +10,74 @@ export function fleetPieces(fleet){
 }
 
 // A healthy ship uses the same continuous image and pivot as the placement board.
-export function ownBoardCells(ships,shots){
+export function ownBoardCells(ships,shots,boardKey){
  const pieces=fleetPieces(ships);
  const healthy=ships.filter(ship=>!ship.cells.some(cell=>shots.includes(cell)));
  return Array.from({length:25},(_,cell)=>{
   if(healthy.some(ship=>ship.cells.includes(cell)))return hullAt(healthy,cell);
   const part=pieces[cell],fired=shots.includes(cell);
-  return battleCell(part,fired,fired&&!!part);
+  return battleCell(part,fired,fired&&!!part,boardKey,cell);
  });
 }
 
-function tile([size,index,direction],damaged){
- // Each clipped layer uses a real image resolved relative to the page, as in the tray.
- const src='./assets/fleet/ship-'+size+'.png';
- const image='<img draggable="false" alt="" src="'+src+'" style="width:'+(100*size)+'%;left:'+(-100*index)+'%;object-fit:'+(size===1?'contain':'fill')+'">';
- const layers=damaged?'<i class="timber timber-a">'+image+'</i><i class="timber timber-b">'+image+'</i><i class="timber timber-c">'+image+'</i>':image;
- return '<span class="deck-tile'+(damaged?' wreck':'')+'" aria-hidden="true" style="transform:rotate('+direction*90+'deg)">'+layers+'</span>';
+// A cell's cracks stay in place across turns, reconnects and both players' views.
+function wreckRandom(key){
+ let state=2166136261;
+ for(const char of key)state=Math.imul(state^char.charCodeAt(0),16777619);
+ return ()=>{
+  state=(Math.imul(state,1664525)+1013904223)>>>0;
+  return state/4294967296;
+ };
 }
-export function battleCell(part,fired,hit){
- if(hit)return part?tile(part,true):'<span aria-label="İsabet">İsabet</span>';
+
+function sectionImage([size,index]){
+ const fit=size===1?'contain':'fill';
+ return `<img draggable="false" alt="" src="./assets/fleet/ship-${size}.png" style="width:${100*size}%;left:${-100*index}%;object-fit:${fit}">`;
+}
+
+function wreck(part,boardKey,cell){
+ const random=wreckRandom(boardKey+'/'+cell);
+ const count=2+Math.floor(random()*3);
+ const across=random()<0.5;
+ const point=(along,cross)=>across?`${along}% ${cross}%`:`${cross}% ${along}%`;
+ const edge=at=>[point(0,at),point(100,at)];
+ const cuts=[edge(0)];
+ const width=100/count;
+ for(let i=1;i<count;i++){
+  const center=i*width;
+  const tilt=(random()-.5)*width*.7;
+  cuts.push([0,23,39,49,57,78,100].map(along=>{
+   const tooth=(random()-.5)*width*.34;
+   return point(along,Math.round(center+tilt*(along/50-1)+tooth));
+  }));
+ }
+ cuts.push(edge(100));
+
+ // Older rooms report hits without the ship section. Use fleet artwork only on confirmed hits.
+ if(!part){
+  const sample=wreckRandom('hull/'+boardKey+'/'+cell);
+  const size=1+Math.floor(sample()*3);
+  part=[size,Math.floor(sample()*size),Math.floor(sample()*4)];
+ }
+ const image=sectionImage(part);
+ const fragments=[];
+ for(let i=0;i<count;i++){
+  const polygon=[...cuts[i],...cuts[i+1].slice().reverse()].join(',');
+  const outward=Math.round(12*((i+.5)/count-.5));
+  const drift=Math.round((random()-.5)*9);
+  const angle=Math.round((random()-.5)*22);
+  const origin=point(50,Math.round((i+.5)*width));
+  const move=across?`${drift}%,${outward}%`:`${outward}%,${drift}%`;
+  fragments.push(`<i class="timber" style="clip-path:polygon(${polygon});transform-origin:${origin};transform:translate(${move}) rotate(${angle}deg) scale(.78)">${image}</i>`);
+ }
+ return `<span class="deck-tile wreck" role="img" aria-label="Parçalanmış gemi" style="transform:rotate(${part[2]*90}deg)">${fragments.join('')}</span>`;
+}
+
+export function battleCell(part,fired,hit,boardKey,cell){
+ if(hit)return wreck(part,boardKey,cell);
  if(fired)return '·';
- return part?tile(part,false):'';
+ if(!part)return '';
+ return `<span class="deck-tile" aria-hidden="true" style="transform:rotate(${part[2]*90}deg)">${sectionImage(part)}</span>`;
 }
 
 // Unlock on Ready or on a target tap so a later server reply can play on mobile.

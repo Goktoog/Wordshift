@@ -484,9 +484,6 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 .deck-tile,.deck-tile .timber{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .deck-tile img{display:block;position:absolute;top:0;height:100%;max-width:none;pointer-events:none}
 .deck-tile.wreck{overflow:visible;filter:drop-shadow(0 1px 1px #0a1219)}
-.timber-a{clip-path:polygon(9% 15%,92% 23%,76% 30%,87% 33%,32% 37%,39% 31%,3% 34%);transform:translate(-3%,-5%) rotate(-12deg);filter:sepia(.75) brightness(.94)}
-.timber-b{clip-path:polygon(3% 38%,63% 37%,53% 42%,95% 40%,78% 55%,47% 57%,52% 52%,9% 62%);transform:translate(3%,2%) rotate(7deg);filter:sepia(.7) brightness(1.02)}
-.timber-c{clip-path:polygon(15% 66%,44% 59%,40% 66%,91% 56%,85% 76%,52% 76%,55% 71%,7% 84%);transform:translate(-2%,7%) rotate(-8deg);filter:sepia(.83) brightness(.86)}
 .fleet-reset{display:inline-flex;align-items:center;gap:.4em;border:2px solid var(--accent);font-weight:700}
 .board button:has(.battle-burst){z-index:4;overflow:visible}
 .battle-burst{pointer-events:none;position:absolute;inset:-15%;z-index:5}
