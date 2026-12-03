@@ -45,9 +45,10 @@ for(const name of ['setup','community','social','Wordshift-Guncelleme','Wordshif
 await db.exec('drop function public.wordshift_room_invites(text,uuid,uuid)');
 for(const name of ['room-invites','friends-messages','friends-messages'])await db.exec(read('../supabase/'+name+'.sql'));
 await db.exec(read('../supabase/Wordshift-2026-12-02.sql'));
+for(let i=0;i<2;i++)await db.exec(read('../supabase/05-Mesaj-Alicilarinda-Eposta-Onayi.sql'));
 const a=crypto.randomUUID(),b=crypto.randomUUID(),c=crypto.randomUUID();
 for(const [id,name] of [[a,'Deniz'],[b,'Ece'],[c,'Ada']]){
- await db.query('insert into auth.users values($1)',[id]);
+ await db.query('insert into auth.users(id,email_confirmed_at) values($1,now())',[id]);
  await db.query('insert into public.wordshift_workspaces(user_id,document) values($1,$2)',[id,{name,level:'A1',sets:[],folders:[]}]);
 }
 async function as(id){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role '+(id?'authenticated':'anon'))}
@@ -89,8 +90,29 @@ const visitor=crypto.randomUUID(),newMember=crypto.randomUUID();
 await db.query('insert into auth.users(id,is_anonymous) values($1,true),($2,false)',[visitor,newMember]);
 await as(visitor);await assert.rejects(()=>contacts());await assert.rejects(()=>thread(c));await assert.rejects(()=>send(c));
 await as(c);assert.deepEqual(await contacts(),[]);const recipients=await contacts(false);
-assert.ok(recipients.includes(a));assert.ok(recipients.includes(newMember));assert.ok(!recipients.includes(visitor));
-await send(newMember);await assert.rejects(()=>send(visitor));
+assert.ok(recipients.includes(a));assert.ok(!recipients.includes(newMember));assert.ok(!recipients.includes(visitor));
+await assert.rejects(()=>send(visitor));
+await db.exec('reset role');
+await db.query('insert into public.wordshift_workspaces(user_id,document) values($1,$2)',[newMember,{name:'OnayBekliyor',level:'A1',sets:[],folders:[]}]);
+await db.query('insert into public.wordshift_follows(follower_id,followee_id) values($1,$2),($2,$1)',[a,newMember]);
+const searchPending=async()=>(await db.query("select user_id from public.wordshift_contacts(false,'OnayBekliyor',0)")).rows;
+for(const caller of [a,c]){
+ await as(caller);
+ assert.deepEqual(await searchPending(),[]);
+ assert.ok(!(await contacts(true)).includes(newMember));
+ assert.equal(await permit(newMember),false);
+ assert.equal((await thread(newMember)).canSend,false);
+ await assert.rejects(()=>send(newMember),/karşılıklı/);
+ await assert.rejects(()=>db.query("select public.wordshift_send_image($1,'',$2,'')",[newMember,crypto.randomUUID()]),/karşılıklı/);
+ await assert.rejects(()=>db.query("select public.wordshift_send_gif($1,'',$2,'123')",[newMember,crypto.randomUUID()]),/karşılıklı/);
+}
+await db.exec('reset role');
+await db.query('update auth.users set email_confirmed_at=now() where id=$1',[newMember]);
+await as(b);assert.deepEqual(await searchPending(),[]);assert.equal(await permit(newMember),false);
+for(const caller of [a,c]){
+ await as(caller);assert.deepEqual(await searchPending(),[{user_id:newMember}]);
+ assert.equal(await permit(newMember),true);await send(newMember);
+}
 await assert.rejects(()=>db.query('select * from wordshift_private.messages'));
 assert.deepEqual((await thread(b)).items,[]);await send(b,'Yönetici mesajı');
 await as(b);assert.equal((await thread(c)).canSend,false);await assert.rejects(()=>send(c),/karşılıklı/);
