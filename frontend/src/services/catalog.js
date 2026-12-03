@@ -28,3 +28,9 @@ export async function changeCatalog(set_key,item_key,previous,changes){
  if(error)throw Error(error.message);
  await loadCatalog();
 }
+
+export async function addCatalogItem(set_key,item_key,entry){
+ const c=await client(),{error}=await c.rpc('wordshift_catalog_add',{set_key,item_key,entry});
+ if(error)throw Error(error.code==='PGRST202'?'Yeni içerik eklemek için Supabase’de WordShift 06 sorgusunu çalıştır.':error.message);
+ await loadCatalog();
+}

@@ -1,48 +1,71 @@
-import {starterSets} from '../data/starter-sets.js';
+import {escape,levels,uid} from '../core/utils.js';
 import {sentences} from '../data/sentences.js';
-import {escape} from '../core/utils.js';
-import {loadCatalog,changeCatalog} from '../services/catalog.js';
+import {changeCatalog,addCatalogItem} from '../services/catalog.js';
+import {toast} from '../ui/feedback.js';
 
-export async function openCatalog(){
- const dlg=document.getElementById('catalogDialog');
- if(dlg.open)return;
- dlg.innerHTML='<button type="button" class="catalog-close">Kapat</button><h2 id="catalogTitle">Hazır arşivi yönet</h2><p role="status">Yükleniyor…</p>';
- dlg.showModal();dlg.querySelector('button').onclick=()=>dlg.close();
- const message=dlg.querySelector('[role=status]');
- try{await loadCatalog()}catch(e){message.textContent=e.message;return}
- if(!dlg.open)return;
- message.textContent='';
- dlg.insertAdjacentHTML('beforeend','<label>Arşiv<select id="catalogSet">'+starterSets.map(s=>'<option value="'+escape(s.id)+'">'+escape(s.name)+'</option>').join('')+'<option value="sentence-duel">Cümle Düellosu</option></select></label><label>Kelime, soru veya cevap ara<input id="archiveSearch" type="search"></label><div id="archiveList"></div><form id="archiveEditor"></form>');
- const get=q=>dlg.querySelector(q),select=get('select'),search=get('[type=search]'),list=get('#archiveList'),form=get('form');
- let limit=35,busy=false;
- async function mutate(id,previous,changes){
-  if(busy)return;busy=true;message.textContent='Kaydediliyor…';
-  try{await changeCatalog(select.value,id,previous,changes);
-   for(const option of [...select.options])if(option.value!=='sentence-duel'&&!starterSets.some(s=>s.id===option.value))option.remove();
-   form.replaceChildren();draw();message.textContent='Arşiv güncellendi.';
-  }catch(e){message.textContent=e.message}finally{busy=false}
+export function archiveControls(host,set,typeNames,refresh,redraw,initialSection){
+ const cefr=levels.includes(set.name);
+ host.innerHTML=(cefr?'<label>Arşiv bölümü<select data-section><option value="set">Set içeriği</option><option value="sentences">Cümle Düellosu · '+escape(set.name)+'</option></select></label>':'')+
+  '<button type="button" class="primary" data-add>＋ İçerik ekle</button><button type="button" class="danger" data-delete-set>Seti sil</button>';
+ const section=host.querySelector('select'),add=host.querySelector('[data-add]'),delSet=host.querySelector('[data-delete-set]');
+ if(section)section.value=initialSection==='sentences'?'sentences':'set';
+ const isSentence=()=>section?.value==='sentences';
+ const group=()=>isSentence()?'sentence-duel':set.id;
+ let busy=false;
+ function labels(){add.textContent=isSentence()?'＋ Cümle ekle':'＋ Kelime veya soru ekle';delSet.hidden=isSentence()}
+ if(section)section.onchange=()=>{labels();redraw()};
+ labels();
+ async function commit(write,done){
+  if(busy)return;
+  busy=true;
+  try{await write();done()}catch(e){toast(e.message)}finally{busy=false}
  }
  function edit(item){
-  const sentence=select.value==='sentence-duel',pdf=!!item.sourceQuestion;
-  form.innerHTML='<label>Soru / kelime<textarea name="front" required></textarea></label><label>Doğru cevap<textarea name="back" required></textarea></label>'+
-   (sentence?'':'<label>Açıklama<textarea name="extra"></textarea></label>'+(pdf?'<small>Seçenekler kaynak görselindedir. Doğru cevabı A–E arasında seç.</small>':'<label>Yanlış seçenekler (her satıra bir tane)<textarea name="options"></textarea></label>'))+
-   '<button class="primary">Kaydet</button> <button type="button">Bu içeriği sil</button>';
-  for(const el of form.querySelectorAll('textarea'))el.value=el.name==='options'?(item.options||[]).join('\n'):item[el.name]||'';
-  form.onsubmit=e=>{e.preventDefault();const patch=Object.fromEntries(new FormData(form));
-   if(pdf&&!/^[A-E]$/.test(patch.back.trim())){message.textContent='Doğru cevap A, B, C, D veya E olmalı.';return}
-   patch.front=patch.front.trim();patch.back=patch.back.trim();
-   if(!sentence&&!pdf)patch.options=patch.options.split('\n').map(s=>s.trim()).filter(Boolean);
-   void mutate(item.id,item,patch)};
-  form.querySelector('[type=button]').onclick=()=>{if(confirm('“'+item.front+'” ortak arşivden kalıcı olarak silinsin mi?'))void mutate(item.id,item,null)};
-  form.querySelector('textarea').focus();
+  const dlg=document.getElementById('catalogDialog');
+  if(busy||dlg.open)return;
+  const sentence=isSentence(),key=group(),id=item?.id||uid(),pdf=!!item?.sourceQuestion;
+  dlg.innerHTML='<h2 id="catalogTitle">'+escape(set.name)+' · '+(item?'İçeriği düzenle':sentence?'Cümle ekle':'İçerik ekle')+'</h2><form id="archiveEditor"><fieldset>'+
+   (!item&&!sentence?'<label>Tür<select name="type">'+Object.entries(typeNames).map(([k,v])=>'<option value="'+k+'">'+escape(v)+'</option>').join('')+'</select></label>':'')+
+   (!item&&!cefr?'<label>Seviye<select name="level">'+levels.map(l=>'<option>'+l+'</option>').join('')+'</select></label>':'')+
+   '<label>'+(sentence?'Türkçe cümle':'Kelime veya soru')+'<textarea name="front" required></textarea></label>'+
+   '<label>'+(sentence?'İngilizce cümle':pdf?'Doğru seçenek (A–E)':'Doğru cevap / anlam')+'<textarea name="back" required></textarea></label>'+
+   (sentence?'':'<label>Açıklama<textarea name="extra"></textarea></label>'+(pdf?'':'<label>Yanlış seçenekler (her satıra bir tane)<textarea name="options"></textarea></label>'))+
+   '<div class="actions"><button type="submit" class="primary">Kaydet</button><button type="button" data-cancel>Vazgeç</button></div></fieldset><p role="status"></p></form>';
+  const form=dlg.querySelector('form'),field=form.elements;
+  for(const name of ['front','back','extra'])if(field[name])field[name].value=item?.[name]||'';
+  if(field.options)field.options.value=(item?.options||[]).join('\n');
+  if(field.level)field.level.value=set.items[0]?.level||'B1';
+  dlg.showModal();field.front.focus();
+  dlg.oncancel=e=>{if(busy)e.preventDefault()};
+  dlg.querySelector('[data-cancel]').onclick=()=>dlg.close();
+  form.onsubmit=async e=>{
+   e.preventDefault();if(busy)return;
+   const patch={front:field.front.value.trim(),back:field.back.value.trim()};
+   const status=form.querySelector('[role=status]');
+   if(!patch.front||!patch.back){status.textContent='İçerik ve doğru cevap gerekli.';return}
+   if(pdf&&!/^[A-E]$/.test(patch.back)){status.textContent='Doğru cevap A–E arasında olmalı.';return}
+   if(field.extra)patch.extra=field.extra.value.trim();
+   if(field.options)patch.options=[...new Set(field.options.value.split('\n').map(v=>v.trim()).filter(Boolean))];
+   if(!item){patch.type=field.type?.value||'word';patch.level=cefr?set.name:field.level.value}
+   busy=true;field[0].disabled=true;status.textContent='Kaydediliyor…';
+   try{
+    if(item)await changeCatalog(key,id,item,patch);else await addCatalogItem(key,id,patch);
+    dlg.close();if(host.isConnected)refresh(section?.value,item?undefined:patch.front);toast('Arşiv güncellendi.');
+   }catch(err){status.textContent=err.message}finally{busy=false;field[0].disabled=false}
+  };
  }
- function draw(){
-  const set=starterSets.find(s=>s.id===select.value);
-  const q=search.value.toLowerCase().trim(),rows=(set?set.items:sentences).filter(x=>(x.front+' '+x.back).toLowerCase().includes(q));
-  list.innerHTML=(set?'<button type="button" data-delete>Setin tamamını sil</button>':'')+'<p>'+rows.length+' içerik</p>'+rows.slice(0,limit).map((x,i)=>'<button class="archive-row" data-row="'+i+'">'+escape(x.front)+' <small>'+escape(x.back)+'</small></button>').join('')+(rows.length>limit?'<button data-more>Daha fazla göster</button>':'');
-  list.querySelectorAll('[data-row]').forEach(b=>b.onclick=()=>edit(rows[+b.dataset.row]));
-  if(set)list.querySelector('[data-delete]').onclick=()=>{if(confirm(set.name+' seti ve içindeki '+set.items.length+' içerik herkes için silinsin mi?'))void mutate(null,set.revision,null)};
-  if(list.querySelector('[data-more]'))list.querySelector('[data-more]').onclick=()=>{limit+=35;draw()};
- }
- select.onchange=search.oninput=()=>{form.replaceChildren();limit=35;draw()};draw();
+ add.onclick=()=>edit(null);
+ delSet.onclick=()=>{
+  if(confirm(set.name+' seti ve içindeki '+set.items.length+' kayıt herkes için kalıcı olarak silinsin mi?'))
+   void commit(()=>changeCatalog(set.id,null,set.revision,null),()=>{if(host.isConnected)refresh();toast('Set silindi.')});
+ };
+ return {
+  items:()=>isSentence()?sentences.filter(s=>s.level===set.name):set.items,
+  edit,
+  remove(item){
+   const key=group();
+   if(confirm('“'+item.front+'” ortak arşivden kalıcı olarak silinsin mi?'))
+    void commit(()=>changeCatalog(key,item.id,item,null),()=>{if(host.isConnected)refresh(section?.value);toast('İçerik silindi.')});
+  }
+ };
 }

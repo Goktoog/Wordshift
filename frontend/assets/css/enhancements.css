@@ -539,3 +539,9 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 @keyframes sea-shot-drop{from{transform:translate(-180%,-320%) scale(1.25);opacity:1}85%{opacity:1}to{transform:translate(0,0) scale(.65);opacity:0}}
 @keyframes sea-shot-ring{from{transform:scale(.08);opacity:0}12%{opacity:.95}to{transform:scale(1.35);opacity:0}}
 .battle-splash.quiet i{animation:none;width:45%;opacity:.65}
+
+#archiveTools{flex-wrap:wrap;align-items:end}
+#archiveTools:empty{display:none}
+#archiveTools label{margin:0}
+#archiveEditor fieldset{border:0;padding:0;margin:0;min-width:0}
+#archiveEditor [role=status]:empty{display:none}
