@@ -1,25 +1,30 @@
 import {soundEnabled,motion} from '../features/settings.js';
-import {turnSound,flagSound,reactionFallback} from '../ui/feedback.js';
+import {turnSound} from '../ui/feedback.js';
 
-const reactions={clap:['👏','Alkış'],laugh:['😂','Gülme'],cry:['😢','Ağlama'],growl:['😠','Kızgın'],flag:['🏳️','Beyaz bayrak']};
-const samples={"clap": "https://upload.wikimedia.org/wikipedia/commons/3/32/Sound_Effects_-_Applause_after_a_concert.ogg", "laugh": "https://upload.wikimedia.org/wikipedia/commons/c/c6/Laughter.ogg", "cry": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Crying_newborn_baby.ogg", "growl": "https://upload.wikimedia.org/wikipedia/commons/4/44/Dogs%27-Expectation-about-Signalers%27-Body-Size-by-Virtue-of-Their-Growls-pone.0015175.s007.ogg"};
-let currentAudio,loadTimer;
+// The existing room protocol has five reaction slots, shared by guests and members.
+const reactions={
+ clap:{label:'Çift başparmak',pose:'thumbs',sound:'yes'},
+ laugh:{label:'Gülme',pose:'laugh',sound:'laugh'},
+ cry:{label:'Ağlama',pose:'cry',sound:'cry'},
+ growl:{label:'Kızma',pose:'growl',sound:'growl'},
+ flag:{label:'Uyuklama',pose:'sleep',sound:'sleep'}
+};
+const bubbleDuration=1750;
+const samples=new Map();
+function sample(kind){
+ if(!samples.has(kind)){
+  const clip=new Audio('./assets/sounds/rex-'+reactions[kind].sound+'.mp3');
+  clip.preload='auto';clip.volume=.48;samples.set(kind,clip);
+ }
+ return samples.get(kind);
+}
 function playReaction(kind){
- clearTimeout(loadTimer);
- if(currentAudio){currentAudio.onplaying=null;currentAudio.pause();currentAudio=null}
- if(!soundEnabled)return;
- if(kind==='flag'){flagSound();return}
- try{
-  const clip=new Audio(samples[kind]+'#t=0.3,1.7');currentAudio=clip;clip.volume=.22;
-  function fallback(){
-   if(currentAudio!==clip)return;
-   currentAudio=null;clip.onplaying=null;clip.pause();clearTimeout(loadTimer);
-   reactionFallback(kind);
-  }
-  clip.onplaying=()=>{clearTimeout(loadTimer);setTimeout(()=>clip.pause(),1450)};
-  loadTimer=setTimeout(fallback,950);
-  void clip.play().catch(fallback);
- }catch{reactionFallback(kind)}
+ if(!soundEnabled||typeof Audio==='undefined')return;
+ const clip=sample(kind).cloneNode(true);
+ clip.volume=.48;
+ const stop=setTimeout(()=>clip.pause(),bubbleDuration);
+ clip.onended=()=>clearTimeout(stop);
+ void clip.play().catch(()=>clearTimeout(stop));
 }
 export function scrollQuestion(el) {
  if(!el||el.closest('[hidden]')||document.querySelector('dialog[open]'))return;
@@ -36,11 +41,44 @@ export function questionNode(host,mode,shoot=false){
  return mode==='battle'&&!shoot?(host.querySelector('[data-actual-question]')||el):el;
 }
 export function mountTurnHud(){
- const seen=new Set();let lastTurn='',nextSend=0,opened=false;
+ // Each seat can react independently. Polls and avatar refreshes must not replay a sound.
+ const displayed=[null,null];
+ let lastTurn='',nextSend=0,opened=false;
+ function showReaction(card,event,seat,t){
+  const bubble=card.querySelector('.reaction-bubble');
+  if(!bubble)return;
+  const kind=event?.kind;
+  if(!event||!Object.hasOwn(reactions,kind)){bubble.hidden=true;return}
+  const id=event.id||event.at;
+  let entry=displayed[seat-1];
+  if(entry?.id!==id){
+   const age=t-Date.parse(event.at);
+   if(!Number.isFinite(age)||Math.abs(age)>=bubbleDuration){bubble.hidden=true;return}
+   entry=displayed[seat-1]={id,start:t};
+   playReaction(kind);
+  }
+  const elapsed=Math.max(0,t-entry.start);
+  bubble.hidden=elapsed>=bubbleDuration;
+  if(bubble.hidden)return;
+  const ring=bubble.parentElement.getBoundingClientRect();
+  bubble.classList.toggle('below-avatar',ring.top<110);
+  if(bubble.dataset.event===id)return;
+  bubble.dataset.event=id;
+  bubble.setAttribute('aria-label',reactions[kind].label);
+  bubble.style.setProperty('--reaction-delay',(-elapsed)+'ms');
+  const art=document.createElement('span');
+  art.className='reaction-rex rex-'+reactions[kind].pose;
+  art.setAttribute('aria-hidden','true');
+  bubble.replaceChildren(art);
+ }
+
  function bind(host,send){
   const open=host.querySelector('[data-show-emotes]'),picker=host.querySelector('[data-emotes]');
   if(!open)return;
-  open.onclick=()=>{picker.hidden=!picker.hidden;open.setAttribute('aria-expanded',String(!picker.hidden))};
+  open.onclick=()=>{
+   picker.hidden=!picker.hidden;open.setAttribute('aria-expanded',String(!picker.hidden));
+   if(!picker.hidden&&soundEnabled&&typeof Audio!=='undefined')Object.keys(reactions).forEach(sample);
+  };
   picker.querySelectorAll('button').forEach(b=>b.onclick=async()=>{
    if(Date.now()<nextSend)return;
    nextSend=Date.now()+3000;picker.hidden=true;open.setAttribute('aria-expanded','false');
@@ -71,16 +109,13 @@ export function mountTurnHud(){
     if(token!==lastTurn){opened=true;lastTurn=token;turnSound();if(motion==='full')ring?.animate?.([{opacity:.45},{opacity:1}],{duration:280});
      scrollQuestion(questionNode(root,s.mode,s.mode==='battle'&&s.phase==='shoot'))}
    }
-   const event=s.reactions?.[seat-1],kind=event?.kind,bubble=card.querySelector('.reaction-bubble');
-   const fresh=event&&Object.hasOwn(reactions,kind)&&Math.abs(t-Date.parse(event.at))<3000;
-   if(bubble){bubble.hidden=!fresh;if(fresh){const [icon,title]=reactions[kind];if(bubble.textContent!==icon)bubble.textContent=icon;bubble.setAttribute('aria-label',title)}}
-   if(fresh&&!seen.has(event.id)){seen.add(event.id);playReaction(kind)}
+   showReaction(card,s.reactions?.[seat-1],seat,t);
   }
   const open=root.querySelector('[data-show-emotes]');if(open)open.disabled=Date.now()<nextSend;
  }
  return {bind,update};
 }
-export const pickerMarkup='<button type="button" data-show-emotes aria-label="Rakibe tepki gönder" aria-expanded="false">☺ ⁺</button><span data-emotes hidden>'+Object.entries(reactions).map(([key,[icon,text]])=>'<button type="button" data-emote="'+key+'" aria-label="'+text+'" title="'+text+'">'+icon+'</button>').join('')+'</span>';
+export const pickerMarkup='<button type="button" data-show-emotes aria-label="Rakibe tepki gönder" aria-expanded="false">☺ ⁺</button><span data-emotes hidden>'+Object.entries(reactions).map(([key,{label,pose}])=>`<button type="button" data-emote="${key}" aria-label="${label}" title="${label}"><span class="rex-choice rex-${pose}" aria-hidden="true"></span></button>`).join('')+'</span>';
 
 // Solo renderers advance at different times (especially the Runner approach).
 // Observe the visible question, without rebuilding its inputs or moving focus.

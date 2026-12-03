@@ -26,10 +26,29 @@ hud.update(host,{...state,phase:'shoot',answer:{ok:true}},now);assert.equal(scro
 let sent;hud.bind(host,async(...args)=>{sent=args;return state});
 select('[data-show-emotes]').click();assert.equal(select('[data-emotes]').hidden,false);
 await select('[data-emote="flag"]').onclick();assert.deepEqual(sent,['emote',-1,'flag']);
-const event={kind:'flag',at:new Date(now).toISOString(),id:'one'};
-hud.update(host,{...state,reactions:[event,null]},now);assert.equal(select('#whoMe .reaction-bubble').textContent,'🏳️');
-hud.update(host,{...state,reactions:[null,event]},now);assert.equal(select('#whoOpp .reaction-bubble').hidden,false);
-hud.update(host,{...state,reactions:[null,event]},now+3100);assert.equal(select('#whoOpp .reaction-bubble').hidden,true);
+const played=[];
+globalThis.Audio=class {
+ constructor(url){this.url=url}
+ cloneNode(){return new Audio(this.url)}
+ async play(){played.push(this.url)}
+ pause(){}
+};
+for(const [kind,pose,sound] of [['clap','thumbs','yes'],['laugh','laugh','laugh'],['cry','cry','cry'],['growl','growl','growl'],['flag','sleep','sleep']]){
+ assert.ok(select('[data-emote="'+kind+'"] .rex-'+pose));
+ for(const seat of [0,1]){
+  const reactions=[null,null];
+  reactions[seat]={kind,at:new Date(now).toISOString(),id:kind+seat};
+  const before=played.length;
+  hud.update(host,{...state,reactions},now);
+  const bubble=select((seat?'#whoOpp':'#whoMe')+' .reaction-bubble');
+  const art=bubble.querySelector('.rex-'+pose);
+  assert.ok(art);assert.equal(bubble.hidden,false);
+  assert.equal(played.at(-1),'./assets/sounds/rex-'+sound+'.mp3');
+  hud.update(host,{...state,reactions},now+900);
+  assert.equal(bubble.firstElementChild,art);assert.equal(played.length,before+1);
+  hud.update(host,{...state,reactions},now+1750);assert.equal(bubble.hidden,true);
+ }
+}
 const fleet=[3,2,1].map(length=>({length,cells:[],direction:0}));
 host.innerHTML=fleetTray(fleet,0,'data-ship')+placementBoard(fleet,0,'data-cell');
 const tray=select('[data-drag-ship="1"]'),cell=select('[data-cell="10"]');
