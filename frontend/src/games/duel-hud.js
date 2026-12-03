@@ -3,17 +3,17 @@ import {turnSound} from '../ui/feedback.js';
 
 // The existing room protocol has five reaction slots, shared by guests and members.
 const reactions={
- clap:{label:'Çift başparmak',pose:'thumbs',sound:'yes'},
- laugh:{label:'Gülme',pose:'laugh',sound:'laugh'},
- cry:{label:'Ağlama',pose:'cry',sound:'cry'},
- growl:{label:'Kızma',pose:'growl',sound:'growl'},
- flag:{label:'Uyuklama',pose:'sleep',sound:'sleep'}
+ clap:{label:'Çift başparmak',pose:'thumbs',sound:'rex-yes'},
+ laugh:{label:'Gülme',pose:'laugh',sound:'penguen-kahkaha'},
+ cry:{label:'Ağlama',pose:'cry',sound:'kaptan-aglama'},
+ growl:{label:'Kızma',pose:'growl',sound:'tavuk-kizma'},
+ flag:{label:'Uyuklama',pose:'sleep',sound:'baykus-uyku'}
 };
 const bubbleDuration=1750;
 const samples=new Map();
 function sample(kind){
  if(!samples.has(kind)){
-  const clip=new Audio('./assets/sounds/rex-'+reactions[kind].sound+'.mp3');
+  const clip=new Audio('./assets/sounds/'+reactions[kind].sound+'.mp3');
   clip.preload='auto';clip.volume=.48;samples.set(kind,clip);
  }
  return samples.get(kind);

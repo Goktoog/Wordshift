@@ -33,7 +33,7 @@ globalThis.Audio=class {
  async play(){played.push(this.url)}
  pause(){}
 };
-for(const [kind,pose,sound] of [['clap','thumbs','yes'],['laugh','laugh','laugh'],['cry','cry','cry'],['growl','growl','growl'],['flag','sleep','sleep']]){
+for(const [kind,pose,sound] of [['clap','thumbs','rex-yes'],['laugh','laugh','penguen-kahkaha'],['cry','cry','kaptan-aglama'],['growl','growl','tavuk-kizma'],['flag','sleep','baykus-uyku']]){
  assert.ok(select('[data-emote="'+kind+'"] .rex-'+pose));
  for(const seat of [0,1]){
   const reactions=[null,null];
@@ -43,7 +43,7 @@ for(const [kind,pose,sound] of [['clap','thumbs','yes'],['laugh','laugh','laugh'
   const bubble=select((seat?'#whoOpp':'#whoMe')+' .reaction-bubble');
   const art=bubble.querySelector('.rex-'+pose);
   assert.ok(art);assert.equal(bubble.hidden,false);
-  assert.equal(played.at(-1),'./assets/sounds/rex-'+sound+'.mp3');
+  assert.equal(played.at(-1),'./assets/sounds/'+sound+'.mp3');
   hud.update(host,{...state,reactions},now+900);
   assert.equal(bubble.firstElementChild,art);assert.equal(played.length,before+1);
   hud.update(host,{...state,reactions},now+1750);assert.equal(bubble.hidden,true);
