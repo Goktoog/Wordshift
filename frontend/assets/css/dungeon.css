@@ -113,3 +113,24 @@
 [data-motion=full] [data-mob=slime] .dg-idle{transform-origin:bottom;animation:dg-slime 1.2s ease-in-out infinite alternate}
 @keyframes dg-hover-bat{from{transform:translateY(-8%) rotate(-3deg)}to{transform:translateY(-19%) rotate(3deg)}}
 @keyframes dg-slime{to{transform:scale(1.07,.91)}}
+.dg-pack{position:absolute;right:1%;bottom:2%;width:50%;height:85%;display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:3px}
+.dg-slot{min-width:0;position:relative;isolation:isolate}.dg-slot .dg-track.side-1{right:0;bottom:19%;width:100%;height:60%;--dash:-45cqw}
+.dg-slot .dg-status.side-1{box-sizing:border-box;right:0;bottom:0;width:100%;max-width:100%;min-width:0;padding:3px 4px;text-align:center}
+.dg-slot .dg-status b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dg-slot .dg-badges{gap:3px;justify-content:center}
+.dungeon button.dg-target{position:absolute;inset:0;width:100%;height:100%;min-width:0;display:flex;align-items:flex-start;justify-content:center;padding:5px 0;color:#ffdf85;font-weight:bold;font-size:clamp(.63rem,1.6vw,.88rem);background:transparent;border:1px solid transparent;border-radius:8px;opacity:1;box-shadow:none;text-shadow:0 1px 3px #17100d}
+.dungeon .dg-slot.active button.dg-target,.dungeon button.dg-target:focus-visible{border-color:#eac47688;background:linear-gradient(0deg,#f6cf6d08,transparent 65%)}
+.dungeon button.dg-target:enabled:hover{border-color:#ffe09a}.dg-slot .dg-damage.side-1{right:30%;top:19%}
+.dg-game:has(.dg-pack) .dg-center{left:40%;width:clamp(63px,11vw,124px)}
+.dg-badge.dg-burn{color:#ffb06c}.dg-burn i::before{content:'🔥';font-style:normal}
+.dg-track:has([data-mob=dragon]){width:33%;height:65%}.dg-track.side-1:has([data-mob=dragon]){right:2%}
+.dg-fire-breath{position:absolute;z-index:2;pointer-events:none;top:52%;right:23%;width:55%;height:13%;background:radial-gradient(ellipse at 78% 48%,#fff4b7,#ffad36 44%,#e3572877 72%,transparent 80%);clip-path:polygon(100% 47%,15% 1%,25% 26%,0 16%,9% 53%,0 78%,28% 69%,19% 99%,100% 56%);transform-origin:right center}
+[data-motion=full] .dg-fire-breath{animation:dg-flame .95s ease-out both}
+@keyframes dg-flame{0%{opacity:0;scale:.05 .3}25%{opacity:1;scale:.8 .75}58%{scale:1 1.1}100%{opacity:0;scale:1 .5}}
+@media(max-width:620px){.dg-pack{width:53%;right:1%}.dg-slot .dg-status{font-size:.6rem}.dg-slot .dg-status.side-1{padding:2px}.dg-game:has(.dg-pack) .dg-center{left:39%;top:calc(var(--stage)*.28);width:62px}.dg-slot .dg-track.side-1{bottom:20%;height:57%}}
+.dg-arena.grouped{--pack-width:50cqw;--enemy-x:calc(99cqw - var(--pack-width) * var(--from-right))}
+.dg-arena.grouped .dg-shot.side-0{--flight:calc(var(--enemy-x) - 29cqw)}
+.dg-arena.grouped .dg-track.side-0{--dash:calc(var(--enemy-x) - 23cqw)}
+.dg-arena.grouped .dg-slot.active .dg-track.side-1{--dash:calc(23cqw - var(--enemy-x))}
+.dg-arena.grouped .dg-tower.rushing.side-0{--rush:calc(var(--enemy-x) - 32cqw)}
+.dungeon button.dg-target{z-index:4}
+@media(max-width:620px){.dg-arena.grouped{--pack-width:53cqw}}

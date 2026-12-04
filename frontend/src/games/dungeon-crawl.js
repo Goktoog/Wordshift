@@ -1,10 +1,10 @@
-import {card,classes,fighter,initial,kit,perm} from './dungeon-rules.js';
+import {card,classes,fighter,initial,kit,perm,nextHand} from './dungeon-rules.js';
 
 const move=(name,need,damage,extra={})=>({...card(name,'',need,damage,'strike'),...extra});
 const guard=(name,shield)=>move(name,1,0,{shield});
 const pair=(name,damage)=>move(name,2,damage,{effect:'double'});
 
-const floors=[
+const monsters=[
  {id:'bat',name:'Mağara yarasası',hp:16,color:'#cb9ff6',cards:[
   move('Kanat çarpması',1,2),move('Sessiz dalış',2,3),move('Gece ısırığı',2,2,{healing:1})]},
  {id:'goblin',name:'Goblin',hp:17,color:'#bbd667',cards:[
@@ -18,7 +18,53 @@ const floors=[
  {id:'golem',name:'Rün golemi',hp:25,color:'#f6ba6f',cards:[
   move('Taş yumruk',1,4),move('Rün zırhı',2,2,{shield:3}),move('Yer sarsıntısı',3,5)]}
 ];
-export const floorCount=floors.length;
+const dragon={id:'dragon',name:'Köz ejderhası',color:'#ff925d',cards:[
+ move('Pençe darbesi',1,4),move('Kor nefesi',2,4,{burn:2}),move('Alev seli',3,6,{burn:2})]};
+const bestiary=new Map([...monsters,dragon].map(m=>[m.id,m]));
+// Each entry has its own HP budget. Party size does not multiply enemy actions.
+const waves=[
+ [['bat',16]],
+ [['goblin',12],['bat',8]],
+ [['thief',15],['slime',10]],
+ [['goblin',8,'Goblin izci'],['goblin',11,'Goblin er'],['goblin',14,'Goblin çavuş']],
+ [['sentry',12],['golem',16],['bat',7]],
+ [['dragon',48]]
+];
+export const floorCount=waves.length;
+const cefr=['A1','A2','B1','B2','C1','C2'];
+const knowledge={
+ easy:[.83,.75,.62,.49,.37,.28],
+ normal:[.94,.92,.88,.83,.68,.55],
+ hard:[.97,.96,.94,.92,.88,.82]
+};
+export function dungeonBotChance(difficulty,level,misses=0){
+ const rank=cefr.indexOf(level);
+ const base=(knowledge[difficulty]||knowledge.normal)[rank<0?2:rank];
+ return Math.min(.98,base+Math.min(2,misses)*.045);
+}
+function spawnMob([id,hp,name],tier){
+ const source=bestiary.get(id);
+ const spec={...source,name:name||source.name,hp:hp+(id==='dragon'?6:2)*tier,crit:0,art:'crawl-'+id+'.webp',
+  cards:source.cards.map(skill=>({...skill,damage:skill.damage+(tier===2&&skill.damage>0&&skill.effect!=='double'?1:0)}))};
+ return fighter(-1,spec);
+}
+export function selectTarget(d,index){
+ const enemy=d.pack?.[index];
+ if(d.phase!=='hand'||d.turn!==0||!enemy||enemy.hp<=0)return false;
+ d.target=index;d.units[1]=enemy;return true;
+}
+export function advanceWaveTurn(d){
+ if(!d.units[0].hp||d.pack.every(m=>!m.hp)){d.phase='finished';return}
+ if(d.turn===0){
+  // Rotate independently from the player's target, skipping defeated combatants.
+  do{d.attacker=(d.attacker+1)%d.pack.length}while(d.pack[d.attacker].hp<=0);
+  d.units[1]=d.pack[d.attacker];
+ }else{
+  if(!d.pack[d.target].hp)d.target=d.pack.findIndex(m=>m.hp>0);
+  d.units[1]=d.pack[d.target];
+ }
+ nextHand(d);
+}
 const gifts=[
  move('Siper yarma',2,6,{shield:3}),move('Ay kuyrukluyıldızı',3,9),
  pair('Yaylı salvo',4),move('Rüzgâr oku',2,7),
@@ -30,14 +76,13 @@ export function offeredCard(hero){
   {...move('Yolcu mührü',2,4,{shield:3}),art:'crawl-chest.webp'};
 }
 function enterFloor(d,previous,firstCard){
- const floor=d.floor+1,template=floors[floor-1],tier={easy:0,normal:1,hard:2}[d.difficulty]??1;
+ const floor=d.floor+1,tier={easy:0,normal:1,hard:2}[d.difficulty]??1;
  const hero=fighter(previous.job,kit(previous));
  hero.hp=previous.hp;hero.spent=[...previous.spent];hero.shield=d.ward;
  const deck=kit(hero).cards.map((_,i)=>i).filter(i=>!hero.spent.includes(i));
  hero.hand=firstCard==null?perm(deck).slice(0,4):[firstCard,...perm(deck.filter(i=>i!==firstCard)).slice(0,3)];
- const monsterKit={...template,hp:template.hp+2*tier,crit:0,art:'crawl-'+template.id+'.webp',
-  cards:template.cards.map(skill=>({...skill,damage:skill.damage+(tier===2&&skill.damage>0&&skill.effect!=='double'?1:0)}))};
- Object.assign(d,initial(),{floor,units:[hero,fighter(-1,monsterKit)],phase:'hand'});
+ const pack=waves[floor-1].map(entry=>spawnMob(entry,tier));
+ Object.assign(d,initial(),{floor,pack,target:0,attacker:-1,misses:0,units:[hero,pack[0]],phase:'hand'});
 }
 export function startClimb(d,job,difficulty){
  if(d.phase!=='class'||!classes[job])return false;
@@ -46,7 +91,7 @@ export function startClimb(d,job,difficulty){
  enterFloor(d,hero);return true;
 }
 export function finishEncounter(d){
- if(d.phase!=='finished')return;
+ if(d.phase!=='finished'||d.pack.some(m=>m.hp>0))return;
  if(d.units[0].hp===0||d.floor===floorCount)return;
  if(d.floor%2===0)d.phase='merchant';
  else enterFloor(d,d.units[0]);

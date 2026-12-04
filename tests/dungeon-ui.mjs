@@ -71,7 +71,7 @@ Date.now=()=>clock;Math.random=()=>.33;
 try{
  begin('dungeon',set,'easy',false,{limit:18});
  await click('[data-job="0"]');await click('[data-confirm-job="0"]');
- const visited=new Set(),stops=[],enemySkills=new Set();let rewardPlayed=false;
+ const visited=new Set(),stops=[],enemySkills=new Set();let rewardPlayed=false,aimed=false;
  for(let frame=0;frame<400&&!q('.dg-ending');frame++){
   if(q('.dg-market')){
    const heading=q('.dg-market header small').textContent,at=Number(heading.split('.')[0]);stops.push(at);
@@ -86,7 +86,12 @@ try{
    }
    continue;
   }
-  visited.add(q('.dg-status.side-1 b').textContent);
+  visited.add(q('.dg-turn').textContent.split(' · ')[0]);
+  if(!aimed&&q('[data-target="1"]:not([disabled])')){
+   const deadline=q('.dg-clock').textContent;
+   await click('[data-target="1"]');assert.equal(q('[data-target="1"]').getAttribute('aria-pressed'),'true');
+   assert.equal(q('.dg-clock').textContent,deadline);aimed=true;
+  }
   if(q('.dg-turn').textContent.includes(' · Sen')){
    const answer=q('[data-answer-dg]');
    if(answer){
@@ -107,7 +112,7 @@ try{
   clock+=4000;advanceFrame();await Promise.resolve();
  }
  assert.match(q('.dg-ending h2')?.textContent||'',/Zindan temizlendi/);
- assert.equal(visited.size,6);assert.deepEqual(stops,[2,4]);assert.ok(rewardPlayed);assert.ok(enemySkills.size>=3);
+ assert.ok(aimed);assert.equal(visited.size,6);assert.deepEqual(stops,[2,4]);assert.ok(rewardPlayed);assert.ok(enemySkills.size>=3);
  await click('.dg-ending button');await click('[data-job="0"]');await click('[data-confirm-job="0"]');
  assert.match(q('.dg-turn').textContent,/Kat 1\/6/);assert.equal(q('[data-card="4"]'),null);
  assert.equal(q('.dg-status.side-0 progress').value,36);
