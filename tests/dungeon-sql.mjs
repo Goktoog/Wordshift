@@ -1,7 +1,7 @@
 import {PGlite} from '@electric-sql/pglite';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {classes} from '../frontend/src/games/dungeon-rules.js';
+import {classes,resolve,initial,fighter} from '../frontend/src/games/dungeon-rules.js';
 
 const db=new PGlite(), source=name=>readFileSync(new URL('../supabase/'+name,import.meta.url),'utf8');
 await db.exec(`create role anon; create role authenticated; create schema auth;
@@ -15,6 +15,8 @@ await db.exec(hudSetup.slice(hudSetup.indexOf('alter table wordshift_private.roo
 await db.exec(source('04-Amiral-Batti-Atis.sql'));
 await db.exec(source('07-Zindan-Duellosu.sql'));
 await db.exec(source('07-Zindan-Duellosu.sql'));
+await db.exec(source('08-Zindan-Sinif-Dengesi.sql'));
+await db.exec(source('08-Zindan-Sinif-Dengesi.sql'));
 const ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'];
 const words=['cat','green','pencil','cloak','challenge'].map((front,i)=>({front,back:['kedi','yeşil','kalem','pelerin','meydan okuma'][i],level:i===4?'C1':'A1'}));
 for(const [i,id] of ids.entries()){
@@ -32,29 +34,42 @@ for(const [job,klass] of classes.entries()){
   await seat(0);id=await lobby('create');const host=await room();await seat(1);await lobby('join',host.code);
   let s=await room('class',0,job);assert.equal(s.status,'placing');await seat(0);s=await room('class',s.round,job);
   const actor=s.turn-1,foe=1-actor;assert.equal(s.phase,'hand');assert.equal(new Set(s.dungeon.units[actor].hand).size,4);
-  await seat(foe);assert.equal((await room('card',s.round,card)).phase,'hand');await seat(actor);s=await room('card',s.round,card);
+  await seat(foe);assert.equal((await room('card',s.round,card)).phase,'hand');await seat(actor);
+  if(skill.effect==='overload'){
+   assert.equal((await room('card',s.round,card)).phase,'hand');
+   await db.exec('reset role');
+   await db.query("update wordshift_private.rooms set dungeon=jsonb_set(dungeon,$2::text[],$3::jsonb) where id=$1",[id,['units',String(actor),'turrets'],JSON.stringify([{hp:6,turns:2,shot:1},{hp:5,turns:3,shot:2}])]);
+   await seat(actor);
+  }
+  const before=structuredClone((await room()).dungeon);before.card=card;
+  s=await room('card',s.round,card);
   const seen=new Set();
   for(let k=0;k<skill.need;k++){
    const token=s.round,word=s.question;assert.equal(s.phase,'quiz');assert.equal(s.dungeon.queue,undefined);
    assert.ok(!seen.has(word.front));seen.add(word.front);
    await seat(foe);assert.equal((await room()).question,undefined);await seat(actor);
    const w=words.find(w=>w.front===word.front||w.back===word.front);
-   if(skill.effect==='break'){assert.ok(word.typed);assert.equal(w.level,'C1')}
+   if(skill.mode==='write'){assert.ok(word.typed);assert.equal(w.level,'C1')}
    const choice=word.options?.indexOf(w.back)??-1;
    s=await room('rune',token,choice,w.front);assert.equal(s.dungeon.reply.ok,true);
    assert.equal((await room('rune',token,choice,w.front)).scores[actor],100*(k+1));
   }
   assert.equal(s.phase,'impact');const [a,b]=[s.dungeon.units[actor],s.dungeon.units[foe]];
-  const dmg=(klass.attack+skill.power+(skill.effect==='opening'?2:0))*(s.dungeon.last.critical?2:1)*(skill.effect==='double'?2:1)+(skill.effect==='turret'?3:0);
-  assert.equal(b.hp,Math.max(0,klass.hp-dmg));assert.equal(s.dungeon.last.damage,dmg);
+  const oldRandom=Math.random;Math.random=()=>s.dungeon.last.critical?0:.999;
+  try{resolve(before,true,'')}finally{Math.random=oldRandom}
+  assert.deepEqual(s.dungeon.last,before.last);
+  for(const idx of [actor,foe]){
+   for(const field of ['hp','shield','turrets','poison','bleed'])assert.deepEqual(s.dungeon.units[idx][field],before.units[idx][field]);
+  }
   if(['freeze','curse'].includes(skill.effect))assert.equal(b[skill.effect].length,2);
   if(skill.effect==='break'){assert.equal(b.broken.length,2);assert.equal(a.broken.length,1)}
-  if(skill.effect==='turret')assert.equal(a.turret,2);
+  if(skill.effect==='turret')assert.deepEqual(a.turrets,[{hp:6,shot:1,turns:3}]);
+  if(skill.effect==='overload'){assert.equal(s.dungeon.last.damage,12);assert.equal(a.turrets.length,0)}
   if(skill.effect==='ward')assert.equal(a.shield,4);
   await expire();await seat(foe);s=await room();
   if(s.status==='active'){
    assert.equal(s.turn,foe+1);
-   const target=b.freeze[0]??b.curse[0]??b.hand.find(i=>!b.broken.includes(i));
+   const target=b.freeze[0]??b.curse[0]??b.hand.find(i=>!b.broken.includes(i)&&classes[b.job].cards[i].effect!=='overload');
    if(b.broken.length)assert.equal((await room('card',s.round,b.broken[0])).phase,'hand');
    s=await room('card',s.round,target);
    if(b.curse.length&&b.hp>2)assert.equal(s.dungeon.units[foe].hp,b.hp-2);
@@ -82,5 +97,57 @@ for(let turns=0;live.status!=='finished'&&turns<20;turns++){
  assert.equal(live.dungeon.last.success,seat===0);await expire();await anon();live=await guestRoom(0);
 }
 assert.equal(live.status,'finished');assert.equal(live.winner,1);assert.equal(live.lives[1],0);
+// Run the same multi-turn scenarios through the PvP clock and the bot combat resolver.
+await db.exec('reset role');
+async function compare(d,success=true){
+ const source=structuredClone(d),turn=d.turn,old=Math.random;
+ const answer=success?0:-1;
+ const {rows}=await db.query(`with snapshot as (
+  select jsonb_populate_record(r,jsonb_build_object('turn_no',$2::int,'lives',$3::int[],
+   'status','active','round_no',9,'phase','quiz','starts_at',now()-interval '2 seconds',
+   'deadline',now()+interval '3 seconds','deck','[{"front":"x","back":"y","options":["y"]}]'::jsonb,
+   'dungeon',$4::jsonb)) r from wordshift_private.rooms r where id=$1)
+  select (wordshift_private.dungeon_step(r,$2,'rune',9,$5,null,now())).dungeon d from snapshot`,
+  [id,turn+1,d.units.map(u=>u.hp),JSON.stringify({...d,typed:false,queue:[0],progress:0}),answer]);
+ const online=rows[0].d; Math.random=()=>online.last.critical?0:.999;
+ try{resolve(d,success,success?'':'Doğru cevap: y')}finally{Math.random=old}
+ assert.deepEqual(d.last,online.last);
+ for(const [i,u] of d.units.entries())for(const field of ['hp','shield','turrets','poison','bleed'])
+  assert.deepEqual(online.units[i][field],u[field],classes[source.units[turn].job].cards[source.card].name+' / '+field);
+ return d.last;
+}
+function fight(j,k){return {...initial(),units:[fighter(j),fighter(k)],turn:0,card:0}}
+const engineer=fight(2,0);
+engineer.card=1;await compare(engineer);engineer.turn=1;await compare(engineer,false);engineer.turn=0;
+await compare(engineer);assert.equal(engineer.units[0].turrets.length,2);
+engineer.units[0].shield=3;engineer.turn=1;engineer.card=1;engineer.units[1].freeze=[1];
+await compare(engineer);assert.deepEqual(engineer.units[0].turrets.map(t=>t.hp),[4,6]);assert.equal(engineer.units[0].shield,3);
+engineer.turn=0;engineer.card=2;await compare(engineer,false);assert.equal(engineer.units[0].turrets.length,2);
+await compare(engineer);assert.equal(engineer.last.damage,12);assert.equal(engineer.units[0].turrets.length,0);
+engineer.card=3;await compare(engineer);engineer.card=2;await compare(engineer);assert.equal(engineer.last.damage,6);
+const expiry=fight(2,4);expiry.card=1;await compare(expiry);expiry.turn=1;
+for(let i=0;i<3;i++)await compare(expiry,false);
+assert.equal(expiry.units[0].turrets.length,0);
+const bow=fight(3,4);bow.card=3;bow.units[1].shield=4;
+await compare(bow);assert.equal(bow.units[1].hp,30);bow.turn=1;await compare(bow,false);
+assert.equal(bow.last.poisonTick,3);bow.turn=0;await compare(bow);assert.equal(bow.units[1].poison,5);
+bow.turn=1;for(const n of [5,4,3,2,1]){await compare(bow,false);assert.equal(bow.last.poisonTick,n)}
+assert.equal(bow.units[1].poison,0);assert.equal(bow.units[1].shield,4);
+const health=fight(4,0);health.units[0].hp=16;await compare(health);assert.equal(health.units[0].hp,26);assert.equal(health.units[1].hp,36);
+health.card=2;await compare(health);health.turn=1;health.card=0;await compare(health);
+assert.equal(health.units[0].shield,0);assert.equal(health.units[0].bleed,2);
+health.turn=0;await compare(health,false);assert.equal(health.last.bleedTick,1);
+// Four-word sets still support a five-question chain. Old rooms retain their turret on migration.
+const short=fight(1,2);short.units[1].turret=2;delete short.units[1].turrets;
+const deck=words.slice(0,4).map(w=>({...w,options:[w.back]}));
+const result=await db.query(`with snapshot as (
+ select jsonb_populate_record(r,jsonb_build_object('turn_no',1,'lives',array[26,31],
+  'status','active','phase','hand','round_no',1,'starts_at',now()-interval '1 second',
+  'deadline',now()+interval '3 seconds','deck',$2::jsonb,'dungeon',$3::jsonb)) r
+ from wordshift_private.rooms r where id=$1)
+ select (wordshift_private.dungeon_step(r,1,'card',1,3,null,now())).dungeon d from snapshot`,[id,JSON.stringify(deck),JSON.stringify(short)]);
+const queued=result.rows[0].d;
+assert.equal(queued.queue.length,5);assert.equal(new Set(queued.queue.slice(0,4)).size,4);
+assert.deepEqual(queued.units[1].turrets,[{hp:6,turns:2,shot:1}]);
 await db.close();
 console.log('PASS Dungeon SQL: all 20 skills, both seats, word chains, hard prompts, card effects, stale actions, rematch and repeatable migration');

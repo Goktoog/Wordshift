@@ -1,42 +1,81 @@
-// The order of classes and cards is part of the room protocol.
-function card(name,icon,need,power,effect='strike'){return {name,icon,need,power,effect}}
+// Card and class indices are persisted in live rooms.
+function card(name,icon,need,damage,effect,mode='normal'){return {name,icon,need,damage,effect,mode}}
 export const classes=[
  {name:'Savaşçı',hp:36,attack:5,crit:8,color:'#e57f65',cards:[
-  card('Kılıç darbesi','⚔',1,0),card('Çifte hamle','Ⅱ',4,2,'double'),card('Demir siper','⛨',2,-2,'ward'),card('Kıran yemin','✥',1,1,'break')]},
+  card('Kılıç darbesi','⚔',1,5,'slash'),card('Çifte hamle','Ⅱ',4,7,'double'),card('Demir siper','⛨',2,0,'guard'),card('Kıran yemin','✥',1,6,'break','write')]},
  {name:'Büyücü',hp:26,attack:5,crit:15,color:'#7cbdff',cards:[
-  card('Safir küre','◉',1,0,'spark'),card('Buz mührü','❄',2,-2,'freeze'),card('Gece laneti','☾',3,-1,'curse'),card('Yıldız yağmuru','✷',4,2,'double')]},
- {name:'Mühendis',hp:31,attack:4,crit:12,color:'#e4ae70',cards:[
-  card('Perçin atışı','➤',1,1,'pierce'),card('Nöbetçi taret','⚙',3,-2,'turret'),card('Aşırı yük','ϟ',1,2,'break'),card('Bakım kiti','✚',2,-1,'heal')]},
+  card('Safir küre','◉',2,5,'spark'),card('Buz mührü','❄',2,3,'freeze'),card('Gece laneti','☾',3,4,'curse','hard'),card('Yıldız yağmuru','✷',5,7,'double')]},
+ {name:'Mühendis',hp:31,attack:4,crit:0,color:'#e4ae70',cards:[
+  card('Perçin atışı','➤',1,5,'strike'),card('Nöbetçi taret','⚙',2,0,'turret'),card('Aşırı yük','ϟ',3,0,'overload'),card('Hücum tareti','⚙',1,0,'assault','write')]},
  {name:'Okçu',hp:27,attack:4,crit:32,color:'#8dd89e',cards:[
-  card('Çevik ok','➶',1,1,'opening'),card('İkiz atış','Ⅱ',4,2,'double'),card('Avcı nişanı','◎',2,1,'precise'),card('Kırağı oku','❄',3,-1,'freeze')]},
+  card('Çevik ok','➶',1,5,'opening','easy'),card('İkiz atış','Ⅱ',4,6,'double'),card('Avcı nişanı','◎',2,5,'precise'),card('Zehir oku','☠',3,0,'poison')]},
  {name:'Şifacı',hp:30,attack:4,crit:10,color:'#f3db84',cards:[
-  card('Şafak ışığı','☀',1,1,'mend'),card('Can bağı','✚',2,-1,'heal'),card('Altın mühür','⛨',3,-1,'ward'),card('Kefaret','☾',4,0,'curse')]}
+  card('Yaşam duası','☀',3,0,'restore','hard'),card('Can bağı','✚',2,3,'heal'),card('Altın bariyer','⛨',3,3,'ward'),card('Kefaret','☾',4,4,'curse')]}
 ];
-export const effects={spark:'1 kalkan kazan.',pierce:'Vuruştan önce hedefin 2 kalkanını kır.',opening:'Hedef tam candaysa +2 temel hasar.',mend:'1 can yenile.',double:'İki kez vurur.',ward:'4 kalkan kazan.',break:'Rakibin 2 kartını ve kendi diğer kartlarından 1 tanesini bir sonraki ellerinden çıkarır. Türkçeden İngilizceye yaz.',freeze:'Rakibin sonraki elinde 2 kartın temel hasarı 1 olur.',curse:'Rakibin sonraki elinde 2 kart lanetlenir. Kullanırsa 2 can kaybeder.',turret:'Bu tur ve sonraki 2 başarılı hamlede taret 3 hasar verir.',heal:'6 can yenile.',precise:'Kritik şansına 40 puan ekler.',strike:''};
+export const effects={
+ slash:'Kılıç cana ulaşırsa 2 tur kanatır.',double:'Arka arkaya iki vuruş.',guard:'5 kalkan kazan. Gelen vuruş önce kalkanı azaltır.',
+ break:'Rakibin sonraki elinden 2, kendi sonraki elinden 1 diğer kartı kır.',
+ spark:'2 kalkan kazan.',freeze:'Rakibin sonraki elindeki 2 kartın temel vuruşu en çok 1 olur.',
+ curse:'Rakibin sonraki elinde 2 kartı lanetle. Kullanılan lanetli kart 2 can alır.',
+ strike:'',turret:'6 canlı bir taret kur. Başarılı hamlede 1 vurur. 3 rakip turu korur.',
+ assault:'5 canlı bir taret kur. Başarılı hamlede 2 vurur. 3 rakip turu korur.',
+ overload:'Tüm taretlerini patlat. Taret başına sabit 6 hasar (en çok 12).',
+ opening:'Hedef tam candaysa +2 temel hasar.',precise:'Kritik şansı %32 → %72. Kritik vuruş 2 kat hasar verir.',
+ poison:'3 zehir ekle. Hedef kendi turunun sonunda yükü kadar can kaybeder, sonra yük 1 azalır.',
+ restore:'10 can yenile.',heal:'6 can yenile.',ward:'4 kalkanlık altın bariyer kazan.'
+};
 export function perm(xs){const a=[...xs];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-export function fighter(job){return {job,hp:classes[job].hp,shield:0,turret:0,hand:perm([0,1,2,3]),freeze:[],curse:[],broken:[]}}
+export function fighter(job){return {job,hp:classes[job].hp,shield:0,turrets:[],poison:0,bleed:0,hand:perm([0,1,2,3]),freeze:[],curse:[],broken:[]}}
 export function initial(){return {units:[null,null],turn:0,phase:'class',progress:0,card:-1,deal:0,serial:0,last:null}}
-export function resolve(d,success,reason){
- const actor=d.turn,foe=1-actor,a=d.units[actor],b=d.units[foe],skill=classes[a.job].cards[d.card];
- const result={actor,success,reason,damage:0,critical:false,turret:false,card:d.card};
- const disabledNext=[];
- if(success){
-  const effect=skill.effect,bonus=effect==='opening'&&b.hp===classes[b.job].hp?2:0,base=a.freeze.includes(d.card)?1:classes[a.job].attack+skill.power+bonus;
-  const crit=!a.freeze.includes(d.card)&&Math.random()*100<classes[a.job].crit+(effect==='precise'?40:0);
-  result.critical=crit;
-  let damage=(crit?base*2:base)*(effect==='double'?2:1);
-  if(effect==='spark')a.shield=Math.min(8,a.shield+1);
-  if(effect==='pierce')b.shield=Math.max(0,b.shield-2);
-  if(effect==='mend')a.hp=Math.min(classes[a.job].hp,a.hp+1);
-  if(effect==='turret')a.turret=3;
-  if(a.turret>0){damage+=3;a.turret--;result.turret=true}
-  if(effect==='heal')a.hp=Math.min(classes[a.job].hp,a.hp+6);
-  if(effect==='ward')a.shield=Math.min(8,a.shield+4);
-  if(effect==='freeze'||effect==='curse')b[effect]=perm([0,1,2,3]).slice(0,2);
-  if(effect==='break'){b.broken=perm([0,1,2,3]).slice(0,2);disabledNext.push(perm([0,1,2,3].filter(i=>i!==d.card))[0])}
-  result.damage=Math.max(0,damage-b.shield);b.shield=Math.max(0,b.shield-damage);
-  b.hp=Math.max(0,b.hp-result.damage);
+export function canPlay(u,i){
+ const skill=classes[u.job].cards[i];
+ return !!skill&&!u.broken.includes(i)&&(skill.effect!=='overload'||u.turrets?.length>0);
+}
+function intercept(target,damage,result){
+ for(const tower of target.turrets){
+  const absorbed=Math.min(damage,tower.hp);tower.hp-=absorbed;damage-=absorbed;result.intercepted+=absorbed;
  }
+ target.turrets=target.turrets.filter(t=>t.hp>0);
+ const blocked=Math.min(target.shield,damage);target.shield-=blocked;result.blocked=blocked;
+ result.damage=Math.min(target.hp,damage-blocked);target.hp-=result.damage;
+}
+export function resolve(d,success,reason){
+ const actor=d.turn,a=d.units[actor],b=d.units[1-actor],skill=classes[a.job].cards[d.card];
+ const result={actor,card:d.card,success,reason,damage:0,blocked:0,intercepted:0,critical:false,turret:false,launched:0,healed:0,shieldGain:0,poisonTick:0,bleedTick:0};
+ let disabledNext=[];
+ if(success){
+  const {effect}=skill,frozen=a.freeze.includes(d.card);
+  let damage=skill.damage;
+  if(damage){
+   if(effect==='opening'&&b.hp===classes[b.job].hp)damage+=2;
+   result.critical=!frozen&&Math.random()*100<classes[a.job].crit+(effect==='precise'?40:0);
+   damage=(frozen?1:damage)*(result.critical?2:1)*(effect==='double'?2:1);
+  }
+  const healing=effect==='restore'?10:effect==='heal'?6:0;
+  result.healed=Math.min(healing,classes[a.job].hp-a.hp);a.hp+=result.healed;
+  const shield=effect==='guard'?5:effect==='ward'?4:effect==='spark'?2:0;
+  result.shieldGain=Math.min(shield,8-a.shield);a.shield+=result.shieldGain;
+  if(effect==='poison')b.poison+=3;
+  if(effect==='turret'||effect==='assault'){
+   if(a.turrets.length===2)a.turrets.shift();
+   a.turrets.push({hp:effect==='turret'?6:5,turns:3,shot:effect==='turret'?1:2});
+  }
+  if(effect==='overload'){
+   result.launched=a.turrets.length;damage=6*result.launched;a.turrets=[];
+  }else if(a.turrets.length){
+   result.turret=true;damage+=a.turrets.reduce((sum,t)=>sum+t.shot,0);
+  }
+  if(effect==='freeze'||effect==='curse')b[effect]=perm([0,1,2,3]).slice(0,2);
+  if(effect==='break'){b.broken=perm([0,1,2,3]).slice(0,2);disabledNext=perm([0,1,2,3].filter(i=>i!==d.card)).slice(0,1)}
+  intercept(b,damage,result);
+  if(a.job===0&&skill.damage&&result.damage)b.bleed=2;
+ }
+ if(a.hp&&b.hp){
+  result.poisonTick=Math.min(a.hp,a.poison);a.hp-=result.poisonTick;
+  result.bleedTick=Math.min(a.hp,Number(a.bleed>0));a.hp-=result.bleedTick;
+ }
+ a.poison=Math.max(0,a.poison-1);a.bleed=Math.max(0,a.bleed-1);
+ b.turrets=b.turrets.filter(t=>--t.turns>0);
  a.freeze=[];a.curse=[];a.broken=disabledNext;
  d.last=result;d.phase='impact';d.serial++;
 }

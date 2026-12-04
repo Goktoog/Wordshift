@@ -7,7 +7,8 @@ const rememberMusic='wordshift-dungeon-music';
 
 function load(name){
  if(!clips.has(name)){
-  const clip=fetch('./assets/dungeon/audio/'+name+'.mp3').then(r=>{
+  const path=name==='blast'?'./assets/sounds/hit.mp3':'./assets/dungeon/audio/'+name+'.mp3';
+  const clip=fetch(path).then(r=>{
    if(!r.ok)throw Error('Audio '+name);
    return r.arrayBuffer();
   }).then(bytes=>context.decodeAudioData(bytes)).catch(()=>{clips.delete(name);return null});
@@ -55,6 +56,7 @@ export function dungeonAudio(host){
   if(r.success){
    const actor=d.units[r.actor];const name=attacks[actor.job];void cue(name,.10);
    if(r.turret)void cue('turret',.46);
+   if(r.launched)void cue('blast',.62);
    return;
   }
   void cue('fizzle');
