@@ -75,3 +75,31 @@
 [data-motion=full] .dg-tower.rushing.slot-1::after{animation-delay:.2s}
 @keyframes dg-rush{0%{translate:0 0}30%{rotate:-7deg}72%,100%{translate:var(--rush) -8%}76%{opacity:1}100%{opacity:0}}
 @keyframes dg-burst{0%,63%{opacity:0;scale:.3}76%{opacity:1;scale:1.7}100%{opacity:0;scale:2.6}}
+.dungeon .dg-class[aria-pressed=true]{border:2px solid #ffda74;box-shadow:0 0 0 2px #443723}
+.dg-loadout{margin:12px;padding:12px;background:#1e1b20ef;border:1px solid var(--ink);border-radius:9px}
+.dungeon .dg-loadout header{position:static;display:flex;align-items:center;justify-content:space-between;height:auto;padding:0 0 12px;background:transparent}
+.dg-loadout h3{margin:0;color:var(--ink)}.dg-preview-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.dg-preview-cards .dg-card{padding:7px}.dg-preview-cards .dg-rule{display:block}
+.dg-track{width:22%;height:50%}.dg-track.side-0{left:8%}.dg-track.side-1{right:8%}
+.dg-badges{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.side-1 .dg-badges{justify-content:flex-end}
+.dg-badge{display:inline-flex;align-items:center;gap:3px;font-weight:800;font-variant-numeric:tabular-nums}
+.dg-badge i{width:1.26em;height:1.26em;background-size:contain;background-position:center;background-repeat:no-repeat}
+.dg-badge.dg-shield{color:#ffe392}.dg-shield i{background-image:url(../dungeon/shield.svg)}
+.dg-poison i{background-image:url(../dungeon/poison.svg)}.dg-bleed i{background-image:url(../dungeon/bleed.svg)}
+[data-motion=full] .dg-poison i{animation:dg-venom 1.6s ease-in-out infinite alternate}
+@keyframes dg-venom{to{transform:rotate(-8deg);filter:drop-shadow(0 0 2px #91da62)}}
+.dg-damage{position:absolute;z-index:5;top:25%;pointer-events:none;color:#ff9a88;font:bold clamp(20px,4vw,38px) Georgia,serif;text-shadow:0 2px 2px #250a0a,-1px -1px #310d0d}
+.dg-damage.side-0{left:16%}.dg-damage.side-1{right:16%}.dg-damage.absorbed{top:40%;color:#a9e5ff;font-size:clamp(16px,3vw,29px)}
+[data-motion=full] .dg-damage{animation:dg-number 1.25s ease-out both}
+@keyframes dg-number{0%{opacity:0;transform:translateY(12px) scale(.72)}18%{opacity:1;transform:scale(1.14)}70%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+.dg-ice-wall{position:absolute;bottom:20%;width:8%;height:34%;border:2px solid #b6f7ff;border-radius:30% 18% 8% 12%;background:repeating-linear-gradient(0deg,transparent 0 20%,#55a8c8 21% 23%),repeating-linear-gradient(95deg,#9be3f6eb 0 40%,#68acc8ed 42% 46%,#c7f6fff5 48% 90%);box-shadow:inset 2px 2px 5px white,0 0 8px #72d6ffb0}
+.dg-ice-wall.side-0{left:30%}.dg-ice-wall.side-1{right:30%}.dg-ice-wall b{position:absolute;bottom:-.6em;left:50%;transform:translateX(-50%);padding:0 4px;border-radius:4px;background:#102a3c;color:white;white-space:nowrap;font-size:.75rem}
+.dungeon .frost{border-color:#97ebf2;background:linear-gradient(150deg,#45788b,#182d41 75%)}.dg-shot.job-5{background:#f6fdff;box-shadow:0 0 8px #8de8ff}
+[data-motion=full] .dg-tower.rushing img{animation:dg-waddle .15s ease-in-out 4 alternate}
+@keyframes dg-waddle{to{translate:0 -7%;rotate:5deg}}
+@media(max-width:620px){.dg-preview-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.dg-track{width:25%;height:50%}.dg-guilds{grid-template-columns:repeat(3,minmax(0,1fr))}.dg-class img{height:65px}}
+.dg-tower.side-0{--step:4cqw}.dg-tower.side-1{--step:-4cqw}
+[data-motion=full] .dg-tower.deploying{animation:dg-deploy .65s ease-out both}
+[data-motion=full] .dg-tower.marching{animation:dg-patrol .85s ease-in-out}
+@keyframes dg-deploy{from{translate:calc(-2 * var(--step)) 5%;opacity:.3}35%{rotate:-3deg}65%{rotate:3deg}to{translate:0 0;opacity:1}}
+@keyframes dg-patrol{20%,55%{translate:var(--step) -4%}35%{rotate:3deg}65%{rotate:-3deg}}

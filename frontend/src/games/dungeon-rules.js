@@ -6,11 +6,13 @@ export const classes=[
  {name:'Büyücü',hp:26,attack:5,crit:15,color:'#7cbdff',cards:[
   card('Safir küre','◉',2,5,'spark'),card('Buz mührü','❄',2,3,'freeze'),card('Gece laneti','☾',3,4,'curse','hard'),card('Yıldız yağmuru','✷',5,7,'double')]},
  {name:'Mühendis',hp:31,attack:4,crit:0,color:'#e4ae70',cards:[
-  card('Perçin atışı','➤',1,5,'strike'),card('Nöbetçi taret','⚙',2,0,'turret'),card('Aşırı yük','ϟ',3,0,'overload'),card('Hücum tareti','⚙',1,0,'assault','write')]},
- {name:'Okçu',hp:27,attack:4,crit:32,color:'#8dd89e',cards:[
+  card('Perçin atışı','➤',1,5,'strike'),card('Nöbetçi taret','⚙',2,0,'turret'),card('Aşırı yük','ϟ',3,0,'overload'),card('Dişli çark','⚙',1,7,'strike','write')]},
+ {name:'Okçu',hp:27,attack:4,crit:15,color:'#8dd89e',cards:[
   card('Çevik ok','➶',1,5,'opening','easy'),card('İkiz atış','Ⅱ',4,6,'double'),card('Avcı nişanı','◎',2,5,'precise'),card('Zehir oku','☠',3,0,'poison')]},
  {name:'Şifacı',hp:30,attack:4,crit:10,color:'#f3db84',cards:[
-  card('Yaşam duası','☀',3,0,'restore','hard'),card('Can bağı','✚',2,3,'heal'),card('Altın bariyer','⛨',3,3,'ward'),card('Kefaret','☾',4,4,'curse')]}
+  card('Yaşam duası','☀',3,0,'restore','hard'),card('Gün ışını','☀',1,5,'strike','easy'),card('Altın bariyer','⛨',3,3,'ward'),card('Kefaret','☾',4,4,'hex')]},
+ {name:'Penguen',hp:29,attack:4,crit:10,color:'#84dce7',cards:[
+  card('Kartopu','●',1,4,'strike','easy'),card('Buz duvarı','▥',3,0,'wall','hard'),card('Buzda kayış','❯',2,5,'slide'),card('Kutup fırtınası','❄',4,6,'freeze')]}
 ];
 export const effects={
  slash:'Kılıç cana ulaşırsa 2 tur kanatır.',double:'Arka arkaya iki vuruş.',guard:'5 kalkan kazan. Gelen vuruş önce kalkanı azaltır.',
@@ -18,37 +20,40 @@ export const effects={
  spark:'2 kalkan kazan.',freeze:'Rakibin sonraki elindeki 2 kartın temel vuruşu en çok 1 olur.',
  curse:'Rakibin sonraki elinde 2 kartı lanetle. Kullanılan lanetli kart 2 can alır.',
  strike:'',turret:'6 canlı bir taret kur. Başarılı hamlede 1 vurur. 3 rakip turu korur.',
- assault:'5 canlı bir taret kur. Başarılı hamlede 2 vurur. 3 rakip turu korur.',
- overload:'Tüm taretlerini patlat. Taret başına sabit 6 hasar (en çok 12).',
- opening:'Hedef tam candaysa +2 temel hasar.',precise:'Kritik şansı %32 → %72. Kritik vuruş 2 kat hasar verir.',
+ wall:'Önüne 6 canlı bir buz duvarı ör. Yeniden ördüğünde duvar 6 cana döner.',
+ slide:'Buz duvarın varken +2 temel hasar.',hex:'Rakibin sonraki elinde 3 kartı lanetle. Kullanılan lanetli kart 2 can alır.',
+ overload:'Mevcut taretin rakibe yürür ve patlayarak 6 hasar verir.',
+ opening:'Hedef tam candaysa +2 temel hasar.',precise:'Bu atışın kritik şansı %50. Seçince maç boyunca elinden çıkar.',
  poison:'3 zehir ekle. Hedef kendi turunun sonunda yükü kadar can kaybeder, sonra yük 1 azalır.',
  restore:'10 can yenile.',heal:'6 can yenile.',ward:'4 kalkanlık altın bariyer kazan.'
 };
 export function perm(xs){const a=[...xs];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-export function fighter(job){return {job,hp:classes[job].hp,shield:0,turrets:[],poison:0,bleed:0,hand:perm([0,1,2,3]),freeze:[],curse:[],broken:[]}}
+export function fighter(job){return {job,hp:classes[job].hp,shield:0,wall:0,spent:[],turrets:[],poison:0,bleed:0,hand:perm([0,1,2,3]),freeze:[],curse:[],broken:[]}}
 export function initial(){return {units:[null,null],turn:0,phase:'class',progress:0,card:-1,deal:0,serial:0,last:null}}
 export function canPlay(u,i){
  const skill=classes[u.job].cards[i];
- return !!skill&&!u.broken.includes(i)&&(skill.effect!=='overload'||u.turrets?.length>0);
+ return !!skill&&!(u.spent||[]).includes(i)&&!u.broken.includes(i)&&(skill.effect!=='overload'||u.turrets?.length>0);
 }
 function intercept(target,damage,result){
  for(const tower of target.turrets){
   const absorbed=Math.min(damage,tower.hp);tower.hp-=absorbed;damage-=absorbed;result.intercepted+=absorbed;
  }
  target.turrets=target.turrets.filter(t=>t.hp>0);
+ result.wallBlocked=Math.min(target.wall||0,damage);target.wall=(target.wall||0)-result.wallBlocked;damage-=result.wallBlocked;
  const blocked=Math.min(target.shield,damage);target.shield-=blocked;result.blocked=blocked;
  result.damage=Math.min(target.hp,damage-blocked);target.hp-=result.damage;
 }
 export function resolve(d,success,reason){
  const actor=d.turn,a=d.units[actor],b=d.units[1-actor],skill=classes[a.job].cards[d.card];
- const result={actor,card:d.card,success,reason,damage:0,blocked:0,intercepted:0,critical:false,turret:false,launched:0,healed:0,shieldGain:0,poisonTick:0,bleedTick:0};
+ const result={actor,card:d.card,success,reason,damage:0,blocked:0,wallBlocked:0,intercepted:0,critical:false,turret:false,launched:0,healed:0,shieldGain:0,poisonTick:0,bleedTick:0};
  let disabledNext=[];
  if(success){
   const {effect}=skill,frozen=a.freeze.includes(d.card);
   let damage=skill.damage;
   if(damage){
+   if(effect==='slide'&&a.wall>0)damage+=2;
    if(effect==='opening'&&b.hp===classes[b.job].hp)damage+=2;
-   result.critical=!frozen&&Math.random()*100<classes[a.job].crit+(effect==='precise'?40:0);
+   result.critical=!frozen&&Math.random()*100<classes[a.job].crit+(effect==='precise'?35:0);
    damage=(frozen?1:damage)*(result.critical?2:1)*(effect==='double'?2:1);
   }
   const healing=effect==='restore'?10:effect==='heal'?6:0;
@@ -56,17 +61,18 @@ export function resolve(d,success,reason){
   const shield=effect==='guard'?5:effect==='ward'?4:effect==='spark'?2:0;
   result.shieldGain=Math.min(shield,8-a.shield);a.shield+=result.shieldGain;
   if(effect==='poison')b.poison+=3;
-  if(effect==='turret'||effect==='assault'){
-   if(a.turrets.length===2)a.turrets.shift();
-   a.turrets.push({hp:effect==='turret'?6:5,turns:3,shot:effect==='turret'?1:2});
-  }
+  if(effect==='wall')a.wall=6;
+  if(effect==='turret')a.turrets=[{hp:6,turns:3,shot:1}];
   if(effect==='overload'){
    result.launched=a.turrets.length;damage=6*result.launched;a.turrets=[];
   }else if(a.turrets.length){
    result.turret=true;damage+=a.turrets.reduce((sum,t)=>sum+t.shot,0);
   }
-  if(effect==='freeze'||effect==='curse')b[effect]=perm([0,1,2,3]).slice(0,2);
-  if(effect==='break'){b.broken=perm([0,1,2,3]).slice(0,2);disabledNext=perm([0,1,2,3].filter(i=>i!==d.card)).slice(0,1)}
+  if(['freeze','curse','hex'].includes(effect)){
+   const key=effect==='freeze'?'freeze':'curse';
+   b[key]=perm([0,1,2,3].filter(i=>!(b.spent||[]).includes(i)&&!b.broken.includes(i))).slice(0,effect==='hex'?3:2);
+  }
+  if(effect==='break'){b.broken=perm([0,1,2,3].filter(i=>!(b.spent||[]).includes(i))).slice(0,2);disabledNext=perm([0,1,2,3].filter(i=>i!==d.card)).slice(0,1)}
   intercept(b,damage,result);
   if(a.job===0&&skill.damage&&result.damage)b.bleed=2;
  }
@@ -81,5 +87,16 @@ export function resolve(d,success,reason){
 }
 export function nextHand(d){
  if(d.units.some(u=>u.hp<=0)){d.phase='finished';return}
- d.turn=1-d.turn;d.units[d.turn].hand=perm([0,1,2,3]);d.deal++;d.phase='hand';d.card=-1;d.progress=0;
+ d.turn=1-d.turn;const u=d.units[d.turn];u.hand=perm([0,1,2,3].filter(i=>!u.spent.includes(i)));d.deal++;d.phase='hand';d.card=-1;d.progress=0;
+}
+
+export function commitCard(u,i){
+ if(classes[u.job].cards[i].effect==='precise'){
+  u.spent=[i];u.hand=u.hand.filter(id=>id!==i);
+ }
+}
+export function matchesTurkish(input,back){
+ const normalize=x=>x.trim().replace(/\s+/g,' ').toLocaleLowerCase('tr');
+ const answer=normalize(input);
+ return !!answer&&[back,...back.split(/[,;/|]/)].some(x=>normalize(x)===answer);
 }

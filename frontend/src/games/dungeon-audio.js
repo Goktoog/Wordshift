@@ -2,7 +2,7 @@ import {soundEnabled} from '../features/settings.js';
 
 let context;
 const clips=new Map();
-const attacks=['steel','magic','rivet','bow','sun'];
+const attacks=['steel','magic','rivet','bow','sun','magic'];
 const rememberMusic='wordshift-dungeon-music';
 
 function load(name){
