@@ -1,5 +1,5 @@
 // Card and class indices are persisted in live rooms.
-function card(name,icon,need,damage,effect,mode='normal'){return {name,icon,need,damage,effect,mode}}
+export function card(name,icon,need,damage,effect,mode='normal'){return {name,icon,need,damage,effect,mode}}
 export const classes=[
  {name:'Savaşçı',hp:36,attack:5,crit:8,color:'#e57f65',cards:[
   card('Kılıç darbesi','⚔',1,5,'slash'),card('Çifte hamle','Ⅱ',4,7,'double'),card('Demir siper','⛨',2,0,'guard'),card('Kıran yemin','✥',1,6,'break','write')]},
@@ -28,11 +28,19 @@ export const effects={
  restore:'10 can yenile.',heal:'6 can yenile.',ward:'4 kalkanlık altın bariyer kazan.'
 };
 export function perm(xs){const a=[...xs];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-export function fighter(job){return {job,hp:classes[job].hp,shield:0,wall:0,spent:[],turrets:[],poison:0,bleed:0,hand:perm([0,1,2,3]),freeze:[],curse:[],broken:[]}}
+export const kit=u=>u.kit??classes[u.job];
+const cardIds=u=>kit(u).cards.map((_,i)=>i);
+export function dealHand(u){
+ return perm(cardIds(u).filter(i=>!u.spent.includes(i))).slice(0,4);
+}
+export function fighter(job,custom){
+ const u={job,...(custom?{kit:custom}:{}),hp:(custom??classes[job]).hp,shield:0,wall:0,spent:[],turrets:[],poison:0,bleed:0,freeze:[],curse:[],broken:[]};
+ u.hand=dealHand(u);return u;
+}
 export function initial(){return {units:[null,null],turn:0,phase:'class',progress:0,card:-1,deal:0,serial:0,last:null}}
 export function canPlay(u,i){
- const skill=classes[u.job].cards[i];
- return !!skill&&!(u.spent||[]).includes(i)&&!u.broken.includes(i)&&(skill.effect!=='overload'||u.turrets?.length>0);
+ const skill=kit(u).cards[i];
+ return !!skill&&u.hand.includes(i)&&!(u.spent||[]).includes(i)&&!u.broken.includes(i)&&(skill.effect!=='overload'||u.turrets?.length>0);
 }
 function intercept(target,damage,result){
  for(const tower of target.turrets){
@@ -44,7 +52,7 @@ function intercept(target,damage,result){
  result.damage=Math.min(target.hp,damage-blocked);target.hp-=result.damage;
 }
 export function resolve(d,success,reason){
- const actor=d.turn,a=d.units[actor],b=d.units[1-actor],skill=classes[a.job].cards[d.card];
+ const actor=d.turn,a=d.units[actor],b=d.units[1-actor],skill=kit(a).cards[d.card];
  const result={actor,card:d.card,success,reason,damage:0,blocked:0,wallBlocked:0,intercepted:0,critical:false,turret:false,launched:0,healed:0,shieldGain:0,poisonTick:0,bleedTick:0};
  let disabledNext=[];
  if(success){
@@ -52,13 +60,14 @@ export function resolve(d,success,reason){
   let damage=skill.damage;
   if(damage){
    if(effect==='slide'&&a.wall>0)damage+=2;
-   if(effect==='opening'&&b.hp===classes[b.job].hp)damage+=2;
-   result.critical=!frozen&&Math.random()*100<classes[a.job].crit+(effect==='precise'?35:0);
+   if(effect==='opening'&&b.hp===kit(b).hp)damage+=2;
+   result.critical=!frozen&&Math.random()*100<kit(a).crit+(effect==='precise'?35:0);
    damage=(frozen?1:damage)*(result.critical?2:1)*(effect==='double'?2:1);
   }
-  const healing=effect==='restore'?10:effect==='heal'?6:0;
-  result.healed=Math.min(healing,classes[a.job].hp-a.hp);a.hp+=result.healed;
-  const shield=effect==='guard'?5:effect==='ward'?4:effect==='spark'?2:0;
+  if(a.job<0&&damage&&!frozen)damage=Math.min(6,damage+Number(!!d.hardMobWord));
+  const healing=skill.healing??(effect==='restore'?10:effect==='heal'?6:0);
+  result.healed=Math.min(healing,kit(a).hp-a.hp);a.hp+=result.healed;
+  const shield=skill.shield??(effect==='guard'?5:effect==='ward'?4:effect==='spark'?2:0);
   result.shieldGain=Math.min(shield,8-a.shield);a.shield+=result.shieldGain;
   if(effect==='poison')b.poison+=3;
   if(effect==='wall')a.wall=6;
@@ -70,9 +79,9 @@ export function resolve(d,success,reason){
   }
   if(['freeze','curse','hex'].includes(effect)){
    const key=effect==='freeze'?'freeze':'curse';
-   b[key]=perm([0,1,2,3].filter(i=>!(b.spent||[]).includes(i)&&!b.broken.includes(i))).slice(0,effect==='hex'?3:2);
+   b[key]=perm(cardIds(b).filter(i=>!(b.spent||[]).includes(i)&&!b.broken.includes(i))).slice(0,effect==='hex'?3:2);
   }
-  if(effect==='break'){b.broken=perm([0,1,2,3].filter(i=>!(b.spent||[]).includes(i))).slice(0,2);disabledNext=perm([0,1,2,3].filter(i=>i!==d.card)).slice(0,1)}
+  if(effect==='break'){b.broken=perm(cardIds(b).filter(i=>!(b.spent||[]).includes(i))).slice(0,2);disabledNext=perm(cardIds(a).filter(i=>i!==d.card)).slice(0,1)}
   intercept(b,damage,result);
   if(a.job===0&&skill.damage&&result.damage)b.bleed=2;
  }
@@ -87,11 +96,11 @@ export function resolve(d,success,reason){
 }
 export function nextHand(d){
  if(d.units.some(u=>u.hp<=0)){d.phase='finished';return}
- d.turn=1-d.turn;const u=d.units[d.turn];u.hand=perm([0,1,2,3].filter(i=>!u.spent.includes(i)));d.deal++;d.phase='hand';d.card=-1;d.progress=0;
+ d.turn=1-d.turn;const u=d.units[d.turn];u.hand=dealHand(u);d.deal++;d.phase='hand';d.card=-1;d.progress=0;
 }
 
 export function commitCard(u,i){
- if(classes[u.job].cards[i].effect==='precise'){
+ if(kit(u).cards[i].effect==='precise'){
   u.spent=[i];u.hand=u.hand.filter(id=>id!==i);
  }
 }

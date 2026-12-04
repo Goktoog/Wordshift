@@ -23,6 +23,8 @@ await click('[data-job="0"]');
 assert.match(q('.dg-loadout').textContent,/Kılıç darbesi/);
 await click('[data-confirm-job="0"]');
 assert.equal(document.querySelectorAll('[data-card]').length,4);
+assert.match(q('.dg-turn').textContent,/Kat 1\/6/);
+assert.match(q('.dg-status.side-1').textContent,/Mağara yarasası/);
 const fighter=q('.dg-idle');await click('[data-card="1"]');
 const seen=new Set();
 for(let step=0;step<4;step++){
@@ -34,7 +36,7 @@ for(let step=0;step<4;step++){
 }
 assert.ok(q('.dg-track.melee.double'));assert.match(q('.dg-message').textContent,/14 hasar/);
 assert.equal(user.stats.correct,4);assert.equal(user.xp,40);
-assert.equal(q('.dg-status.side-1 progress').value,12);
+assert.equal(q('.dg-status.side-1 progress').value,2);
 await new Promise(r=>setTimeout(r,1550));assert.match(q('.dg-message').textContent,/Rakibin sırası/);
 assert.ok([...document.querySelectorAll('[data-card]')].every(b=>b.disabled));
 state.setPage('home');Math.random=prevRandom;
@@ -61,5 +63,56 @@ assert.equal(stage.querySelector('.dg-damage.side-1.absorbed').textContent,'−4
 d.phase='impact';d.turn=1;d.last={actor:1,success:false,reason:'Yanlış cevap.'};d.reply={back:'GİZLİ'};paint();
 assert.ok(!stage.textContent.includes('GİZLİ'));
 scene.stop();
+// Exercise the complete expedition through the same set, controls and timer used by players.
+const realInterval=globalThis.setInterval,realNow=Date.now;
+let advanceFrame,clock=realNow();
+globalThis.setInterval=(fn,ms,...args)=>{if(ms===150){advanceFrame=fn;return 0}return realInterval(fn,ms,...args)};
+Date.now=()=>clock;Math.random=()=>.33;
+try{
+ begin('dungeon',set,'easy',false,{limit:18});
+ await click('[data-job="0"]');await click('[data-confirm-job="0"]');
+ const visited=new Set(),stops=[],enemySkills=new Set();let rewardPlayed=false;
+ for(let frame=0;frame<400&&!q('.dg-ending');frame++){
+  if(q('.dg-market')){
+   const heading=q('.dg-market header small').textContent,at=Number(heading.split('.')[0]);stops.push(at);
+   if(at===2){
+    assert.match(q('[data-gift="card"]').textContent,/Siper yarma/);
+    const carried=q('.dg-status.side-0 progress').value;
+    await click('[data-gift="card"]');assert.equal(q('.dg-status.side-0 progress').value,carried);
+    assert.equal(q('[data-card="4"]').disabled,false);await click('[data-card="4"]');rewardPlayed=true;
+   }else{
+    assert.equal(at,4);await click('[data-gift="ward"]');
+    assert.equal(q('.dg-status.side-0 .dg-shield').textContent,'2');
+   }
+   continue;
+  }
+  visited.add(q('.dg-status.side-1 b').textContent);
+  if(q('.dg-turn').textContent.includes(' · Sen')){
+   const answer=q('[data-answer-dg]');
+   if(answer){
+    const back=state.session.pool.find(w=>w.front===q('.dg-prompt h3').textContent).back;
+    const choice=[...document.querySelectorAll('[data-answer-dg]')].find(b=>b.textContent===back);
+    await click('[data-answer-dg="'+choice.dataset.answerDg+'"]');continue;
+   }
+   const cards=[...document.querySelectorAll('[data-card]:not([disabled])')];
+   if(cards.length){
+    const next=[1,4,0,3,2].find(i=>cards.some(b=>Number(b.dataset.card)===i));
+    await click('[data-card="'+next+'"]');continue;
+   }
+   if(q('.dg-prompt form')){
+    const back=state.session.pool.find(w=>w.front===q('.dg-prompt h3').textContent).back;
+    q('.dg-prompt input').value=back;q('.dg-prompt form').requestSubmit();await Promise.resolve();continue;
+   }
+  }else if(q('.dg-played strong'))enemySkills.add(q('.dg-played strong').textContent);
+  clock+=4000;advanceFrame();await Promise.resolve();
+ }
+ assert.match(q('.dg-ending h2')?.textContent||'',/Zindan temizlendi/);
+ assert.equal(visited.size,6);assert.deepEqual(stops,[2,4]);assert.ok(rewardPlayed);assert.ok(enemySkills.size>=3);
+ await click('.dg-ending button');await click('[data-job="0"]');await click('[data-confirm-job="0"]');
+ assert.match(q('.dg-turn').textContent,/Kat 1\/6/);assert.equal(q('[data-card="4"]'),null);
+ assert.equal(q('.dg-status.side-0 progress').value,36);
+ state.setPage('home');advanceFrame();
+}finally{Date.now=realNow;Math.random=prevRandom;globalThis.setInterval=realInterval}
+
 await win.happyDOM.abort();
 console.log('PASS dungeon through a starter set: six classes, cards, unique prompts, guest progress, animation state, HP and bot handoff');

@@ -54,7 +54,7 @@ export function dungeonAudio(host){
  return {sync,cue,impact(d){
   const r=d.last;
   if(r.success){
-   const actor=d.units[r.actor];const name=attacks[actor.job];void cue(name,.10);
+   const actor=d.units[r.actor];const name=attacks[actor.job]||'steel';void cue(name,.10);
    if(r.turret)void cue('turret',.46);
    if(r.launched)void cue('blast',.62);
    return;

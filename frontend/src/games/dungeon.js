@@ -1,5 +1,6 @@
+import {floorCount,offeredCard,startClimb,finishEncounter,takeGift} from './dungeon-crawl.js';
 import {dungeonAudio} from './dungeon-audio.js';
-import {classes,effects,initial,fighter,perm,canPlay,commitCard,matchesTurkish,resolve,nextHand} from './dungeon-rules.js';
+import {classes,effects,initial,kit,perm,canPlay,commitCard,matchesTurkish,resolve,nextHand} from './dungeon-rules.js';
 import {escape as h} from '../core/utils.js';
 import {session,user,page,current} from '../core/state.js';
 import {record,topStudy,exitBind,begin} from '../features/session.js';
@@ -10,33 +11,35 @@ const unitArt=(job,attack=false)=>job===5?media+'penguin-'+(attack?'throw':'idle
 const levelRank=w=>['A1','A2','B1','B2','C1','C2'].indexOf(w.level);
 const skillText=(job,c)=>[
  c.damage?c.damage+(c.effect==='double'?' × 2':'')+' hasar.':'',effects[c.effect],
+ c.shield?c.shield+' kalkan kazan.':'',c.healing?c.healing+' can yenile.':'',
+ job<0&&c.damage?'C1/C2 kelimesiyle +1, toplam en çok 6 hasar.':'',
  job===0&&c.damage&&c.effect!=='slash'?'Cana ulaşırsa 2 tur kanatır.':'',
  c.effect==='turret'?'Vuruşu önce taret karşılar. Tekrar kurarsan mevcut taret yenilenir.':''
 ].filter(Boolean).join(' ');
-function classMenu(selected){
+function classMenu(selected,solo=false){
  const guilds=classes.map((c,i)=>`<button type="button" class="dg-class" style="--ink:${c.color}" data-job="${i}" aria-pressed="${selected===i}"><img src="${unitArt(i)}" alt=""><strong>${c.name}</strong><small>♥ ${c.hp} · ${c.crit?'Kritik %'+c.crit+' (×2)':'Sabit hasar'}</small></button>`).join('');
  const c=classes[selected];
  const preview=c?`<section class="dg-loadout" style="--ink:${c.color}"><header><h3>${c.name}</h3><button type="button" class="primary" data-confirm-job="${selected}">Seçimi onayla</button></header><div class="dg-preview-cards">${c.cards.map((_,i)=>`<article class="dg-card ${frameNames[selected]}">${cardFace(selected,i)}</article>`).join('')}</div></section>`:'';
- return '<div class="dg-intro"><h2>Kahramanını seç</h2><p>Kartlarını incelemek için bir kahramana dokun.</p></div><div class="dg-guilds">'+guilds+'</div>'+preview;
+ return '<div class="dg-intro"><h2>Kahramanını seç</h2><p>'+(solo?'Altı kat boyunca canını koru. Tüccar 2. ve 4. katın sonunda bekliyor.':'Kartlarını incelemek için bir kahramana dokun.')+'</p></div><div class="dg-guilds">'+guilds+'</div>'+preview;
 }
 function towerSprite(t,seat,index,launch=false){
  return `<div class="dg-tower side-${seat} slot-${index}${launch?' rushing':''}"><img src="${media+(launch?'unit-11.webp':'unit-10.webp')}" alt="Taret">${launch?'':`<small title="Can ve kalan rakip turu">♥ ${t.hp} · ${t.turns} tur</small>`}</div>`;
 }
 function sprite(u,seat,name){
- const c=classes[u.job];
+ const c=kit(u);
  const badge=(key,label,value)=>value?`<span class="dg-badge dg-${key}" role="img" aria-label="${label} ${value}" title="${label} · ${value}"><i aria-hidden="true"></i>${value}</span>`:'';
- return `<div class="dg-status side-${seat}" style="--ink:${c.color}"><b>${h(name)} · ${c.name}</b><div class="dg-badges"><span>♥ ${u.hp}/${c.hp}</span>${badge('shield','Kalkan',u.shield)}${badge('poison','Zehir',u.poison)}${badge('bleed','Kanama',u.bleed)}</div><progress max="${c.hp}" value="${u.hp}"></progress></div>
+ return `<div class="dg-status side-${seat}" style="--ink:${c.color}"><b>${u.job<0?c.name:h(name)+' · '+c.name}</b><div class="dg-badges"><span>♥ ${u.hp}/${c.hp}</span>${badge('shield','Kalkan',u.shield)}${badge('poison','Zehir',u.poison)}${badge('bleed','Kanama',u.bleed)}</div><progress max="${c.hp}" value="${u.hp}"></progress></div>
  ${u.wall?`<div class="dg-ice-wall side-${seat}" aria-label="Buz duvarı · ${u.wall} can"><b>♥ ${u.wall}</b></div>`:''}
- <div class="dg-track side-${seat}${u.job===4&&u.shield?' barrier':''}"><div class="dg-fighter" data-unit="${u.job}"><img class="dg-idle" src="${unitArt(u.job)}" alt="${c.name}"><img class="dg-hit" src="${unitArt(u.job,true)}" alt=""></div></div>
+ <div class="dg-track side-${seat}${u.job===4&&u.shield?' barrier':''}"><div class="dg-fighter" ${c.id?'data-mob="'+c.id+'"':''} data-unit="${u.job}"><img class="dg-idle" src="${c.art?media+c.art:unitArt(u.job)}" alt="${c.name}"><img class="dg-hit" src="${c.art?media+c.art:unitArt(u.job,true)}" alt=""></div></div>
  ${(u.turrets||[]).map((t,i)=>towerSprite(t,seat,i)).join('')}`;
 }
 function resultText(r,d,me){
  if(!r)return '';
  const reason=r.actor!==me&&r.reason?.startsWith('Doğru cevap:')?'Yanlış cevap.':r.reason;
- const parts=[r.success?classes[d.units[r.actor].job].cards[r.card].name:reason||'Beceri boşa çıktı.'];
+ const parts=[r.success?kit(d.units[r.actor]).cards[r.card].name:reason||'Beceri boşa çıktı.'];
  if(!r.success&&r.reason==='Yanlış cevap.'&&r.actor===me&&d.reply?.back)parts.push('Doğru cevap: '+d.reply.back);
  if(r.success){
-  const effect=classes[d.units[r.actor].job].cards[r.card].effect;
+  const effect=kit(d.units[r.actor]).cards[r.card].effect;
   const detail={freeze:'İki kart dondu',curse:'İki kart lanetlendi',break:'Kartlar kırıldı',poison:'+3 zehir',turret:'Nöbetçi kuruldu',hex:'Üç karta kadar lanetlendi',wall:'Buz duvarı örüldü'};
   if(detail[effect])parts.push(detail[effect]);
  }
@@ -53,20 +56,29 @@ function resultText(r,d,me){
  return parts.join(' · ');
 }
 const frameNames=['iron','crystal','brass','leaf','sun','frost'];
-function cardFace(job,i,mark=''){
- const c=classes[job],k=c.cards[i],cost=k.need+({write:' zor kelime · Türkçesini yaz',hard:' zor kelime',easy:' kolay kelime'}[k.mode]||' kelime');
+function cardFace(job,i,mark='',c=classes[job]){
+ const k=c.cards[i],art=k.art||c.art||'card-'+job+'-'+i+'.webp',cost=k.need+({write:' zor kelime · Türkçesini yaz',hard:' zor kelime',easy:' kolay kelime'}[k.mode]||' kelime');
  return `<span class="dg-cost" aria-label="${k.need} kelime">${k.need}</span><strong>${k.name}</strong>
- <img class="dg-illustration" src="${media}card-${job}-${i}.webp" alt="">
+ <img class="dg-illustration" src="${media+art}" alt="">
  <small>${cost}</small>
  <span class="dg-rule">${skillText(job,k)}</span>${mark?'<b>'+mark+'</b>':''}`;
 }
 function hand(d,me){
- const u=d.units[me],c=classes[u.job],mine=d.turn===me,ids=u.hand.filter(i=>!u.broken.includes(i)&&!u.spent?.includes(i));
+ const u=d.units[me],c=kit(u),mine=d.turn===me,ids=u.hand.filter(i=>!u.broken.includes(i)&&!u.spent?.includes(i));
  return ids.map((i,n)=>{
   const pos=n-(ids.length-1)/2;
   const mark=!canPlay(u,i)?'Önce taret kur':u.freeze.includes(i)?'❄ Temel vuruş en çok 1':u.curse.includes(i)?'☾ Lanet · kullanınca −2 can':'';
-  return `<button class="dg-card ${frameNames[u.job]}" style="--ink:${c.color};--n:${n};--tilt:${pos*5}deg;--drop:${pos*pos*5}px" data-card="${i}" ${!mine||d.phase!=='hand'?'disabled':''}>${cardFace(u.job,i,mark)}</button>`;
+  return `<button class="dg-card ${frameNames[u.job]}" style="--ink:${c.color};--n:${n};--tilt:${pos*5}deg;--drop:${pos*pos*5}px" data-card="${i}" ${!mine||d.phase!=='hand'?'disabled':''}>${cardFace(u.job,i,mark,c)}</button>`;
  }).join('');
+}
+function merchant(d){
+ const hero=d.units[0],c=kit(hero),gift=offeredCard(hero),missing=c.hp-hero.hp;
+ return `<section class="dg-market"><header><img src="${media}crawl-merchant.webp" alt=""><div><small>${d.floor}. kat temizlendi · ♥ ${hero.hp}/${c.hp}</small><h2>Gezgin tüccar</h2><p>Birini seç ve ${d.floor+1}. kata geç.</p></div></header>
+ <div class="dg-offers">
+ <button type="button" data-gift="card"><img src="${media+gift.art}" alt=""><strong>${gift.name}</strong><span>Yeni kart · ${gift.need} kelime</span><small>${skillText(hero.job,gift)} İlk eline gelir.</small></button>
+ <button type="button" data-gift="heal" ${missing?'':'disabled'}><span class="dg-offer-icon potion" aria-hidden="true">♥</span><strong>Şifa iksiri</strong><span>${missing?'+'+missing+' can':'Canın dolu'}</span><small>Canını ${c.hp} puana tamamlar.</small></button>
+ <button type="button" data-gift="ward"><span class="dg-offer-icon charm" aria-hidden="true">⛨</span><strong>Nöbetçi tılsımı</strong><span>Kat başına +2 kalkan</span><small>Kalan her savaşa ${d.ward+2} kalkanla başlarsın.</small></button>
+ </div></section>`;
 }
 // Both transports use the same presentation. HUD polling must not restart an attack or clear typed text.
 export function mountDungeon(host,act){
@@ -74,7 +86,7 @@ export function mountDungeon(host,act){
  const audio=dungeonAudio(host);
  const q=s=>host.querySelector(s);
  let old='',handKey='',arenaKey='',pending=false,latest,stopped=false,selected=-1,previousHP=null;
- const buttons='[data-job],[data-confirm-job],[data-card],[data-answer-dg]';
+ const buttons='[data-job],[data-confirm-job],[data-gift],[data-card],[data-answer-dg]';
  async function send(type,value,extra){
   if(pending||stopped)return;
   pending=true;
@@ -83,30 +95,36 @@ export function mountDungeon(host,act){
  host.onclick=e=>{const b=e.target.closest(buttons);if(!b||!host.contains(b)||b.disabled)return;
   if(b.hasAttribute('data-job')){
    if(pending)return;
-   selected=Number(b.dataset.job);q('.dg-select').innerHTML=classMenu(selected);
+   selected=Number(b.dataset.job);q('.dg-select').innerHTML=classMenu(selected,latest.solo);
    q('[data-job="'+selected+'"]').focus({preventScroll:true});
    q('.dg-loadout')?.scrollIntoView?.({block:'nearest'});
   }else if(b.hasAttribute('data-confirm-job'))void send('class',selected);
+  else if(b.hasAttribute('data-gift'))void send('gift',b.dataset.gift);
   else if(b.hasAttribute('data-card'))void send('card',+b.dataset.card);
   else void send('rune',+b.dataset.answerDg);
  };
  function update(v){
   if(stopped||!v?.dungeon)return;
-  const d=v.dungeon,me=v.me-1;latest={token:v.round};
+  const d=v.dungeon,me=v.me-1;latest={token:v.round,solo:!!v.solo};
   const seconds=Math.max(0,Math.ceil((Date.parse(v.deadline)-(v.now??Date.now()))/1000));
-  q('.dg-clock').textContent=Number.isFinite(seconds)&&!['finished','impact'].includes(d.phase)?seconds+' sn':'';
+  q('.dg-clock').textContent=Number.isFinite(seconds)&&!['finished','impact','merchant'].includes(d.phase)?seconds+' sn':'';
   void audio.sync();
   const key=v.round+':'+d.phase+':'+d.units.map(u=>u?.job??'-').join();
   if(key===old)return;old=key;
   const select=q('.dg-select'),game=q('.dg-game');
-  select.hidden=d.phase!=='class';game.hidden=!select.hidden;
+  select.hidden=!['class','merchant'].includes(d.phase);game.hidden=!select.hidden;
+  if(d.phase==='merchant'){
+   q('.dg-turn').textContent='Zindan seferi · Tüccar';select.innerHTML=merchant(d);return;
+  }
   if(d.phase==='class'){
    q('.dg-turn').textContent='Zindan Düellosu';
-   select.innerHTML=d.units[me]?'<h2>'+classes[d.units[me].job].name+' hazır</h2><p>Rakibin sınıf seçimi bekleniyor…</p>':classMenu(selected);return;
+   select.innerHTML=d.units[me]?'<h2>'+classes[d.units[me].job].name+' hazır</h2><p>Rakibin sınıf seçimi bekleniyor…</p>':classMenu(selected,latest.solo);return;
   }
+  if(select.childElementCount)select.replaceChildren();
   if(!d.units.every(Boolean))return;
   const arena=q('.dg-arena');
-  const poseKey=JSON.stringify([d.units.map(u=>[u.job,u.hp,u.shield,u.turrets,u.poison,u.bleed,u.wall]),d.phase==='impact'?d.serial:null]);
+  if(d.floor)arena.dataset.depth=String(Math.ceil(d.floor/2));
+  const poseKey=JSON.stringify([d.floor,d.units.map(u=>[u.job,u.hp,u.shield,u.turrets,u.poison,u.bleed,u.wall]),d.phase==='impact'?d.serial:null]);
   if(arenaKey!==poseKey){arenaKey=poseKey;arena.innerHTML=sprite(d.units[me],0,v.names[me])+sprite(d.units[1-me],1,v.names[1-me])}
   function floatDamage(seat,amount,kind='hp'){
    if(!amount)return;
@@ -122,10 +140,10 @@ export function mountDungeon(host,act){
    d.units.forEach((u,i)=>floatDamage(i,Math.max(0,previousHP[i]-u.hp)));
   }
   previousHP=d.units.map(u=>u.hp);
-  const activeJob=d.units[d.turn].job,activeCard=d.card;
-  q('.dg-turn').textContent='Tur '+(d.deal+1)+' · '+(d.turn===me?'Sen':v.names[d.turn]);
+  const acting=d.units[d.turn],activeJob=acting.job,activeKit=kit(acting),activeCard=d.card;
+  q('.dg-turn').textContent=(d.floor?'Kat '+d.floor+'/'+floorCount+' · ':'')+'Tur '+(d.deal+1)+' · '+(d.turn===me?'Sen':v.names[d.turn]);
   const center=q('.dg-center');
-  center.innerHTML=activeCard>=0&&['quiz','impact'].includes(d.phase)?`<div class="dg-played ${frameNames[activeJob]}" style="--ink:${classes[activeJob].color}">${cardFace(activeJob,activeCard)}</div>`:'';
+  center.innerHTML=activeCard>=0&&['quiz','impact'].includes(d.phase)?`<div class="dg-played ${frameNames[activeJob]||'creature'}" style="--ink:${activeKit.color}">${cardFace(activeJob,activeCard,'',activeKit)}</div>`:'';
   if(d.phase==='quiz'&&d.progress===0)void audio.cue('play');
   if(d.phase==='impact'&&d.last){
    audio.impact(d);
@@ -135,22 +153,22 @@ export function mountDungeon(host,act){
   if(d.phase==='impact'&&d.last?.success){
    const side=d.last.actor===me?0:1,actor=arena.querySelector('.dg-track.side-'+side);
    const job=d.units[d.last.actor].job;
-   const skill=classes[job].cards[d.last.card];
-   actor.classList.add('attacking','job-'+job,(job===0&&skill.damage||skill.effect==='slide')?'melee':'ranged');
-   const effect=classes[job].cards[d.last.card].effect;
-   if(effect==='double'){actor.classList.add('double');void audio.cue(['steel','magic','rivet','bow','sun'][job],.55)}
+   const skill=kit(d.units[d.last.actor]).cards[d.last.card];
+   actor.classList.add('attacking','job-'+job,(job<=0&&skill.damage||skill.effect==='slide')?'melee':'ranged');
+   const effect=skill.effect;
+   if(effect==='double'){actor.classList.add('double');void audio.cue(['steel','magic','rivet','bow','sun','magic'][job]||'steel',.55)}
    if(['heal','restore'].includes(effect))actor.classList.add('heal');
    if(['guard','ward'].includes(effect))actor.classList.add('ward');
    if(d.last.damage)arena.querySelector('.dg-track.side-'+(1-side)).classList.add('wounded');
-   if(job!==0&&effect!=='slide'&&(skill.damage||effect==='poison'))arena.insertAdjacentHTML('beforeend',`<i aria-hidden="true" class="dg-shot side-${side} job-${job} ${effect}"></i>`);
-   if(effect==='double'&&job!==0)arena.insertAdjacentHTML('beforeend',`<i aria-hidden="true" class="dg-shot second side-${side} job-${job}"></i>`);
+   if(job>0&&effect!=='slide'&&(skill.damage||effect==='poison'))arena.insertAdjacentHTML('beforeend',`<i aria-hidden="true" class="dg-shot side-${side} job-${job} ${effect}"></i>`);
+   if(effect==='double'&&job>0)arena.insertAdjacentHTML('beforeend',`<i aria-hidden="true" class="dg-shot second side-${side} job-${job}"></i>`);
    for(let i=0;i<(d.last.launched||0);i++)arena.insertAdjacentHTML('beforeend',towerSprite(null,side,i,true));
    if(d.last.turret)for(const t of arena.querySelectorAll('.dg-tower.side-'+side)){
     t.firstElementChild.src=media+'unit-11.webp';t.classList.add(effect==='turret'?'deploying':'marching','firing');
     arena.insertAdjacentHTML('beforeend','<i class="dg-shot bolt side-'+side+'"></i>');
    }
   }
-  const mine=d.turn===me,active=classes[d.units[d.turn].job].cards[d.card];
+  const mine=d.turn===me,active=activeKit.cards[d.card];
   const message=q('.dg-message');
   message.textContent=d.phase==='impact'?resultText(d.last,d,me):(mine?'Sıra sende':'Rakibin sırası')+(d.phase==='quiz'?' · '+active.name+' · '+(d.progress+1)+'/'+active.need:d.phase==='hand'?' · Kart seçimi':'');
   const prompt=q('.dg-prompt');prompt.replaceChildren();
@@ -159,7 +177,7 @@ export function mountDungeon(host,act){
    prompt.innerHTML='<h3>'+h(word.front)+'</h3>'+(word.typed?'<form><input maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-label="Türkçe karşılığı" placeholder="Türkçe karşılığını yaz"><button class="primary">Yanıtla</button></form>':'<div class="choices">'+word.options.map((x,i)=>'<button data-answer-dg="'+i+'">'+h(x)+'</button>').join('')+'</div>');
    if(word.typed){const form=prompt.querySelector('form');form.onsubmit=e=>{e.preventDefault();void send('rune',-1,form.querySelector('input').value.trim())};form.querySelector('input').focus()}
   }
-  const hk=[me,Math.floor((d.deal+Number(mine))/2),d.units[me].job,d.units[me].broken,d.units[me].spent,d.units[me].freeze,d.units[me].curse,d.units[me].turrets?.length].join('/');
+  const hk=[me,d.floor,d.units[me].hand,Math.floor((d.deal+Number(mine))/2),d.units[me].job,d.units[me].broken,d.units[me].spent,d.units[me].freeze,d.units[me].curse,d.units[me].turrets?.length].join('/');
   const cards=q('.dg-hand');if(hk!==handKey){handKey=hk;cards.innerHTML=hand(d,me);void audio.cue('deal')}
   for(const b of cards.children)b.disabled=!mine||d.phase!=='hand'||!canPlay(d.units[me],Number(b.dataset.card));
  }
@@ -174,18 +192,26 @@ export function dungeonSolo(){
  let turnPool=[],word,question,deadline=0,round=0,botAt=0;
  const scene=mountDungeon(panel,act);
  function setupWord(){
-  word=turnPool[d.progress%turnPool.length];const typed=classes[d.units[d.turn].job].cards[d.card].mode==='write';
+  word=turnPool[d.progress%turnPool.length];const typed=kit(d.units[d.turn]).cards[d.card].mode==='write';
   question=typed?{front:word.front,typed:true}:{front:word.front,options:perm([word.back,...perm([...new Set(pool.map(x=>x.back))].filter(x=>x!==word.back)).slice(0,3)])};
   if(!typed&&question.options.length===1)question={front:word.front,typed:true};
  }
  function act(action,value,extra){
-  if(d.phase==='class'&&action==='class'){d.units=[fighter(value),fighter(Math.floor(Math.random()*classes.length))];d.turn=Math.floor(Math.random()*2);d.phase='hand'}
-  else if(d.phase==='hand'&&action==='card'){
+  if(d.phase==='class'&&action==='class'){
+   if(!startClimb(d,value,s.difficulty))return;
+  }else if(action==='gift'){
+   if(!takeGift(d,value))return;
+  }else if(d.phase==='hand'&&action==='card'){
    const u=d.units[d.turn];if(!canPlay(u,value))return;
-   commitCard(u,value);d.card=value;d.progress=0;d.reply=null;
+   commitCard(u,value);d.card=value;d.progress=0;d.reply=null;d.hardMobWord=false;
    if(u.curse.includes(value)){u.hp=Math.max(0,u.hp-2);if(!u.hp){resolve(d,false,'Lanet son 2 canı aldı.');advance();return}}
-   const drawn=perm(pool),mode=classes[u.job].cards[value].mode;
-   if(mode!=='normal'){
+   const drawn=perm(pool),mode=kit(u).cards[value].mode;
+   if(mode==='normal'&&d.difficulty!=='normal'){
+    // Keep all set words eligible, with a preference for the chosen tier.
+    const preferred=d.difficulty==='easy'?1:4;
+    const weight=new Map(drawn.map(w=>[w,Math.random()*4-Math.abs(levelRank(w)-preferred)]));
+    drawn.sort((a,b)=>weight.get(b)-weight.get(a));
+   }else if(mode!=='normal'){
     // CEFR takes priority. Within the same level, vary the mix of shorter and longer prompts.
     const weight=new Map(drawn.map(w=>[w,100*levelRank(w)+Math.min(18,w.front.length)+Math.random()*8]));
     drawn.sort((a,b)=>(mode==='easy'?1:-1)*(weight.get(a)-weight.get(b)));
@@ -193,35 +219,38 @@ export function dungeonSolo(){
    turnPool=drawn;d.phase='quiz';setupWord();
   }else if(d.phase==='quiz'&&action==='rune'){
    const ok=question.typed?matchesTurkish(String(extra||''),word.back):question.options[value]===word.back;
+   if(d.turn&&ok&&levelRank(word)>=4)d.hardMobWord=true;
    if(!d.turn){d.reply={back:word.back,ok};record(word,ok);if(ok)s.score++}
-   if(ok&&++d.progress<classes[d.units[d.turn].job].cards[d.card].need)setupWord();
+   if(ok&&++d.progress<kit(d.units[d.turn]).cards[d.card].need)setupWord();
    else resolve(d,ok,ok?'':'Yanlış cevap.');
   }else return;
   advance();
  }
- function advance(){round++;deadline=Date.now()+(d.phase==='impact'?1350:30000);botAt=Date.now()+bot.read;paint()}
- function paint(){scene.update({dungeon:d,me:1,round,deadline:deadline?new Date(deadline).toISOString():null,names,question})}
+ function advance(){round++;deadline=d.phase==='merchant'?0:Date.now()+(d.phase==='impact'?1350:30000);botAt=Date.now()+bot.read;paint()}
+ function paint(){if(d.units[1])names[1]=kit(d.units[1]).name;scene.update({solo:true,dungeon:d,me:1,round,deadline:deadline?new Date(deadline).toISOString():null,names,question})}
  function tick(){
   if(page!=='play'||s!==session||!panel.isConnected){clearInterval(timer);scene.stop();return}
   const now=Date.now();
   if(d.phase==='impact'&&now>=deadline){
    nextHand(d);
-   if(d.phase==='finished'){clearInterval(timer);scene.stop();panel.innerHTML='<div class="hero"><h2>'+(d.units[0].hp?'Zafer!':'Bot kazandı')+'</h2><p>'+s.score+' doğru cevap</p><button class="primary">Yeniden oyna</button></div>';panel.querySelector('button').onclick=()=>begin('dungeon',current(),s.difficulty,false,s.settings);return}
+   if(d.phase==='finished'){
+    finishEncounter(d);
+    if(d.phase==='finished'){
+     clearInterval(timer);scene.stop();
+     const won=d.units[0].hp>0;
+     panel.innerHTML=`<div class="hero dg-ending"><img src="${media+(won?'crawl-chest.webp':kit(d.units[1]).art)}" alt=""><h2>${won?'Zindan temizlendi!':'Sefer sona erdi'}</h2><p>${won?floorCount+' kat temizlendi':d.floor+'. katta yenildin'} · ${s.score} doğru cevap</p><button class="primary">Yeni sefere başla</button></div>`;
+     panel.querySelector('button').onclick=()=>begin('dungeon',current(),s.difficulty,false,s.settings);return;
+    }
+   }
    advance();
   }else if(d.turn===1&&['hand','quiz'].includes(d.phase)&&now>=botAt){
    if(d.phase==='hand'){
     const u=d.units[1],options=perm(u.hand.filter(i=>canPlay(u,i)));
     if(Math.random()<bot.hunt){
      const merit=i=>{
-      const c=classes[u.job].cards[i],missing=classes[u.job].hp-u.hp;
+      const c=kit(u).cards[i];
       let value=(u.freeze.includes(i)?Math.min(1,c.damage):c.damage)*(c.effect==='double'?2:1);
-      if(c.effect==='restore'||c.effect==='heal')value+=Math.min(missing,c.effect==='restore'?10:6);
-      if(c.effect==='turret')value+=u.turrets.length?2:10;
-      if(c.effect==='wall')value+=1.5*(6-u.wall);
-      if(c.effect==='slide'&&u.wall)value+=2;
-      if(c.effect==='overload')value+=6*u.turrets.length;
-      if(c.effect==='poison')value+=6+d.units[0].poison;
-      if(['guard','spark','ward'].includes(c.effect))value+=Math.min(8-u.shield,c.effect==='guard'?5:c.effect==='ward'?4:2);
+      value+=Math.min(kit(u).hp-u.hp,c.healing||0)+Math.min(8-u.shield,c.shield||0);
       return value*Math.pow(bot.knowledge,c.need-1)-(u.curse.includes(i)?3:0);
      };
      options.sort((a,b)=>merit(b)-merit(a));
