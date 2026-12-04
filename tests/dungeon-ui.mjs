@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Window} from 'happy-dom';
+const win=new Window({width:375,height:800,url:'http://localhost/',settings:{disableJavaScriptEvaluation:true,disableCSSFileLoading:true,disableJavaScriptFileLoading:true}});
+Object.assign(globalThis,{window:win,document:win.document,history:win.history,localStorage:win.localStorage});
+document.write(readFileSync(new URL('../frontend/index.html',import.meta.url),'utf8').replace(/<script[^>]*>[\s\S]*?<\/script>/g,''));
+const state=await import('../frontend/src/core/state.js');
+const {begin}=await import('../frontend/src/features/session.js');
+const {starterSets}=await import('../frontend/src/features/starters.js');
+const set=starterSets[0];
+const user={id:'local',name:'Misafir',guest:true,sets:[],level:'A1',xp:0,stats:{correct:0,total:0}};
+state.setUser(user);
+const q=selector=>document.querySelector(selector);
+const click=async selector=>{const button=q(selector);assert.ok(button);assert.equal(button.disabled,false);button.click();await Promise.resolve()};
+const prevRandom=Math.random;Math.random=()=>.33;
+begin('dungeon',set,'easy',false,{limit:18});
+assert.equal(document.querySelectorAll('[data-job]').length,5);
+await click('[data-job="0"]');
+assert.equal(document.querySelectorAll('[data-card]').length,4);
+const fighter=q('.dg-idle');await click('[data-card="1"]');
+const seen=new Set();
+for(let step=0;step<4;step++){
+ const front=q('.dg-prompt h3').textContent;
+ assert.ok(!seen.has(front));seen.add(front);
+ const {back}=state.session.pool.find(w=>w.front===front);
+ const i=Array.from(document.querySelectorAll('[data-answer-dg]')).find(b=>b.textContent===back).dataset.answerDg;
+ assert.equal(q('.dg-idle'),fighter);await click('[data-answer-dg="'+i+'"]');
+}
+assert.ok(q('.dg-track.melee.double'));assert.match(q('.dg-message').textContent,/14 hasar/);
+assert.equal(user.stats.correct,4);assert.equal(user.xp,40);
+assert.equal(q('.dg-status.side-1 progress').value,12);
+await new Promise(r=>setTimeout(r,1550));assert.match(q('.dg-message').textContent,/Rakibin sırası/);
+assert.ok([...document.querySelectorAll('[data-card]')].every(b=>b.disabled));
+state.setPage('home');Math.random=prevRandom;
+await win.happyDOM.abort();
+console.log('PASS dungeon through a starter set: five classes, cards, unique prompts, guest progress, animation state, HP and bot handoff');

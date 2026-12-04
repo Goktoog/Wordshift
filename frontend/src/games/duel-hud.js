@@ -35,7 +35,7 @@ export function scrollQuestion(el) {
   el.scrollIntoView?.({block:'center',behavior:motion==='full'?'smooth':'auto'});
 }
 export function questionNode(host,mode,shoot=false){
- const selectors={battle:shoot?'#enemyBoard,[data-shot]':'[data-battle-prompt]',runner:'#onlineQuestion,#runQuestion',buzzer:'.bng-prompt',tower:'#towerClue,.race-tower + h3',crossing:'#crossingPrompt,#crossingQuestion',detective:'.detective-clue',meteor:'.target-word,.solo-target',blocks:'.word-blocks,.two-columns',sentences:'#sentenceSolo,#onlineSentence',draw:'.studio-secret,[data-pad],#wordGuess,#soloPad',taboo:'.studio-secret,[data-clues],#wordGuess'};
+ const selectors={dungeon:'[data-dungeon-question]',battle:shoot?'#enemyBoard,[data-shot]':'[data-battle-prompt]',runner:'#onlineQuestion,#runQuestion',buzzer:'.bng-prompt',tower:'#towerClue,.race-tower + h3',crossing:'#crossingPrompt,#crossingQuestion',detective:'.detective-clue',meteor:'.target-word,.solo-target',blocks:'.word-blocks,.two-columns',sentences:'#sentenceSolo,#onlineSentence',draw:'.studio-secret,[data-pad],#wordGuess,#soloPad',taboo:'.studio-secret,[data-clues],#wordGuess'};
  const el=host.querySelector(selectors[mode]||'h2');
  if(mode==='sentences')return el?.parentElement?.querySelector('h3,h2')||el;
  return mode==='battle'&&!shoot?(host.querySelector('[data-actual-question]')||el):el;
@@ -88,7 +88,7 @@ export function mountTurnHud(){
  }
  function update(root,s,t){
   const playing=s.status==='active',placing=s.status==='placing',race=['tower','detective','crossing'].includes(s.mode);
-  const exclusive=s.mode==='battle'||(s.mode==='buzzer'&&s.phase==='claimed');
+  const exclusive=s.mode==='dungeon'||s.mode==='battle'||(s.mode==='buzzer'&&s.phase==='claimed');
   const studio=['draw','taboo'].includes(s.mode);
   if(!playing&&!placing){lastTurn='';opened=false;return}
   if(playing&&!opened&&exclusive&&s.turn!==s.me){
@@ -99,7 +99,7 @@ export function mountTurnHud(){
    const start=Date.parse(s.clockStarts?.[seat-1]||s.startsAt),end=Date.parse(s.clockEnds?.[seat-1]||s.deadline);
    const fraction=end>start?Math.min(1,Math.max(0,(end-t)/(end-start))):0;
    const done=race?(s.seatFeedback?.[seat-1]||s.lives[seat-1]===0):s.mode==='blocks'||studio||(s.mode==='battle'&&s.phase==='shoot')?false:me?!!s.answer:!!s.opponentAnswered;
-   const active=placing?!s.ready?.[seat-1]:(!exclusive||s.turn===seat)&&!done&&(race||s.phase!=='feedback')&&t>=start&&t<end;
+   const active=placing?!s.ready?.[seat-1]:(!exclusive||s.turn===seat)&&!done&&(race||s.phase!=='feedback')&&!(s.mode==='dungeon'&&s.phase==='impact')&&t>=start&&t<end;
    const text=placing?(active?'Hazırlanıyor':'Hazır'):active?(studio?(s.turn===seat?'Anlatıyor':'Tahmin ediyor'):exclusive?(me?'Sıra sende':'Rakibin sırası'):'Oynuyor'):'Bekliyor';
    const label=card.querySelector('.turn-caption');if(label&&label.textContent!==text)label.textContent=text;
    const ring=card.querySelector('.turn-ring');if(ring){ring.style.setProperty('--remaining',(active?fraction*360:0)+'deg');ring.title=active?Math.ceil((end-t)/1000)+' saniye':text}

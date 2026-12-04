@@ -6,6 +6,12 @@ Wordshift; kendi çalışma setlerini oluşturabildiğin, dil alıştırmaları 
 
 ### [▶ Uygulamayı aç](https://goktoog.github.io/Wordshift/)
 
+## Zindan Düellosu
+
+**Oyunlar → Zindan Düellosu** üzerinden seti, bot zorluğunu ve kahramanını seç. Aynı oyun hazır setlerin ve kendi setlerinin içinden de açılır. PvP için **Çevrimiçi PvP** listesinden Zindan Düellosu’nu seçip oda kurabilir, kodla katılabilir veya aynı havuzda rakip arayabilirsin.
+
+Mevcut WordShift PvP kurulumunda, bu sürümdeki `supabase/07-Zindan-Duellosu.sql` dosyasını SQL Editor’da **WordShift 07 - Zindan Düellosu** adıyla kaydedip bir kez çalıştır. Eski 07 sorgusunu uyguladıysan güncel dosyayı da çalıştır. Böylece sunucu ve site aynı kart maliyetlerini ve etkilerini kullanır. Sonradan kelime eklemek için SQL çalıştırman gerekmez.
+
 ## Hazır arşiv kurulumu
 
 2 Aralık güncellemesinde Supabase tarafında “Wordshift kurulumu tamamlandı” sonucunu aldıysan doğrudan güncel siteyi yayımlayabilirsin. GitHub Pages iş akışı `main` dalından `frontend/` klasörünü yayımlar.

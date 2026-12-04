@@ -1,3 +1,4 @@
+import {dungeonSolo} from './dungeon.js';
 import {watchSolo} from './duel-hud.js';
 import {avatar} from '../ui/components.js';
 import {user,page} from '../core/state.js';
@@ -15,5 +16,6 @@ import { meteor } from './meteor.js';
 
 export function play(){
  const active=session,view=document.getElementById('view');
+ if(active.m==='dungeon'){dungeonSolo();return}
  watchSolo(active,view,()=>session===active&&page==='play',avatar(user));
  const m=session.m;if(m==='draw'||m==='taboo'){studioSolo();return}if(m==='detective'){detective();return}if(m==='buzzer'){buzzer();return}if(m==='tower'){tower();return}if(m==='crossing'){crossing();return}if(m==='runner'){runner();return}if(m==='battle'){battle();return}if(m==='sentences'){sentences();return}if(m==='blocks'){match();return}meteor()}

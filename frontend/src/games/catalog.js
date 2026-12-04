@@ -11,6 +11,7 @@ const games = [
   ['detective', '🔎', 'Kelime Dedektifi', 'Türkçe ipucundan İngilizce kelimeyi harf harf çöz'],
   ['crossing', '🐔', 'Kelime Geçidi', 'Doğru cevabı bul, tavuğu karşıya geçir'],
   ['draw','🎨','Çiz ve Bil','Kelimeyi çiz, arkadaşının çizimini tahmin et'],
+  ['dungeon','⚔','Zindan Düellosu','Kelimeleri bil, kahramanının kartlarıyla zindanda düello yap'],
   ['taboo','💥','Yasak Kelime','Dört yasak sözcüğü kullanmadan kelimeyi anlat'],
 ];
 

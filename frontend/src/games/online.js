@@ -1,4 +1,5 @@
 import {battleCell,fleetPieces,ownBoardCells,primeShotAudio,shotImpact} from './battle-shots.js';
+import {mountDungeon} from './dungeon.js';
 import {mountTurnHud,pickerMarkup} from './duel-hud.js';
 import { mountInvitePicker } from '../features/room-invites.js';
 import { mountRematch } from './rematch.js';
@@ -154,12 +155,13 @@ export function online(autoQuick=false){
    return events;
   }
   function creditState(s){
+   if(s?.mode==='dungeon'&&s.dungeon?.reply?.seat===s.me){const r=s.dungeon.reply;creditOnline({room:s.id,round:r.serial,kind:'a',front:r.front,back:r.back,ok:r.ok});return}
    if(!s||!s.id||!s.question||!s.answer||s.answer.lost||s.status==='waiting')return;
    const mine=arcadeModes.includes(s.mode)||['runner','meteor','sentences','buzzer','draw','taboo'].includes(s.mode)||(s.mode==='battle'&&s.turn===s.me);
    if(s.mode==='buzzer'&&!s.answer.ok&&s.phase!=='feedback')return;
    if(mine)creditOnline({room:s.id,round:s.round,kind:'a',front:s.mode==='detective'?s.correct:s.question.front,back:s.mode==='detective'?s.question.front:s.correct||'',ok:!!s.answer.ok});
   }
-  function frame(){if(closed||departure)return;if(!active()){clearInterval(ownTick);stopBackground?.();scene?.stop();return}if(Date.now()-lastPoll>=((['buzzer','draw','taboo'].includes(state?.mode)||arcadeModes.includes(state?.mode))&&state.status==='active'?350:1000)){lastPoll=Date.now();void send()}update()}
+  function frame(){if(closed||departure)return;if(!active()){clearInterval(ownTick);stopBackground?.();scene?.stop();return}if(Date.now()-lastPoll>=((['buzzer','draw','taboo','dungeon'].includes(state?.mode)||arcadeModes.includes(state?.mode))&&state.status==='active'?350:1000)){lastPoll=Date.now();void send()}update()}
   await send();if(!active()||closed)return;ownTick=setInterval(frame,100);setTimer(ownTick);stopBackground=backgroundTick(frame);
   // Profile card above each score: photo, name, level and XP (yours from your account, the opponent's from the server).
   function whoMarkup(seat,self){
@@ -170,7 +172,7 @@ export function online(autoQuick=false){
   function paintWho(){if($('whoMe'))$('whoMe').innerHTML=whoMarkup(state.me,true);if($('whoOpp'))$('whoOpp').innerHTML=whoMarkup(3-state.me,false)}
   function draw(){
    if(state.status==='finished'&&Date.now()<finishAt)return;
-   const s=state;const newKey=s.status+':'+(s.mode==='tower'?'course':s.round)+':'+(['battle','buzzer'].includes(s.mode)?s.phase+':'+s.turn:'')+(s.mode==='buzzer'?':'+s.avatars.join(',')+':'+s.ready.join(','):'');
+   const s=state;const newKey=s.status+':'+(s.mode==='dungeon'?'dungeon':s.mode==='tower'?'course':s.round)+':'+(['battle','buzzer'].includes(s.mode)?s.phase+':'+s.turn:'')+(s.mode==='buzzer'?':'+s.avatars.join(',')+':'+s.ready.join(','):'');
    if(newKey!==key||!$('pvpStage')){const previousKey=key;key=newKey;scene?.stop();scene=null;pick=null;
     root.innerHTML=`<div class="pvp-scoreboard"><div><span id="whoMe"></span>${s.names.length===2&&['active','placing'].includes(s.status)?pickerMarkup:''}<strong id="myScore">0</strong><small id="myLives"></small></div><span>VS</span><div><span id="whoOpp"></span><strong id="theirScore">0</strong><small id="theirLives"></small></div></div><p id="connectionStatus" role="status">Bağlanılıyor…</p><div id="pvpStage"></div>`;
     paintWho();hud.bind(root,send);
@@ -196,6 +198,7 @@ export function online(autoQuick=false){
       newMatch:async()=>{await send('leave');if(active()&&!closed)online()},wrongWords:wrongWordsMarkup(s.id),
       gallows:s.mode==='detective'&&s.names.length===2?'<div class="gallows-pair">'+duelGallows(s)+'</div>':''});
      $('onlineBack').textContent='Oyunlara dön';
+    }else if(s.mode==='dungeon'){scene=mountDungeon(stage,send);scene.update({...s,now:now()})
     }else if(s.status==='placing'&&s.mode==='buzzer'){
      const me=s.me-1,other=1-me;
      stage.innerHTML=`<div class="card"><div class="top"><h2>Maskotunu seç</h2><span class="timer" id="pvpClock"></span></div>
@@ -246,6 +249,7 @@ export function online(autoQuick=false){
    const board=root.querySelector('.pvp-scoreboard');if(board){board.hidden=s.status==='finished';board.classList.toggle('in-game',s.status==='active')}
    if($('myLives'))$('myLives').textContent=['runner','meteor','buzzer','crossing','tower'].includes(s.mode)?'♥ '+s.lives[s.me-1]+' / 3 can':'';if($('theirLives'))$('theirLives').textContent=['runner','meteor','buzzer','crossing','tower'].includes(s.mode)?'♥ '+s.lives[2-s.me]+' / 3 can':'';
    if($('myScore'))$('myScore').textContent=String(s.scores[s.me-1]);if($('theirScore'))$('theirScore').textContent=String(s.scores[2-s.me]);
+   if(s.mode==='dungeon'&&['active','placing'].includes(s.status))scene?.update({...s,now:t});
    if(s.status==='finished')scene?.update(s);
    if(s.status==='active'&&['draw','taboo'].includes(s.mode))scene?.update(s);
    const clock=$('pvpClock');

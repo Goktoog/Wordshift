@@ -1,0 +1,64 @@
+.dungeon{--rim:#766045;position:relative;color:#f2e8d5;background:#18171b;border:1px solid var(--rim);border-radius:16px;overflow:hidden;box-shadow:0 12px 36px #07070a44}
+.dungeon [hidden]{display:none!important}.dg-intro,.dg-select>h2,.dg-select>p{padding:0 18px}.dg-select{padding:10px 0 18px;background:linear-gradient(0deg,#161416f5,#15151ade),url(../dungeon/hall.webp) center/cover}
+.dg-guilds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,42%),1fr));gap:8px;padding:0 12px}
+.dungeon button.dg-class,.dungeon button.dg-card{border:1px solid var(--ink);border-radius:7px;color:#f6efde;background:linear-gradient(160deg,color-mix(in srgb,var(--ink) 28%,#171520),#19171e 80%);position:relative;isolation:isolate;text-align:center}
+.dg-class img{display:block;width:100%;height:clamp(70px,12vw,150px);object-fit:contain}.dg-class small,.dg-class span,.dg-card small,.dg-card span,.dg-card b{display:block;font-size:.78rem;line-height:1.3}.dg-class span{margin-top:6px;color:#cbc1b3}
+.dg-arena{position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;height:clamp(192px,27vw,310px);background:linear-gradient(180deg,#0e11165c,transparent 50%),url(../dungeon/hall.webp) center/cover}
+.dg-status{position:absolute;top:8px;z-index:3;display:grid;min-width:26%;max-width:46%;padding:5px 9px;border-left:2px solid var(--ink);background:#17171cdd;border-radius:4px;font-size:.84rem}.dg-status b{overflow-wrap:anywhere}.dg-status.side-0{left:8px}.dg-status.side-1{right:8px}.dg-status progress{height:6px;width:100%;accent-color:var(--ink)}
+.dg-track{position:absolute;bottom:11%;width:23%;height:62%;transform-origin:center bottom}.dg-track.side-0{left:10%;--dash:46cqw}.dg-track.side-1{right:10%;--dash:-46cqw}.dg-fighter,.dg-fighter img{width:100%;height:100%;object-fit:contain;object-position:bottom}.side-1 .dg-fighter,.dg-tower.side-1 img{transform:scaleX(-1)}.dg-hit,.attacking .dg-idle{display:none}.attacking .dg-hit{display:block}
+.dg-tower{position:absolute;width:11%;height:27%;bottom:9%}.dg-tower img{width:100%;height:100%;object-fit:contain}.dg-tower.side-0{left:26%}.dg-tower.side-1{right:26%}
+.dg-shot{position:absolute;top:63%;width:16px;height:16px;border-radius:50%;background:#a5e4ff;box-shadow:0 0 7px 4px #50acff,0 0 20px 8px #405eff}.dg-shot.side-0{left:29%;--flight:44cqw}.dg-shot.side-1{right:29%;--flight:-44cqw}.dg-shot.job-3,.dg-shot.job-2,.dg-shot.bolt{height:4px;width:25px;border-radius:40%;background:#f8d985;box-shadow:0 0 6px #ffc671}.dg-shot.job-4{background:#fff1b5;box-shadow:0 0 13px 6px #f5cc62}.dg-shot.bolt{top:76%}
+[data-motion=full] .dg-idle{animation:dg-breathe 2s ease-in-out infinite alternate}[data-motion=full] .dg-track.melee{animation:dg-lunge 1.1s both}[data-motion=full] .dg-track.ranged{animation:dg-cast .75s ease-out}[data-motion=full] .dg-track.wounded{animation:dg-wound .35s .45s 2}[data-motion=full] .dg-shot{animation:dg-flight .65s .22s both}[data-motion=full] .dg-shot.bolt{animation-delay:.55s}[data-motion=full] .dg-tower.firing{animation:dg-cast .3s .5s}[data-motion=full] .dg-card{animation:dg-deal .55s calc(var(--n)*75ms) backwards}
+@keyframes dg-breathe{to{transform:translateY(-2.5%) scaleY(1.025)}}@keyframes dg-lunge{0%,100%{transform:none}35%,58%{transform:translateX(var(--dash)) rotate(-3deg)}}@keyframes dg-cast{40%{translate:0 -5%}65%{scale:1.06 .97}}@keyframes dg-wound{45%{filter:sepia(.8) saturate(6);translate:1% -2%}}@keyframes dg-flight{0%{opacity:0}10%{opacity:1}85%{opacity:1;transform:translateX(var(--flight))}100%{opacity:0;transform:translateX(var(--flight)) scale(1.5)}}@keyframes dg-deal{from{opacity:0;transform:translate3d(70%,-24%,-420px) rotateY(140deg) rotateZ(-22deg)}}
+[data-motion=full] .dg-track.melee.double{animation:dg-lunge .58s ease-in-out 2}
+[data-motion=full] .dg-shot.second{animation-delay:.64s}
+.dg-track.heal .dg-hit{filter:drop-shadow(0 0 10px #85e9a9)}.dg-track.ward .dg-hit{filter:drop-shadow(0 0 10px #f8d382)}
+/* The floor, action and hand share a single stage. Both transports mount this layout. */
+.dungeon .dg-bar{position:relative;top:auto;height:auto;min-height:0;display:flex;align-items:center;gap:.8rem;padding:.48rem 1rem;background:linear-gradient(#353036,#211d23);border-bottom:1px solid #a38b61;color:#f4dfb2}
+.dg-turn{font:700 1.05rem Georgia,serif}.dg-clock{margin-left:auto;font-variant-numeric:tabular-nums}
+.dungeon .dg-music{padding:.3rem .65rem;color:#f1ddbc;border:1px solid #806f58;background:#201c22;font-size:.8rem}
+.dg-game{--stage:clamp(255px,35vw,405px);position:relative;isolation:isolate;padding-bottom:18px;background:linear-gradient(0deg,#161118ed 1%,#2317198f 45%,transparent 77%),url(../dungeon/floor.webp) center bottom/100% auto repeat-y}
+.dg-arena{height:var(--stage);background:linear-gradient(0deg,#26192266,transparent 18%),url(../dungeon/hall.webp) center bottom/100% 100% no-repeat}
+.dg-track::before{content:"";position:absolute;bottom:1%;left:25%;width:50%;height:6%;border-radius:50%;background:#1b111575;filter:blur(2px);z-index:-1}
+.dg-track{height:60%;bottom:19%;width:27%}.dg-track.side-0{left:5%;--dash:52cqw}.dg-track.side-1{right:5%;--dash:-52cqw}
+.dg-status{top:auto;bottom:2%;min-width:20%;max-width:37%;font-size:.8rem;border:1px solid #89745a;border-radius:4px;background:#171418eb}
+.dg-status.side-0{left:7%}.dg-status.side-1{right:7%;text-align:right}.dg-status progress{width:100%;accent-color:#ee7559}
+.dg-tower{bottom:18%}.dg-shot{top:54%}.dg-shot.bolt{top:68%}
+.dg-center{pointer-events:none;position:absolute;z-index:2;top:calc(var(--stage)*.47);left:50%;transform:translate(-50%,-50%);width:clamp(90px,13vw,149px)}
+.dg-center:empty,.dg-clock:empty,.dg-prompt:empty{display:none}
+.dg-hand{display:flex;align-items:stretch;justify-content:center;gap:0;perspective:850px;padding:10px 18px 18px}
+.dg-card,.dg-played{--ink:#dbbd8e;display:flex;flex-direction:column;align-items:stretch;text-align:center;position:relative;min-width:0;color:#f8edd9;
+ border:3px double var(--ink);border-radius:12px 12px 9px 9px;background:linear-gradient(155deg,color-mix(in srgb,var(--ink) 37%,#27202a),#241f23 72%);box-shadow:inset 0 0 0 2px #1b181e,0 5px 12px #000c}
+.dungeon button.dg-card{flex:0 1 174px;padding:7px 7px 10px;border:3px double var(--ink);border-radius:12px;background:linear-gradient(155deg,color-mix(in srgb,var(--ink) 37%,#27202a),#241f23 72%);box-shadow:inset 0 0 0 2px #1b181e,0 5px 12px #000b;transform:translateY(var(--drop)) rotate(var(--tilt));transform-origin:50% 115%;margin:0 -3px}
+.dg-card strong,.dg-played strong{display:block;font:bold clamp(.82rem,1.2vw,1.04rem) Georgia,serif;color:#fff3dc;padding:1px 3px 6px 11px}
+.dg-illustration{display:block;width:100%;height:clamp(64px,8vw,103px);object-fit:cover;border:1px solid var(--ink);border-radius:3px}
+.dg-card small,.dg-played small{margin:3px 0;display:block;color:var(--ink);font-size:.71rem;line-height:1.3;font-weight:750}
+.dg-card .dg-rule,.dg-played .dg-rule{font:normal .81rem/1.3 Georgia,serif;color:#f5ebdb}
+.dg-card b{color:#def3ff;background:#282b40;border-radius:4px;font-size:.73rem}
+.dg-card .dg-cost,.dg-played .dg-cost{position:absolute;z-index:1;left:-6px;top:-9px;background:#241d22;border:2px solid var(--ink);color:#fff;padding:1px 5px;min-width:25px;border-radius:50%;font:bold 1.05rem Georgia,serif;box-shadow:0 1px 4px #000}
+.dungeon .dg-card.iron,.dg-played.iron{border-radius:3px 14px 3px 14px;border-style:ridge}
+.dungeon .dg-card.crystal,.dg-played.crystal{box-shadow:inset 0 0 10px #277bb3,0 0 6px #639ae8,0 5px 12px #000a}
+.dungeon .dg-card.brass,.dg-played.brass{border-style:ridge;background:repeating-linear-gradient(45deg,#ffffff07 0 2px,transparent 2px 7px),linear-gradient(125deg,#715542,#302523)}
+.dungeon .dg-card.leaf,.dg-played.leaf{border-radius:24px 5px 24px 5px;background:linear-gradient(135deg,#33583f,#19271e 70%)}
+.dungeon .dg-card.sun,.dg-played.sun{border-radius:20px 20px 5px 5px;background:radial-gradient(at top,#806c40,#302822 70%)}
+.dg-played{padding:7px;transform:rotate(-2deg)}.dg-played .dg-illustration{height:clamp(50px,8vw,94px)}.dg-played .dg-rule{display:none}
+.dungeon .dg-card:enabled:is(:hover,:focus-visible){transform:translateY(-8px) rotate(0);z-index:4;outline:2px solid var(--ink);outline-offset:1px}
+.dg-message{position:relative;margin:0 auto 5px;width:fit-content;max-width:95%;padding:4px 14px;text-align:center;font-weight:700;font-size:.88rem;color:#ffe1aa;background:#211923eb;border:1px solid #806b50;border-radius:20px}
+.dg-prompt{width:min(630px,95%);margin:8px auto;padding:9px 14px;border:1px solid #8f795d;border-radius:7px;background:#19171df5;color:#f5ead6}
+.dg-prompt h3{margin:0 0 6px;font:700 1.22rem Georgia,serif}.dg-prompt .choices{display:grid;grid-template-columns:1fr 1fr;gap:5px}.dg-prompt button{min-height:36px}.dg-prompt form{display:flex;gap:5px}.dg-prompt input{min-width:0;flex:1}
+.dg-select{background:linear-gradient(0deg,#20191cef,#251e1edb),url(../dungeon/hall.webp) center/cover}
+[data-motion=full] .dg-track.job-2.ranged{animation:dg-recoil .24s ease-out 2}
+[data-motion=full] .dg-track.job-3.ranged{animation:dg-draw .72s ease-in-out}
+[data-motion=full] .dg-track.job-4.ranged{animation:dg-pray .9s ease-in-out}
+[data-motion=full] .dg-track.fallen .dg-fighter img{animation:dg-fall .55s .54s both}
+@keyframes dg-recoil{35%{translate:-2% -1%;rotate:-4deg}}
+@keyframes dg-draw{40%{scale:.93 1.04}65%{scale:1.09 .96}}
+@keyframes dg-pray{50%{translate:0 -9%;filter:drop-shadow(0 0 9px #ffeb95)}}
+@keyframes dg-fall{to{opacity:0;transform:translateY(20%) rotate(22deg)}}
+@media(max-width:620px){
+ .dg-game{--stage:clamp(195px,50vw,275px)}.dg-bar{padding:6px 9px}.dg-turn{font-size:.94rem}
+ .dg-hand{display:grid;grid-template-columns:repeat(2,minmax(0,160px));gap:8px;padding:7px 12px}.dungeon button.dg-card{margin:0;padding:4px 6px 7px;transform:rotate(calc(var(--tilt)*.28))}
+ .dg-illustration{height:56px}.dg-card strong{font-size:.84rem;padding-bottom:3px}.dg-card .dg-rule{font-size:.78rem}.dg-cost{scale:.87}
+ .dg-track{width:31%}.dg-status b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dg-status{font-size:.67rem;padding:2px 5px;min-width:24%}.dg-status.side-0{left:3%}.dg-status.side-1{right:3%}.dg-message{font-size:.77rem}
+ .dg-center{width:clamp(78px,23vw,110px)}.dg-played strong{font-size:.65rem}.dg-played small{font-size:.6rem}.dg-played .dg-illustration{height:40px}
+}

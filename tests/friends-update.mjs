@@ -217,7 +217,8 @@ let last=null;const base={id:'old-room',mode:'draw',me:1,names:['Deniz','Ece'],w
 const panel=mountRematch(stage,base,{send:async(...args)=>{last=args;return {}},words:()=>[],title:'Set',history(){},newMatch(){},wrongWords:'',gallows:''});
 await stage.querySelector('#replay').onclick();assert.equal(last[0],'offer');assert.equal(last[2].mode,'draw');
 stage.querySelector('#chooseReplay').click();assert.equal(stage.querySelector('[data-picker]').hidden,false);
-assert.equal(stage.querySelectorAll('[data-replay-mode]').length,11);
+const {gameModes}=await import('../frontend/src/games/catalog.js');
+assert.deepEqual([...stage.querySelectorAll('[data-replay-mode]')].map(b=>b.dataset.replayMode),gameModes);
 stage.querySelector('[data-replay-mode="battle"]').click();assert.equal(last[0],'offer');assert.equal(last[2].mode,'battle');
 panel.update({...base,offer:{by:1,id:'1',mode:'battle'}});assert.equal(stage.querySelector('#withdrawOffer').hidden,false);
 panel.update({...base,offer:{by:2,id:'2',mode:'draw'},replayNotice:{by:2,id:'1',mode:'battle'}});

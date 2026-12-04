@@ -18,7 +18,7 @@ import { gameModes } from '../games/catalog.js';
 export { gameModes };
 export function chooseSet(m){
  if(m==='sentences'){begin(m,sentenceSet(user.level||'A1'));return}
- modal('<h2>Çalışma setini seç</h2><select name="set">'+[...user.sets,...starterSets].map(s=>'<option value="'+escape(s.id)+'">'+escape(s.name)+(s.starterSource?' · Başlangıç':'')+'</option>').join('')+'</select>'+(['runner','battle','buzzer'].includes(m)?'<label>Zorluk</label><select name="difficulty">'+(m==='runner'?'<option value="easy">Kolay</option><option value="normal" selected>Normal</option><option value="hard">Zor</option>':botOptions())+'</select>':''),d=>{
+ modal('<h2>Çalışma setini seç</h2><select name="set">'+[...user.sets,...starterSets].map(s=>'<option value="'+escape(s.id)+'">'+escape(s.name)+(s.starterSource?' · Başlangıç':'')+'</option>').join('')+'</select>'+(['runner','battle','buzzer','dungeon'].includes(m)?'<label>Zorluk</label><select name="difficulty">'+(m==='runner'?'<option value="easy">Kolay</option><option value="normal" selected>Normal</option><option value="hard">Zor</option>':botOptions())+'</select>':''),d=>{
   begin(m,[...user.sets,...starterSets].find(s=>s.id===d.get('set')),d.get('difficulty')||'normal',false,{limit:20});
  });
 }
@@ -57,6 +57,7 @@ export function begin(m,set,difficulty='normal',onlyReview=false,settings={}){
  const suitable=m==='draw'?drawingWords(source):m==='buzzer'?source.filter(buzzerEligible):['test','exam','learn'].includes(m)?source:source.filter(x=>x.type==='word');
  const ordered=m==='buzzer'?mixedQuestions(suitable,suitable.length):filter==='source-exam'?suitable.slice().sort((a,b)=>a.questionNumber-b.questionNumber):shuffle(suitable);
  const limit=Number(settings.limit)||0, pool=limit?ordered.slice(0,limit):ordered;
+ if(m==='dungeon'&&(new Set(pool.map(w=>w.front)).size<4||new Set(pool.map(w=>w.back)).size<4)){toast('Zindan Düellosu için en az 4 farklı kelime ve anlam gerekli.');return}
  if(!pool.length){toast(onlyReview?'Tekrar edilecek uygun içerik yok.':'Bu içerik seçimiyle bu modda çalışılacak öğe yok. Kelimeler veya Tüm içerikler seçimini dene.');return}
  clearInterval(timer);setSharedSet(set.publicSource?set:null);setSetId(set.id);
  // Keep browser Back pointing to the actual source set.
