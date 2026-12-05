@@ -78,7 +78,7 @@ try{
    if(at===2){
     assert.match(q('[data-gift="card"]').textContent,/Siper yarma/);
     const carried=q('.dg-status.side-0 progress').value;
-    await click('[data-gift="card"]');assert.equal(q('.dg-status.side-0 progress').value,carried);
+    await click('[data-gift="card"]');assert.equal(q('.dg-status.side-0 progress').value,Math.min(36,carried+3));
     assert.equal(q('[data-card="4"]').disabled,false);await click('[data-card="4"]');rewardPlayed=true;
    }else{
     assert.equal(at,4);await click('[data-gift="ward"]');
@@ -119,5 +119,29 @@ try{
  state.setPage('home');advanceFrame();
 }finally{Date.now=realNow;Math.random=prevRandom;globalThis.setInterval=realInterval}
 
+const crawl=await import('../frontend/src/games/dungeon-crawl.js');
+for(const [job,fx] of [[1,'crystalRain'],[3,'arrowRain'],[5,'bellySlide']]){
+ const d=initial();crawl.startClimb(d,job,'normal');
+ const winFloor=()=>{d.pack.forEach(m=>m.hp=0);crawl.advanceWaveTurn(d);crawl.finishEncounter(d)};
+ winFloor();const stage=document.createElement('div');document.body.append(stage);
+ const scene=mountDungeon(stage,()=>{});
+ let frame=0;
+ const draw=()=>scene.update({dungeon:d,me:1,round:++frame,solo:true,names:['Ada','Rakip']});
+ draw();assert.match(stage.querySelector('.dg-message').textContent,/Kat ödülü/);
+ assert.equal(stage.querySelector('[data-card="4"]').disabled,false);
+ winFloor();crawl.takeGift(d,'ward');winFloor();
+ d.pack[0].hp=1;d.card=4;resolve(d,true,'');draw();
+ assert.equal(stage.querySelectorAll('.dg-slot .'+fx).length,3);
+ assert.equal(stage.querySelectorAll('.dg-slot .dg-damage.hp').length,3);
+ assert.ok(stage.querySelector('.dg-slot .fallen'));assert.ok(!stage.querySelector('.dg-shot'));
+ if(job===5){
+  assert.ok(stage.querySelector('.sweeping'));
+  crawl.advanceWaveTurn(d);resolve(d,false,'');crawl.advanceWaveTurn(d);
+  d.card=1;resolve(d,true,'');draw();
+  assert.equal(stage.querySelectorAll('.dg-ice-wall.building i').length,3);
+  crawl.advanceWaveTurn(d);draw();assert.ok(stage.querySelector('.dg-ice-wall:not(.building)'));
+ }
+ scene.stop();stage.remove();
+}
 await win.happyDOM.abort();
 console.log('PASS dungeon through a starter set: six classes, cards, unique prompts, guest progress, animation state, HP and bot handoff');

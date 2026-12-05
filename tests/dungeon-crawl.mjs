@@ -27,11 +27,11 @@ for(const difficulty of ['easy','normal','hard']){
    if(n===2||n===4){
     assert.equal(d.phase,'merchant');
     assert.ok(!takeGift(d,'invalid'));assert.ok(takeGift(d,'card'));assert.ok(!takeGift(d,'card'));
-    const reward=n===2?4:5,newHero=d.units[0];
+    const newHero=d.units[0],reward=kit(newHero).cards.length-1;
     assert.ok(canPlay(newHero,reward));assert.ok(kit(newHero).cards[reward].art);
     const attack=structuredClone(d);attack.card=reward;resolve(attack,true,'');assert.ok(attack.last.damage>0);
    }
-   assert.equal(d.units[0].hp,9);assert.equal(d.units[0].poison,0);assert.equal(d.units[0].bleed,0);
+   assert.equal(d.units[0].hp,12);assert.equal(d.units[0].poison,0);assert.equal(d.units[0].bleed,0);
    assert.equal(d.units[0].wall,0);assert.equal(d.phase,'hand');
    if(job===3)assert.ok(!d.units[0].hand.includes(2));
   }
@@ -78,3 +78,27 @@ assert.ok(old>.22&&old<.26);assert.ok(now>.66&&now<.71);
 assert.ok(dungeonBotChance('normal','C1')<accuracy);
 assert.ok(dungeonBotChance('normal','B1',2)>accuracy);assert.ok(dungeonBotChance('hard','B1',8)<1);
 console.log('B1 three-word card completion (50,000 trials each):',old,now);
+
+for(const [job,effect] of [[1,'crystalRain'],[3,'arrowRain'],[5,'bellySlide']]){
+ const d=initial();startClimb(d,job,'normal');
+ d.units[0].hp-=2;victory(d);
+ const hero=d.units[0],reward=4,skill=kit(hero).cards[reward];
+ assert.equal(hero.hp,kit(hero).hp);assert.equal(skill.effect,effect);
+ assert.equal(hero.hand[0],reward);assert.ok(canPlay(hero,reward));
+ assert.equal(classes[job].cards.length,4);
+ victory(d);takeGift(d,'card');victory(d);
+ assert.equal(d.pack.length,3);assert.equal(kit(d.units[0]).cards.length,6);
+ // Ignore an already defeated mob, absorb one hit and clamp overkill on another.
+ d.pack[0].hp=0;selectTarget(d,2);d.pack[2].hp=1;
+ d.pack[1].shield=2;d.card=reward;
+ const before=d.pack.map(m=>m.hp);resolve(d,false,'Yanlış cevap.');
+ assert.deepEqual(d.pack.map(m=>m.hp),before);assert.ok(!d.last.hits);
+ resolve(d,true,'');
+ const power=skill.damage*(d.last.critical?2:1);
+ assert.deepEqual(d.last.hits.map(h=>[h.index,h.damage,h.blocked]),[[1,power-2,2],[2,1,0]]);
+ assert.equal(d.last.damage,power-1);assert.equal(d.pack[1].hp,before[1]-power+2);
+ advanceWaveTurn(d);assert.equal(d.turn,1);assert.equal(d.units[1],d.pack[1]);
+ d.turn=0;d.card=reward;d.pack[1].hp=1;resolve(d,true,'');advanceWaveTurn(d);
+ assert.equal(d.phase,'finished');finishEncounter(d);assert.equal(d.phase,'merchant');
+}
+console.log('PASS early class drops, bounded rest, separate area hits, shields, overkill and wave completion.');

@@ -92,8 +92,16 @@
 .dg-damage.side-0{left:16%}.dg-damage.side-1{right:16%}.dg-damage.absorbed{top:40%;color:#a9e5ff;font-size:clamp(16px,3vw,29px)}
 [data-motion=full] .dg-damage{animation:dg-number 1.25s ease-out both}
 @keyframes dg-number{0%{opacity:0;transform:translateY(12px) scale(.72)}18%{opacity:1;transform:scale(1.14)}70%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
-.dg-ice-wall{position:absolute;bottom:20%;width:8%;height:34%;border:2px solid #b6f7ff;border-radius:30% 18% 8% 12%;background:repeating-linear-gradient(0deg,transparent 0 20%,#55a8c8 21% 23%),repeating-linear-gradient(95deg,#9be3f6eb 0 40%,#68acc8ed 42% 46%,#c7f6fff5 48% 90%);box-shadow:inset 2px 2px 5px white,0 0 8px #72d6ffb0}
-.dg-ice-wall.side-0{left:30%}.dg-ice-wall.side-1{right:30%}.dg-ice-wall b{position:absolute;bottom:-.6em;left:50%;transform:translateX(-50%);padding:0 4px;border-radius:4px;background:#102a3c;color:white;white-space:nowrap;font-size:.75rem}
+.dg-ice-wall{position:absolute;z-index:1;bottom:20%;width:clamp(48px,13%,148px);pointer-events:none}
+.dg-ice-wall.side-0{left:27%}.dg-ice-wall.side-1{right:27%}
+.dg-wall-stack{display:flex;flex-direction:column-reverse;align-items:center;filter:drop-shadow(0 3px 2px #11233899)}
+.dg-wall-stack i{display:block;position:relative;background:center/100% 100% no-repeat}
+.dg-wall-stack .base{width:100%;aspect-ratio:4;--order:0;background-image:url(../dungeon/wall-base.webp)}
+.dg-wall-stack .middle{width:78%;aspect-ratio:3.4;--order:1;margin-bottom:-4%;background-image:url(../dungeon/wall-middle.webp)}
+.dg-wall-stack .cap{width:57%;aspect-ratio:2.7;--order:2;margin-bottom:-4%;background-image:url(../dungeon/wall-cap.webp)}
+.dg-ice-wall b{position:absolute;z-index:1;bottom:-.65em;left:50%;transform:translateX(-50%);padding:0 5px;border-radius:4px;background:#102a3c;color:white;white-space:nowrap;font-size:.75rem}
+[data-motion=full] .dg-ice-wall.building i{transform-origin:bottom;animation:dg-lay-ice .32s calc(var(--order) * .24s) backwards}
+@keyframes dg-lay-ice{from{opacity:0;transform:translateY(-38%) scale(.85)}65%{opacity:1;transform:translateY(3%) scale(1.04,.94)}to{transform:none}}
 .dungeon .frost{border-color:#97ebf2;background:linear-gradient(150deg,#45788b,#182d41 75%)}.dg-shot.job-5{background:#f6fdff;box-shadow:0 0 8px #8de8ff}
 [data-motion=full] .dg-tower.rushing img{animation:dg-waddle .15s ease-in-out 4 alternate}
 @keyframes dg-waddle{to{translate:0 -7%;rotate:5deg}}
@@ -134,3 +142,19 @@
 .dg-arena.grouped .dg-tower.rushing.side-0{--rush:calc(var(--enemy-x) - 32cqw)}
 .dungeon button.dg-target{z-index:4}
 @media(max-width:620px){.dg-arena.grouped{--pack-width:53cqw}}
+
+.dg-area-fx{position:absolute;z-index:3;pointer-events:none;right:4%;bottom:20%;width:28%;height:68%}
+.dg-slot .dg-area-fx{right:0;width:100%;height:87%}
+.dg-area-fx i{position:absolute;left:calc(5% + var(--i) * 18%);bottom:calc(12% + var(--i) * 5%);transform:rotate(18deg);transform-origin:bottom}
+.dg-area-fx.crystalRain i{width:clamp(7px,1.2vw,15px);height:26%;background:linear-gradient(96deg,#5143c2,#a5efff 40%,#e5ffff 46%,#578bff 52%,#8362d8);clip-path:polygon(50% 0,100% 26%,80% 68%,48% 100%,0 36%)}
+.dg-area-fx.arrowRain i{width:clamp(8px,1.1vw,14px);height:35%;background:linear-gradient(90deg,#58a069,#f9ecc4 48%,#ac7e43 62%,#529269);clip-path:polygon(0 0,46% 10%,100% 1%,82% 16%,58% 20%,58% 79%,90% 75%,50% 100%,12% 75%,43% 80%,43% 20%,16% 16%)}
+.dg-area-fx.bellySlide{height:17%}.dg-area-fx.bellySlide i{width:11%;height:48%;background:linear-gradient(135deg,white,#89d9f2);clip-path:polygon(35% 0,100% 36%,68% 100%,0 75%)}
+[data-motion=full] .dg-area-fx:not(.bellySlide) i{animation:dg-rain .64s calc(.10s + var(--i) * .07s) both}
+@keyframes dg-rain{0%{opacity:0;transform:translate(80%,-260%) rotate(18deg)}15%{opacity:1}75%{opacity:1;transform:rotate(18deg)}100%{opacity:0;transform:rotate(18deg) scale(.88)}}
+[data-motion=full] .dg-track.sweeping{z-index:2;animation:dg-belly-slide 1.15s ease-in-out both}
+.dg-track.sweeping .dg-idle{display:block}.dg-track.sweeping .dg-hit{display:none}
+[data-motion=full] .dg-track.sweeping .dg-fighter{transform-origin:50% 83%;animation:dg-belly-pose 1.15s both}
+@keyframes dg-belly-slide{0%,100%{transform:none}16%{transform:translateX(-1.5cqw)}68%,73%{transform:translateX(var(--sweep,61cqw))}}
+@keyframes dg-belly-pose{0%,100%{rotate:0deg}23%,77%{rotate:65deg;scale:1 .93}}
+[data-motion=full] .dg-area-fx.bellySlide i{animation:dg-spray .38s calc(var(--contact,.48s) + var(--i)*.014s) both}
+@keyframes dg-spray{from{opacity:0;translate:-40% 70%}32%{opacity:1}to{opacity:0;translate:90% -88%;rotate:32deg}}

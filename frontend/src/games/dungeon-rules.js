@@ -82,7 +82,17 @@ export function resolve(d,success,reason){
    b[key]=perm(cardIds(b).filter(i=>!(b.spent||[]).includes(i)&&!b.broken.includes(i))).slice(0,effect==='hex'?3:2);
   }
   if(effect==='break'){b.broken=perm(cardIds(b).filter(i=>!(b.spent||[]).includes(i))).slice(0,2);disabledNext=perm(cardIds(a).filter(i=>i!==d.card)).slice(0,1)}
-  intercept(b,damage,result);
+  if(skill.area&&actor===0&&d.pack){
+   result.hits=[];
+   for(const [index,target] of d.pack.entries()){
+    if(!target.hp)continue;
+    const hit={index,intercepted:0};
+    intercept(target,damage,hit);
+    result.hits.push(hit);
+    result.damage+=hit.damage;result.blocked+=hit.blocked;
+    result.wallBlocked+=hit.wallBlocked;result.intercepted+=hit.intercepted;
+   }
+  }else intercept(b,damage,result);
   if(skill.burn&&result.damage)b.burn=skill.burn;
   if(a.job===0&&skill.damage&&result.damage)b.bleed=2;
  }

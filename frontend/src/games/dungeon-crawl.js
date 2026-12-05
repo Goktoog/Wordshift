@@ -70,8 +70,14 @@ const gifts=[
  pair('Yaylı salvo',4),move('Rüzgâr oku',2,7),
  move('Güneş kadehi',3,5,{healing:4}),move('Çığ dalgası',3,8,{shield:2})
 ];
+// The first cleared floor drops these before the first group encounter.
+const waveRewards=new Map([
+ [1,move('Kristal yağmuru',2,6,{effect:'crystalRain',area:true,art:'reward-crystals.webp'})],
+ [3,move('Ok yağmuru',2,5,{effect:'arrowRain',area:true,art:'reward-arrows.webp'})],
+ [5,move('Buz pisti',2,5,{effect:'bellySlide',area:true,art:'reward-slide.webp'})]
+]);
 export function offeredCard(hero){
- const first=kit(hero).cards.length===classes[hero.job].cards.length;
+ const first=!kit(hero).cards.some(c=>c.art==='crawl-gift-'+hero.job+'.webp');
  return first?{...gifts[hero.job],art:'crawl-gift-'+hero.job+'.webp'}:
   {...move('Yolcu mührü',2,4,{shield:3}),art:'crawl-chest.webp'};
 }
@@ -87,14 +93,21 @@ function enterFloor(d,previous,firstCard){
 export function startClimb(d,job,difficulty){
  if(d.phase!=='class'||!classes[job])return false;
  const base=classes[job],hero=fighter(job,{...base,cards:[...base.cards]});
- Object.assign(d,{difficulty,ward:0,floor:0});
+ Object.assign(d,{difficulty,ward:0,floor:0,floorNotice:''});
  enterFloor(d,hero);return true;
 }
 export function finishEncounter(d){
  if(d.phase!=='finished'||d.pack.some(m=>m.hp>0))return;
  if(d.units[0].hp===0||d.floor===floorCount)return;
+ const hero=d.units[0],spec=kit(hero);
+ const recovered=Math.min(3,spec.hp-hero.hp);
+ hero.hp+=recovered;
+ const reward=d.floor===1?waveRewards.get(hero.job):null;
+ let firstCard;
+ if(reward)firstCard=spec.cards.push({...reward})-1;
+ d.floorNotice=[reward&&('Kat ödülü: '+reward.name),recovered&&('Dinlenme: +'+recovered+' can')].filter(Boolean).join(' · ');
  if(d.floor%2===0)d.phase='merchant';
- else enterFloor(d,d.units[0]);
+ else enterFloor(d,hero,firstCard);
 }
 export function takeGift(d,choice){
  if(d.phase!=='merchant')return false;
