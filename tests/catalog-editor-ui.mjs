@@ -19,7 +19,7 @@ starterSets.splice(0,starterSets.length,...structuredClone(db.sets));
 let admin=false;
 globalThis.catalogRpc=async(name,args)=>{
  if(name==='wordshift_user_profile')return {data:[{is_admin:admin}]};
- if(name==='wordshift_catalog')return {data:structuredClone(db)};
+ if(name==='wordshift_catalog_sync'||name==='wordshift_catalog')return {data:structuredClone(db)};
  const set=db.sets.find(s=>s.id===args.set_key);
  if(name==='wordshift_catalog_add')set.items.push({...args.entry,id:args.item_key});
  else if(name==='wordshift_catalog_edit'){
@@ -38,9 +38,19 @@ form().querySelector('[name=front]').value='harbor';form().querySelector('[name=
 await form().onsubmit({preventDefault(){}});await flush();
 assert.equal(q('#catalogDialog').open,false);assert.equal(q('#search').value,'harbor');
 assert.equal(current().items.at(-1).front,'harbor');assert.equal(db.sets[1].items.length,2);
+const stale=current();
 q('[data-edit]').click();form().querySelector('[name=back]').value='liman bölgesi';
 await form().onsubmit({preventDefault(){}});await flush();assert.match(q('#contentList').textContent,/liman bölgesi/);
+q('[data-edit]').click();q('[data-new-sense]').click();
+assert.equal(form().querySelector('[name=front]').value,'harbor');assert.equal(form().querySelector('[name=back]').value,'');
+form().querySelector('[name=back]').value='barındırmak';await form().onsubmit({preventDefault(){}});await flush();
+const senses=current().items.filter(x=>x.front==='harbor');assert.equal(senses.length,2);assert.notEqual(senses[0].id,senses[1].id);
+q('[data-del]').click();await flush();assert.equal(current().items.find(x=>x.front==='harbor').back,'barındırmak');
 q('[data-del]').click();await flush();assert.equal(current().items.length,2);
+const {begin}=await import('../frontend/src/features/session.js');
+const state=await import('../frontend/src/core/state.js');
+begin('cards',stale);assert.ok(!state.session.pool.some(x=>x.front==='harbor'));
+go('starter',db.sets[0].id);await flush();
 q('[data-section]').value='sentences';q('[data-section]').onchange();assert.ok(q('[data-delete-set]').hidden);
 setUser({id:'guest',guest:true,name:'Misafir',level:'A1',sets:[],stats:{total:0,correct:0}});
 go('starter',db.sets[1].id);await flush();assert.equal(q('[data-add]'),null);

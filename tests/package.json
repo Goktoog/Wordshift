@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node community-sql.mjs && node study-ui.mjs && node discovery-ui.mjs && node auth-ui.mjs && node auth-callback.mjs && node starter-ui.mjs && node profile-ui.mjs && node pvp-sql.mjs && node pvp-ui.mjs && node meteor-ui.mjs && node studio-ui.mjs && node friends-update.mjs && node turn-hud.mjs && node dungeon-crawl.mjs && node dungeon-ui.mjs && node dungeon-sql.mjs"
+    "test": "node community-sql.mjs && node study-ui.mjs && node discovery-ui.mjs && node auth-ui.mjs && node auth-callback.mjs && node starter-ui.mjs && node profile-ui.mjs && node pvp-sql.mjs && node pvp-ui.mjs && node meteor-ui.mjs && node studio-ui.mjs && node friends-update.mjs && node turn-hud.mjs && node dungeon-crawl.mjs && node dungeon-ui.mjs && node dungeon-sql.mjs && node catalog-editor-ui.mjs && node catalog-senses.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.17",

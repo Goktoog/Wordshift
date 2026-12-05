@@ -1,3 +1,4 @@
+import { refreshBeforeStudy } from '../services/catalog.js';
 import { goalCard, bindGoal } from '../features/goals.js';
 import { gameTiles, onlineGamePicker } from '../games/catalog.js';
 import { online, stopOnline, leaveOnline, openOnline, getPool, setPool } from '../games/online.js';
@@ -56,6 +57,14 @@ function navigate(p,arg,push){
  if(p==='detail')setSetId(arg);
  if(p==='starter'){setSharedSet(starterById(arg)||null);setSetId(arg)}
  render();
+ if(p==='home'||p==='starter'){
+  const ticket=navigation;
+  refreshBeforeStudy(changed=>{
+   if(!changed||ticket!==navigation||page!==p||!user)return;
+   if(p==='starter')setSharedSet(starterById(arg)||null);
+   render();
+  },message=>console.warn(message));
+ }
 }
 export function render(){
  header();const v=$('view');

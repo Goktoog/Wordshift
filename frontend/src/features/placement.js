@@ -1,3 +1,4 @@
+import {refreshBeforeStudy} from '../services/catalog.js';
 import { $, escape, levels } from '../core/utils.js';
 import { user, save } from '../core/state.js';
 import { modal } from '../ui/modal.js';
@@ -6,7 +7,11 @@ import { toast } from '../ui/feedback.js';
 import { buildPlacementQuestions, placementResult, PER_LEVEL, PASS } from './level.js';
 
 export function openPlacement(onDone) {
+ const owner=user;return refreshBeforeStudy(()=>{if(user===owner)showPlacement(onDone)},toast);
+}
+function showPlacement(onDone) {
   const qs = buildPlacementQuestions(), active = levels.filter(l => qs[l]);
+  if(!active.length){toast('A1 için 10 farklı soru hazırlanamadı.');return}
   const actions = document.querySelector('#dialog .dialog-actions');
   modal('', () => false);
   actions.hidden = true;
@@ -16,7 +21,7 @@ export function openPlacement(onDone) {
   const body = h => { $('modalBody').innerHTML = h; };
 
   const intro = () => {
-    body(`<h2>Seviye belirleme sınavı</h2><p class="muted">A1'den başlayarak her seviyeden ${PER_LEVEL} kelime sorusu gelir. Bir seviyede en az ${PASS} doğru yaparsan bir üst seviyeye geçersin; yapamazsan sınav biter ve seviyen belirlenir. Tamamladığında sonuç profil seviyeni yeniden belirler. Bu sınav kelime bilgini ölçer.</p><div class="actions"><button type="button" id="plStart" class="primary">Başla</button><button type="button" id="plCancel">Vazgeç</button></div>`);
+    body(`<h2>Seviye belirleme sınavı</h2><p class="muted">A1'den başlayarak her seviyeden ${PER_LEVEL} kelime sorusu gelir. Bir seviyede en az ${PASS} doğru yaparsan bir üst seviyeye geçersin; yapamazsan sınav biter ve seviyen belirlenir. Tamamladığında sonuç profil seviyeni yeniden belirler. En fazla 60 soru (yaklaşık 5–6 dakika). Bu sınav kelime bilgini ölçer.</p><div class="actions"><button type="button" id="plStart" class="primary">Başla</button><button type="button" id="plCancel">Vazgeç</button></div>`);
     $('plStart').onclick = () => run(0, 0, {});
     $('plCancel').onclick = close;
   };

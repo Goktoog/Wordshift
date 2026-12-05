@@ -54,9 +54,20 @@ const item=state.session.pool[0], yesterday=new Date();yesterday.setDate(yesterd
 logAnswer(u,item,true,'card',yesterday);$('flip').click();$('know').click();
 assert.equal(levelProgress(u).learned,1);
 assert.equal(levelProgress(JSON.parse(localStorage.getItem('wordshift-guest-v1'))).learned,1);
-const b1Words=new Set(b1.items.filter(item=>item.type==='word').map(item=>item.front.trim().toLowerCase()));
-go('profile');assert.ok($('levelCard').textContent.includes('1 / '+b1Words.size+' farklı B1 kelimesi'));
+const b1Words=new Set(b1.items.filter(item=>item.type==='word').map(item=>item.id));
+go('profile');assert.ok($('levelCard').textContent.includes('1 / '+b1Words.size+' B1 kelime anlamı'));
 $('placementBtn').click();assert.ok($('plStart'));$('plCancel').click();
+$('placementBtn').click();$('plStart').click();
+for(const [level,score] of [['A1',8],['A2',7]]){
+ for(let i=0;i<10;i++){
+  const body=$('modalBody');assert.match(body.textContent,new RegExp(level+' · SORU '+(i+1)+'/10'));
+  if(i>=score){$('plSkip').click();continue}
+  const front=body.querySelector('h2').textContent;
+  const translations=new Set(starterSets.flatMap(s=>s.items).filter(x=>x.type==='word'&&x.front===front).map(x=>x.back));
+  [...body.querySelectorAll('[data-i]')].find(b=>translations.has(b.textContent)).click();
+ }
+}
+assert.deepEqual(u.placement.scores,{A1:8,A2:7});assert.equal(u.placement.level,'A1');$('plDone').click();
 const set=starterSets[0];begin('taboo',set);$('passPlay').click();$('revealSecret').click();
 const bad=document.querySelector('.ban-list span').textContent;const clue=$('writeClue');clue.querySelector('input').value=bad;clue.onsubmit({preventDefault(){},target:clue});assert.match($('view').textContent,/−25/);
 begin('taboo',set);$('soloGuess').click();

@@ -2,6 +2,7 @@ import { guessSound, sound } from '../ui/feedback.js';
 import { guessHint } from './guess-hint.js';
 import { $, escape, shuffle } from '../core/utils.js';
 import { session } from '../core/state.js';
+import { starterSets } from '../data/starter-sets.js';
 import { topStudy, exitBind, record } from '../features/session.js';
 import { forbiddenWords, normalizeGuess, violation } from './taboo-cards.js';
 import { drawingPrompt } from './drawing-words.js';
@@ -36,8 +37,16 @@ export function studioSolo(){
  function start(solo){
   const deck=shuffle(solo&&draw?sketchPool:pool).slice(0,6);
   if(!deck.length){
-   render('<p>Bu sette hazır çizim yok. Çizilebilir kelimelerle aynı cihazda iki kişi çizebilir veya hazır çizim destesini kullanabilirsin.</p><button id="pair">İki kişi oyna</button><button id="preset">Hazır çizimler</button>');
-   $('pair').onclick=()=>start(false);$('preset').onclick=()=>run(shuffle(Object.keys(sketches)).slice(0,6).map(front=>({front})),true);return;
+   const presets=new Map();
+   for(const set of starterSets)for(const item of set.items){
+    const word=normalizeGuess(item.front);
+    if(item.type==='word'&&Object.hasOwn(sketches,word))presets.set(word,{front:item.front,back:item.back});
+   }
+   render('<p>Bu sette hazır çizim yok. Aynı cihazda iki kişi çizerek oynayabilirsiniz.</p><button id="pair">İki kişi oyna</button>'+
+    (presets.size?'<button id="preset">Arşivdeki hazır çizimler</button>':''));
+   $('pair').onclick=()=>start(false);
+   if(presets.size)$('preset').onclick=()=>run(shuffle([...presets.values()]).slice(0,6),true);
+   return;
   }
   if(!solo&&deck.length%2){if(deck.length===1)deck.push(deck[0]);else deck.pop()}
   run(deck,solo);

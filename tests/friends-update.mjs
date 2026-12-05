@@ -10,7 +10,7 @@ const {logAnswer,placementResult,levelProgress,initializeMastery}=await import('
 const {starterSets}=await import('../frontend/src/data/starter-sets.js');
 const {progressKey}=await import('../frontend/src/features/progress.js');
 const bank=level=>starterSets.find(s=>s.id==='starter-'+level.toLowerCase());
-const words=level=>[...new Map(bank(level).items.filter(x=>x.type==='word').map(x=>[x.front.trim().toLowerCase(),x])).values()];
+const words=level=>bank(level).items.filter(x=>x.type==='word');
 const first=new Date(2026,10,26),second=new Date(2026,10,27),third=new Date(2026,10,28);
 const student={level:'A1'},a1=words('A1'),p=levelProgress(student,first);
 assert.equal(p.total,a1.length);assert.equal(p.required,Math.ceil(a1.length*.75));

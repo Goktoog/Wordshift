@@ -16,8 +16,8 @@ function catalog(level) {
   for (const item of set?.items || []) {
     if (item.type !== 'word') continue;
     const key = normalize(item.front);
-    if (!words.has(key)) words.set(key, item.id);
-    ids.set(item.id, words.get(key));
+    words.set(JSON.stringify([key,normalize(item.back)]),item.id);
+    ids.set(item.id,item.id);
   }
   const result = {set, words, ids};
   catalogs.set(level, result);
@@ -54,24 +54,25 @@ export function initializeMastery(user, date = new Date()) {
 
 export function levelProgress(user, date = new Date()) {
   const level = computeLevel(user), next = levels[levelIndex(level) + 1];
-  const {words} = catalog(level);
+  const {ids} = catalog(level);
   const group = mastery(user, localDay(date))[level] || {};
   let learned = 0, verified = 0, pending = 0;
-  for (const id of words.values()) {
+  for (const id of ids.keys()) {
     const word = group[id];
     if (!word) continue;
     if (!word.known) { pending++; continue; }
     learned++;
     if (word.checked) verified++;
   }
-  const total = words.size, required = Math.ceil(total * COVERAGE);
+  const total = ids.size, required = Math.ceil(total * COVERAGE);
   const needVerified = levelIndex(level) >= levelIndex('B2') ? Math.min(6, required) : 0;
   return {level, next, total, required, learned, verified, pending, needVerified,
     coverage:total ? Math.floor(100 * learned / total) : 0};
 }
 export function logAnswer(user, item, ok, source = 'checked', date = new Date()) {
   if (item?.type !== 'word' || !levels.includes(item.level)) return null;
-  const id = catalog(item.level).words.get(normalize(item.front));
+  const bank=catalog(item.level);
+  const id=bank.ids.get(item.id) || bank.words.get(JSON.stringify([normalize(item.front),normalize(item.back)]));
   if (!id) return null;
   const today = localDay(date);
   const group = mastery(user, today)[item.level] ||= {};
@@ -87,18 +88,53 @@ export function logAnswer(user, item, ok, source = 'checked', date = new Date())
   return {from:p.level, to:p.next};
 }
 
-export const PER_LEVEL=6,PASS=5;
+export const PER_LEVEL=10,PASS=8;
+// Older imported lists have no topic field. Use known contexts first, then source and part of speech.
+const placementTopics=new Map(Object.entries({
+ travel:'airport flight journey ticket station train hotel travel passenger destination luggage accommodation itinerary departure commute navigate transit voyage',
+ work:'work job company meeting salary employ employee career contract budget invest commerce revenue negotiate merger entrepreneur workforce expenditure',
+ daily:'food water bread kitchen house breakfast dinner cook shop clothes bottle coat household groceries appliance furniture',
+ social:'family friend mother father sister brother invite greet chat conversation colleague celebrate community friendship acquaintance empathy',
+ health:'health doctor nurse sick hospital illness medicine disease symptom diagnosis prevention treatment vaccine chronic clinical immunity',
+ science:'science research study experiment energy planet climate environment analysis evidence species habitat biodiversity hypothesis molecule empirical',
+ education:'school teacher student class lesson read write exam library assessment curriculum literacy scholarship tuition'
+}).flatMap(([topic,words])=>words.split(' ').map(w=>[w,topic])));
+
 export function buildPlacementQuestions() {
-  const words = starterSets.flatMap(s => s.items.filter(x => x.type === 'word'));
-  const byLevel = Object.fromEntries(levels.map(l => [l, words.filter(w => w.level === l)]));
-  const out = {};
-  for (const l of levels) {
-    const pool = [...new Map(byLevel[l].map(w=>[w.front.trim().toLowerCase(),w])).values()];
-    if (pool.length < PER_LEVEL + 3) continue;
-    out[l] = shuffle(pool).slice(0, PER_LEVEL).map(w => {
-      const wrong = shuffle([...new Set(pool.filter(o => o.front !== w.front && o.back !== w.back).map(o=>o.back))]).slice(0,3);
-      return { w, options: shuffle([w.back, ...wrong]) };
-    });
+  const out={},used=new Set();
+  const all=starterSets.flatMap(set=>set.items.filter(w=>w.type==='word'&&w.front?.trim()&&w.back?.trim()));
+  const answers=new Map();
+  for(const w of all){
+    const key=normalize(w.front);
+    if(!answers.has(key))answers.set(key,new Set());
+    answers.get(key).add(normalize(w.back));
+  }
+  for(const level of levels){
+    const bank=shuffle(all.filter(w=>w.level===level));
+    const groups=new Map();
+    for(const w of bank){
+      const key=normalize(w.front);
+      const category=w.topic || w.domain || placementTopics.get(key) || w.source?.kind || 'general';
+      const pos=w.extra?.match(/\((n|v|adj|adv|prep)\b/i)?.[1] || '';
+      const group=[category,pos].join('/');
+      if(!groups.has(group))groups.set(group,[]);
+      groups.get(group).push(w);
+    }
+    const questions=[], choices=[...new Set(bank.map(w=>w.back))];
+    const buckets=shuffle([...groups.values()]);
+    while(buckets.length&&questions.length<PER_LEVEL){
+      for(let i=buckets.length-1;i>=0&&questions.length<PER_LEVEL;i--){
+        const bucket=buckets[i],w=bucket.pop(),key=normalize(w.front);
+        if(!bucket.length)buckets.splice(i,1);
+        if(used.has(key))continue;
+        const wrong=shuffle(choices.filter(v=>!answers.get(key).has(normalize(v))));
+        const unique=[...new Map(wrong.map(v=>[normalize(v),v])).values()].slice(0,3);
+        if(unique.length<3)continue;
+        used.add(key);questions.push({w,options:shuffle([w.back,...unique])});
+      }
+    }
+    if(questions.length<PER_LEVEL)break;
+    out[level]=questions;
   }
   return out;
 }

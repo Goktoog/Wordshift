@@ -1,10 +1,16 @@
 import { $, escape } from '../core/utils.js';
-import { user, save } from '../core/state.js';
+import { user, save, page } from '../core/state.js';
 import { go } from '../core/router.js';
 import { begin } from './session.js';
 import { MASTER_AFTER, mistakeEntries, mistakeSet, removeMistake } from './mistakes.js';
 const PAGE = 50;
-export function mistakesPage() {
+import {refreshBeforeStudy} from '../services/catalog.js';
+import {toast} from '../ui/feedback.js';
+export function mistakesPage(){
+ const owner=user;
+ return refreshBeforeStudy(()=>{if(user===owner&&page==='mistakes')showMistakes()},toast);
+}
+function showMistakes() {
   const entries = mistakeEntries(user);
   $('view').innerHTML = `<p class="eyebrow">TEKRAR LİSTEM</p><h1>Yanlış bildiklerim</h1><p class="muted">Tüm modlarda (çalışma, oyunlar ve çevrimiçi maçlar) yanlış yaptığın, boş bıraktığın veya “bilmiyorum” dediğin kelime ve sorular otomatik buraya eklenir. Bir içeriği ${MASTER_AFTER} kez doğru bildiğinde listeden çıkar.</p>`
     + (entries.length

@@ -489,11 +489,11 @@ const objects = new Map([["deodorant", "deodorant"],
 export function drawingPrompt(front,translation=objects.get(front?.trim().toLowerCase())){
  return translation?front+' ('+translation+')':front;
 }
-export function drawingWords(items){
+export function drawingWords(items,allowFallback=true){
  const chosen=new Map();
  for(const item of items){
   const word=item.front?.trim().toLowerCase();
-  if(item.type==='word'&&objects.has(word))chosen.set(word,{...item,front:word,back:objects.get(word)});
+  if(item.type==='word'&&objects.has(word))chosen.set(word,{...item,front:item.front.trim(),back:item.back||objects.get(word)});
  }
- return chosen.size?[...chosen.values()]:[...objects].map(([front,back])=>({type:'word',front,back}));
+ return chosen.size||!allowFallback?[...chosen.values()]:[...objects].map(([front,back])=>({type:'word',front,back}));
 }

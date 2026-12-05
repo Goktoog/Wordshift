@@ -7,7 +7,7 @@ export function mountStudio(host, first, send){
  const narrator=first.turn===first.me, draw=first.mode==='draw', token=first.round;
  let state=first,busy=false;
  host.innerHTML='<section class="card"><div class="top"><div><p class="eyebrow">Tur '+(token+1)+' / '+first.total+'</p><h2>'+(draw?'Çiz ve Bil':'Yasak Kelime')+'</h2></div><span class="timer" id="pvpClock"></span></div>'+
-  (narrator?'<p>'+(draw?'Bu kelimeyi çiz.':'Bu kelimeyi dört yasağı kullanmadan anlat.')+'</p><h3 class="studio-secret">'+escape(draw?drawingPrompt(first.secret):first.secret)+'</h3>':
+  (narrator?'<p>'+(draw?'Bu kelimeyi çiz.':'Bu kelimeyi dört yasağı kullanmadan anlat.')+'</p><h3 class="studio-secret">'+escape(draw?drawingPrompt(first.secret,first.secretMeaning):first.secret)+'</h3>':
    '<p>'+(draw?'Çizilen kelimeyi İngilizce tahmin et.':'İpucunu oku ve İngilizce kelimeyi tahmin et.')+'</p>')+
   (draw?'<div data-pad></div>':(narrator?'<div class="ban-list">'+first.banned.map(w=>'<span class="badge">'+escape(w)+'</span>').join('')+'</div><small>Yasaklardan birini veya hedef kelimeyi gönderirsen −25 puan.</small>':'')+'<h3>İpuçları</h3><ul data-clues aria-live="polite"></ul>')+
   '<h3>Tahminler</h3><ul data-attempts aria-label="Bu turdaki tahminler" aria-live="polite"></ul>'+

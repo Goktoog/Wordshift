@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PGlite} from '@electric-sql/pglite';
+import {starterSets} from '../frontend/src/data/starter-sets.js';
+import {indexCatalog,archiveItem} from '../frontend/src/data/catalog-identity.js';
+import {buildPlacementQuestions,placementResult,logAnswer} from '../frontend/src/features/level.js';
+import {noteMistake,mistakeSet} from '../frontend/src/features/mistakes.js';
+
+import {dailyInfo} from '../frontend/src/features/goals.js';
+const test=buildPlacementQuestions(), questions=Object.values(test).flat();
+assert.equal(questions.length,60); assert.equal(new Set(questions.map(q=>q.w.front.trim().toLowerCase())).size,60);
+for(const qs of Object.values(test)){assert.equal(qs.length,10);for(const q of qs){assert.equal(q.options.length,4);assert.ok(q.options.includes(q.w.back))}}
+const passed=Array.from({length:10},(_,i)=>i<8),failed=passed.map((ok,i)=>ok&&i!==7);
+assert.equal(placementResult({A1:passed,A2:passed,B1:failed,B2:passed}),'A2');
+
+const db=new PGlite(),src=f=>readFileSync(new URL('../supabase/'+f,import.meta.url),'utf8');
+await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+create table public.wordshift_workspaces(user_id uuid primary key,document jsonb);
+create table public.wordshift_admins(user_id uuid primary key);`);
+await db.exec(src('pvp.sql'));
+const archive=src('sql-editor-2026-12-02/03-Arsivi-Etkinlestir.sql');
+await db.exec(archive.slice(archive.indexOf('create table'),archive.indexOf('do $install$')));
+await db.exec(archive.slice(archive.indexOf('create or replace function public.wordshift_catalog()'),archive.indexOf('drop table if exists public.wordshift_20261202_aktarim')));
+await db.exec(src('09-Zindan-Penguen-ve-Kartlar.sql'));
+const migration=src('10-Arsiv-Kimligi-ve-PvP.sql');
+await db.exec(migration);await db.exec(migration);
+const uid=crypto.randomUUID(),peer=crypto.randomUUID(),setId='starter-b1';
+for(const id of [uid,peer]){await db.query('insert into auth.users values($1)',[id]);await db.query('insert into public.wordshift_workspaces values($1,$2)',[id,{name:'Test',level:'B1'}])}
+await db.query('insert into public.wordshift_admins values($1)',[uid]);
+const initial=['charge|ücret','charge|şarj etmek','apple|elma','table|masa','chair|koltuk','tree|ağaç','ball|top'].map((s,i)=>({id:'w'+i,type:'word',level:'B1',front:s.split('|')[0],back:s.split('|')[1]}));
+const quiz={id:'q0',type:'mc',level:'B1',front:'“charge” kelimesinin / kalıbının Türkçe karşılığı hangisidir?',back:'ücret',options:['ağaç','top','elma'],source:{label:'Wordshift · kaynak kelimeden üretilen alıştırma'}};
+await db.query('insert into wordshift_private.catalog_sets values($1,0,$2)',[setId,{id:setId,name:'B1',starterSource:true,items:[...initial,quiz]}]);
+const call=async(sql,params=[]) =>(await db.query(sql,params)).rows[0]?.v;
+const sync=async()=>{const data=await call('select public.wordshift_catalog_sync(null) v');starterSets.splice(0,starterSets.length,...data.sets); indexCatalog(data.removed);return data};
+const identity=item=>({...item,itemId:item.id,archiveId:setId});
+const admin=async()=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid]);await db.exec('set role authenticated')};
+await admin();const original=await sync();
+assert.equal(await call('select public.wordshift_catalog_sync($1) v',[original.version]),null);
+const user={level:'B1'};noteMistake(user,archiveItem(setId,'w0'),false);noteMistake(user,archiveItem(setId,'w1'),false);
+logAnswer(user,archiveItem(setId,'w1'),true);assert.deepEqual(Object.keys(user.wordMastery.B1),['w1']);
+const edit=(id,prev,changes)=>call('select public.wordshift_catalog_edit($1,$2,$3,$4) v',[setId,id,prev,changes]);
+await edit('w0',initial[0],{front:'charge',back:'hizmet ücreti'});
+await sync();assert.equal(archiveItem(setId,'q0').back,'hizmet ücreti');assert.equal(mistakeSet(user).items.find(i=>i.id==='w0').back,'hizmet ücreti');
+function dailyWeek(){
+ return Array.from({length:7},(_,i)=>dailyInfo('daily','B1',new Date(2026,11,7+i)).word);
+}
+assert.equal(dailyWeek().find(w=>w.id==='w0').back,'hizmet ücreti');
+const words=initial.filter(x=>x.id!=='w1').map(identity);
+const lobby=(action,ws,mode='meteor')=>call("select public.wordshift_pvp_lobby($1,$2,$3,'B1','','') v",[action,mode,JSON.stringify(ws)]);
+const room=await lobby('create',words);await db.exec('reset role');
+let deck=await call('select deck v from wordshift_private.rooms where id=$1',[room]);
+assert.equal(deck.find(w=>w.itemId==='w0').back,'hizmet ücreti');
+assert.ok(deck.every(w=>w.archiveId===setId));
+const code=await call('select code v from wordshift_private.rooms where id=$1',[room]);
+await db.query("select set_config('request.jwt.claim.sub',$1,false)",[peer]);await db.exec('set role authenticated');
+await call("select public.wordshift_pvp_lobby('join','meteor','[]','','"+code+"','') v");
+const view=await call('select public.wordshift_pvp_room($1) v',[room]);assert.ok(view.question.itemId);assert.equal(view.question.back,undefined);
+await admin();await edit('w0',archiveItem(setId,'w0'),null);
+await sync();assert.deepEqual(mistakeSet(user).items.map(i=>i.id),['w1']);assert.equal(archiveItem(setId,'w0'),null);assert.equal(archiveItem(setId,'q0'),null);
+assert.ok(dailyWeek().every(w=>w.id!=='w0'));
+await db.exec('reset role');await db.query("update wordshift_private.rooms set status='finished' where id=$1",[room]);await admin();
+const after=await lobby('create',initial.map(identity));await db.exec('reset role');
+deck=await call('select deck v from wordshift_private.rooms where id=$1',[after]);
+assert.ok(!deck.some(w=>w.itemId==='w0'));assert.equal(deck.find(w=>w.itemId==='w1').back,'şarj etmek');
+await db.query("update wordshift_private.rooms set status='finished' where id=$1",[after]);
+await admin();await edit('w2',initial[2],{front:'apple',back:'taze elma'});
+const draw=await lobby('create',[identity(initial[2])],'draw');await db.exec('reset role');
+deck=await call('select deck v from wordshift_private.rooms where id=$1',[draw]);assert.equal(deck[0].back,'taze elma');assert.equal(deck[0].itemId,'w2');
+await admin();await edit('w2',{...initial[2],back:'taze elma'},null);await db.exec('reset role');
+assert.equal(await call('select status v from wordshift_private.rooms where id=$1',[draw]),'finished');
+await db.close();console.log('PASS placement (60 unique, 8/10), independent senses, admin edit/delete, PvP decks, private question views, review and drawing.');

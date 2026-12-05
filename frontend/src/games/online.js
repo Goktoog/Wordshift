@@ -155,11 +155,11 @@ export function online(autoQuick=false){
    return events;
   }
   function creditState(s){
-   if(s?.mode==='dungeon'&&s.dungeon?.reply?.seat===s.me){const r=s.dungeon.reply;creditOnline({room:s.id,round:r.serial,kind:'a',front:r.front,back:r.back,ok:r.ok});return}
+   if(s?.mode==='dungeon'&&s.dungeon?.reply?.seat===s.me){const r=s.dungeon.reply;creditOnline({room:s.id,round:r.serial,kind:'a',archiveId:r.archiveId,itemId:r.itemId,front:r.front,back:r.back,ok:r.ok});return}
    if(!s||!s.id||!s.question||!s.answer||s.answer.lost||s.status==='waiting')return;
    const mine=arcadeModes.includes(s.mode)||['runner','meteor','sentences','buzzer','draw','taboo'].includes(s.mode)||(s.mode==='battle'&&s.turn===s.me);
    if(s.mode==='buzzer'&&!s.answer.ok&&s.phase!=='feedback')return;
-   if(mine)creditOnline({room:s.id,round:s.round,kind:'a',front:s.mode==='detective'?s.correct:s.question.front,back:s.mode==='detective'?s.question.front:s.correct||'',ok:!!s.answer.ok});
+   if(mine)creditOnline({room:s.id,round:s.round,kind:'a',archiveId:s.question.archiveId,itemId:s.question.itemId,front:s.mode==='detective'?s.correct:s.question.front,back:s.mode==='detective'?s.question.front:s.correct||'',ok:!!s.answer.ok});
   }
   function frame(){if(closed||departure)return;if(!active()){clearInterval(ownTick);stopBackground?.();scene?.stop();return}if(Date.now()-lastPoll>=((['buzzer','draw','taboo','dungeon'].includes(state?.mode)||arcadeModes.includes(state?.mode))&&state.status==='active'?350:1000)){lastPoll=Date.now();void send()}update()}
   await send();if(!active()||closed)return;ownTick=setInterval(frame,100);setTimer(ownTick);stopBackground=backgroundTick(frame);
@@ -224,7 +224,7 @@ export function online(autoQuick=false){
     }
     else if(s.mode==='blocks'){
      stage.innerHTML=`<div class="top"><h2>Kelime Blokları</h2><span class="timer" id="pvpClock"></span></div><p>Doğru eşleşme +100, yanlış eşleşme −15. Eşit puanda ilk tamamlayan kazanır.</p><p id="pairStatus" role="status"></p><div class="word-blocks">${['left','right'].map(side=>`<section><h3>${side==='left'?'İngilizce':'Türkçe'}</h3>${s[side].map(c=>`<button class="word-block" data-side="${side}" data-key="${c.key}">${escape(c.text)}</button>`).join('')}</section>`).join('')}</div>`;
-     stage.querySelectorAll('[data-side]').forEach(b=>b.onclick=async()=>{if(mutating||now()<Date.parse(state.startsAt))return;const c={side:b.dataset.side,key:+b.dataset.key};if(!pick||pick.side===c.side){pick=c;update();return}const left=c.side==='left'?c.key:pick.key,right=c.side==='right'?c.key:pick.key;pick=null;const pairFront=state.left.find(c=>c.key===left)?.text,pairBack=state.right.find(c=>c.key===right)?.text;const result=await send('pair',left,right);if(result?.answer&&pairFront)creditOnline({room:result.id,round:Date.parse(result.answer.at)||0,kind:'p',front:pairFront,back:result.answer.ok?pairBack:'',ok:!!result.answer.ok});if(result?.answer&&$('pairStatus')){sound(result.answer.ok);$('pairStatus').textContent=result.answer.ok?'✓ Eşleşti!':'✕ Tekrar dene'}update()});
+     stage.querySelectorAll('[data-side]').forEach(b=>b.onclick=async()=>{if(mutating||now()<Date.parse(state.startsAt))return;const c={side:b.dataset.side,key:+b.dataset.key};if(!pick||pick.side===c.side){pick=c;update();return}const left=c.side==='left'?c.key:pick.key,right=c.side==='right'?c.key:pick.key;pick=null;const source=state.left.find(c=>c.key===left),pairFront=source?.text,pairBack=state.right.find(c=>c.key===right)?.text;const result=await send('pair',left,right);if(result?.answer&&pairFront)creditOnline({room:result.id,round:Date.parse(result.answer.at)||0,kind:'p',archiveId:source.archiveId,itemId:source.itemId,front:pairFront,back:result.answer.ok?pairBack:'',ok:!!result.answer.ok});if(result?.answer&&$('pairStatus')){sound(result.answer.ok);$('pairStatus').textContent=result.answer.ok?'✓ Eşleşti!':'✕ Tekrar dene'}update()});
     }else if(['draw','taboo'].includes(s.mode)){
      scene=mountStudio(stage,s,send);
     }else if(arcadeModes.includes(s.mode)){
@@ -243,7 +243,7 @@ export function online(autoQuick=false){
    update();
   }
   function questionMarkup(s){return `<h2 data-actual-question>${escape(s.question.front)}</h2><div class="choices">${s.question.options.map((o,i)=>`<button data-online-answer="${i}">${escape(o)}</button>`).join('')}</div><p id="answerStatus" role="status"></p>`}
-  function bindQuestion(){root.querySelectorAll('[data-online-answer]').forEach(b=>b.onclick=async()=>{const before=state.round,asked=state.question;const result=await send('answer',+b.dataset.onlineAnswer);if(result){if(result.round===before)sound(!!result.answer?.ok);else if(result.mode==='battle'){sound(false);const known=/Doğrusu:\s*(.+)$/.exec(result.event?.text||'');if(asked)creditOnline({room:result.id,round:before,kind:'a',front:asked.front,back:known?known[1]:'',ok:false})}}})}
+  function bindQuestion(){root.querySelectorAll('[data-online-answer]').forEach(b=>b.onclick=async()=>{const before=state.round,asked=state.question;const result=await send('answer',+b.dataset.onlineAnswer);if(result){if(result.round===before)sound(!!result.answer?.ok);else if(result.mode==='battle'){sound(false);const known=/Doğrusu:\s*(.+)$/.exec(result.event?.text||'');if(asked)creditOnline({room:result.id,round:before,kind:'a',archiveId:asked.archiveId,itemId:asked.itemId,front:asked.front,back:known?known[1]:'',ok:false})}}})}
   function update(){
    if(!state||!active())return;const s=state,t=now(),start=Date.parse(s.startsAt),end=Date.parse(s.deadline),left=Math.max(0,Math.ceil((end-t)/1000));
    const board=root.querySelector('.pvp-scoreboard');if(board){board.hidden=s.status==='finished';board.classList.toggle('in-game',s.status==='active')}

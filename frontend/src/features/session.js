@@ -1,10 +1,11 @@
+import {refreshBeforeStudy} from '../services/catalog.js';
 import { drawingWords } from '../games/drawing-words.js';
 import { arcadeModes } from '../games/short-run.js';
 import { botOptions } from '../games/bot-skill.js';
 import { sentenceSet } from '../data/sentences.js';
 import { starterSets } from './starters.js';
 import { $, escape, shuffle, levels } from '../core/utils.js';
-import { user, timer, session, save, allWords, current, setSetId, setSession, setPage, setSharedSet } from '../core/state.js';
+import { user, page, timer, session, save, allWords, current, setSetId, setSession, setPage, setSharedSet } from '../core/state.js';
 import { modal } from '../ui/modal.js';
 import { header } from '../ui/header.js';
 import { toast, sound } from '../ui/feedback.js';
@@ -12,7 +13,7 @@ import { go, render } from '../core/router.js';
 import { newSet } from './sets.js';
 import { updateProgress, reviewItems, itemProgress } from './progress.js';
 import { computeLevel, logAnswer } from './level.js';
-import { noteMistake } from './mistakes.js';
+import { noteMistake, mistakeSet } from './mistakes.js';
 import { mixedQuestions, buzzerEligible } from '../games/buzzer-deck.js';
 import { gameModes } from '../games/catalog.js';
 export { gameModes };
@@ -26,7 +27,7 @@ export function record(x,ok,withSound=true){
  const set=current();if(!set)return;
  updateProgress(user,set,x,ok);
  user.stats.total++;user.stats.correct+=ok?1:0;if(ok)user.xp+=10;
- noteMistake(user,x,ok,session?.m!=='cards');
+ noteMistake(user,x,ok,session?.m!=='cards',set.starterSource?set.id:undefined);
  const up=logAnswer(user,x,ok,session?.m==='cards'?'card':'checked');
  user.level=computeLevel(user);
  save();header();if(withSound)sound(ok);
@@ -35,12 +36,24 @@ export function record(x,ok,withSound=true){
 // Kelime blokları gibi oyunlarda yanlış deneme: ilerleme kaydını bozmadan sadece seviye kanıtına yazılır.
 export function levelMiss(x){
  if(session?.m==='cards')return;
- logAnswer(user,x,false);noteMistake(user,x,false);save();
+ logAnswer(user,x,false);noteMistake(user,x,false,true,current()?.starterSource?current().id:undefined);save();
 }
 export function skipItem(x){updateProgress(user,current(),x,null);session.skipped++;save()}
 export function returnToSet(){const s=current();if(s?.mistakes){go('mistakes');return}go(s?.starterSource?'starter':s?.publicSource?'shared':'detail',s?.starterSource?s.id:s?.publicSource?{owner:s.ownerId,id:s.id}:s?.id)}
 export function begin(m,set,difficulty='normal',onlyReview=false,settings={}){
  if(!set)return;
+ if(set.starterSource||set.mistakes||set.sentenceBank||m==='sentences'){
+  const owner=user,origin=page;
+  return refreshBeforeStudy(()=>{
+   if(owner!==user||origin!==page)return;
+   const fresh=set.starterSource?starterSets.find(s=>s.id===set.id):set.mistakes?mistakeSet(user):set.sentenceBank?sentenceSet(set.name.split(' · ').pop()):set;
+   if(!fresh){toast('Bu hazır set arşivden silindi.');return}
+   start(m,fresh,difficulty,onlyReview,settings);
+  },toast);
+ }
+ return start(m,set,difficulty,onlyReview,settings);
+}
+function start(m,set,difficulty,onlyReview,settings){
  if(m==='sentences'&&!set.sentenceBank){
   const namedLevel=set.name?.toUpperCase().match(/\b([ABC][12])\b/)?.[1];
   const counts=new Map();
@@ -54,7 +67,7 @@ export function begin(m,set,difficulty='normal',onlyReview=false,settings={}){
  if(filter==='questions')source=source.filter(x=>x.type!=='word');
  else if(filter==='source-exam')source=source.filter(x=>x.sourceQuestion);
  else if(filter!=='all')source=source.filter(x=>x.type===filter);
- const suitable=m==='draw'?drawingWords(source):m==='buzzer'?source.filter(buzzerEligible):['test','exam','learn'].includes(m)?source:source.filter(x=>x.type==='word');
+ const suitable=m==='draw'?drawingWords(source,!set.starterSource&&!set.mistakes):m==='buzzer'?source.filter(buzzerEligible):['test','exam','learn'].includes(m)?source:source.filter(x=>x.type==='word');
  const ordered=m==='buzzer'?mixedQuestions(suitable,suitable.length):filter==='source-exam'?suitable.slice().sort((a,b)=>a.questionNumber-b.questionNumber):shuffle(suitable);
  const limit=Number(settings.limit)||0, pool=limit?ordered.slice(0,limit):ordered;
  if(m==='dungeon'&&(new Set(pool.map(w=>w.front)).size<4||new Set(pool.map(w=>w.back)).size<4)){toast('Zindan Düellosu için en az 4 farklı kelime ve anlam gerekli.');return}

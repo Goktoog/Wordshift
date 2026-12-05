@@ -23,7 +23,7 @@ assert.equal(creditOnline({room:'r1',round:0,kind:'a',front:'word3',back:'kelime
 // Yanlış cevap: listeye ve maç kaydına eklenir, XP artmaz.
 creditOnline({room:'r1',round:1,kind:'a',front:'word4',back:'',ok:false});
 assert.equal(u.xp,10);assert.equal(u.stats.total,2);
-assert.ok(u.mistakes['i:a2-4']);assert.deepEqual(u.pvpMistakes.r1,[{front:'word4',back:'kelime4'}]);
+assert.ok(u.mistakes['a:'+JSON.stringify(['starter-a2','a2-4'])]);assert.deepEqual(u.pvpMistakes.r1,[{front:'word4',back:'kelime4',archiveId:'starter-a2',id:'a2-4'}]);
 assert.match(wrongWordsMarkup('r1'),/word4/);assert.equal(wrongWordsMarkup('yok'),'');
 // Bilinmeyen (yerel setlerde olmayan) kelime: XP verilir, back biliniyorsa listeye girer, seviye kanıtı yazılmaz.
 creditOnline({room:'r1',round:2,kind:'a',front:'unknownword',back:'bilinmeyen',ok:false});
