@@ -19,7 +19,7 @@ const monsters=[
   move('Taş yumruk',1,4),move('Rün zırhı',2,2,{shield:3}),move('Yer sarsıntısı',3,5)]}
 ];
 const dragon={id:'dragon',name:'Köz ejderhası',color:'#ff925d',cards:[
- move('Pençe darbesi',1,4),move('Kor nefesi',2,4,{burn:2}),move('Alev seli',3,6,{burn:2})]};
+ move('Yer sarsan adım',2,4,{effect:'stomp'}),move('Kor nefesi',3,3,{burn:2}),move('Kuyruk savuruşu',1,3,{effect:'tailSweep'})]};
 const bestiary=new Map([...monsters,dragon].map(m=>[m.id,m]));
 // Each entry has its own HP budget. Party size does not multiply enemy actions.
 const waves=[

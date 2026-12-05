@@ -7,13 +7,14 @@ import {record,topStudy,exitBind,begin} from '../features/session.js';
 import {botProfile} from './bot-skill.js';
 
 const media='./assets/dungeon/';
+const dragonLines=['You are too weak!', 'Even the mountain fears my steps.', 'My scales have outlasted kingdoms.', 'Is that all you have?'];
 const unitArt=(job,attack=false)=>job===5?media+'penguin-'+(attack?'throw':'idle')+'.webp':media+'unit-'+(job*2+Number(attack))+'.webp';
 const levelRank=w=>['A1','A2','B1','B2','C1','C2'].indexOf(w.level);
 const skillText=(job,c)=>[
  c.area?'Her düşmana '+c.damage+' hasar.':c.damage?c.damage+(c.effect==='double'?' × 2':'')+' hasar.':'',effects[c.effect],
  c.shield?c.shield+' kalkan kazan.':'',c.healing?c.healing+' can yenile.':'',
  job<0&&c.damage?'C1/C2 kelimesiyle +1 hasar.':'',
- c.burn?'Cana ulaşırsa 2 tur yakar. Her tur sonunda 2 can kaybettirir.':'',
+ c.burn?'Cana ulaşırsa 2 tur yakar. Her tur sonunda 1 can kaybettirir.':'',
  job===0&&c.damage&&c.effect!=='slash'?'Cana ulaşırsa 2 tur kanatır.':'',
  c.effect==='turret'?'Vuruşu önce taret karşılar. Tekrar kurarsan mevcut taret yenilenir.':''
 ].filter(Boolean).join(' ');
@@ -98,10 +99,22 @@ function merchant(d){
 }
 // Both transports use the same presentation. HUD polling must not restart an attack or clear typed text.
 export function mountDungeon(host,act){
- host.innerHTML='<section class="dungeon"><header class="dg-bar"><span class="dg-turn">Zindan Düellosu</span><span class="dg-clock"></span><button type="button" class="dg-music"></button></header><div class="dg-select"></div><div class="dg-game" hidden><div class="dg-arena"></div><div class="dg-center" aria-hidden="true"></div><div class="dg-message" role="status"></div><div class="dg-prompt" data-dungeon-question></div><div class="dg-hand"></div></div></section>';
+ host.innerHTML='<section class="dungeon"><header class="dg-bar"><span class="dg-turn">Zindan Düellosu</span><span class="dg-clock"></span><button type="button" class="dg-music"></button></header><div class="dg-select"></div><div class="dg-game" hidden><div class="dg-arena"></div><div class="dg-dragon-speech" role="status" lang="en" hidden></div><div class="dg-center" aria-hidden="true"></div><div class="dg-message" role="status"></div><div class="dg-prompt" data-dungeon-question></div><div class="dg-hand"></div></div></section>';
  const audio=dungeonAudio(host);
  const q=s=>host.querySelector(s);
  let old='',handKey='',arenaKey='',pending=false,latest,stopped=false,selected=-1,previousHP=null;
+ let spokenTurn=-1,speechTimer;
+ function dragonSpeech(d){
+  if(d.phase!=='hand'||d.deal===spokenTurn||!d.pack||kit(d.units[1]).id!=='dragon')return;
+  // Speak on entry, then on every third dragon turn. Quiz and timer updates never repeat a line.
+  if(d.deal!==0&&d.deal%6!==5)return;
+  spokenTurn=d.deal;
+  const bubble=q('.dg-dragon-speech');
+  bubble.textContent=d.deal===0?'I am the undefeated dragon!':dragonLines[Math.floor(d.deal/6)%dragonLines.length];
+  bubble.hidden=false;
+  clearTimeout(speechTimer);
+  speechTimer=setTimeout(()=>{bubble.hidden=true},2800);
+ }
  const buttons='[data-job],[data-confirm-job],[data-gift],[data-target],[data-card],[data-answer-dg]';
  async function send(type,value,extra){
   if(pending||stopped)return;
@@ -140,6 +153,8 @@ export function mountDungeon(host,act){
   if(select.childElementCount)select.replaceChildren();
   if(!d.units.every(Boolean))return;
   const arena=q('.dg-arena');
+  dragonSpeech(d);
+  arena.classList.remove('dg-quake');
   if(d.floor)arena.dataset.depth=String(Math.ceil(d.floor/2));
   const grouped=d.pack?.length>1;
   arena.classList.toggle('grouped',!!grouped);
@@ -191,6 +206,12 @@ export function mountDungeon(host,act){
    const skill=kit(d.units[d.last.actor]).cards[d.last.card];
    actor.classList.add('attacking','job-'+job,(job<=0&&skill.damage&&!skill.burn||skill.effect==='slide')?'melee':'ranged');
    const effect=skill.effect;
+   if(effect==='stomp'||effect==='tailSweep'){
+    actor.classList.add(effect);
+    actor.querySelector('.dg-hit').src=media+(effect==='stomp'?'dragon-stomp.webp':'dragon-tail.webp');
+    arena.insertAdjacentHTML('beforeend',effect==='stomp'?'<i aria-hidden="true" class="dg-ground-wave"></i>':'<i aria-hidden="true" class="dg-tail-arc"></i>');
+    if(effect==='stomp')arena.classList.add('dg-quake');
+   }
    if(effect==='wall')arena.querySelector('.dg-ice-wall.side-'+side)?.classList.add('building');
    if(skill.area&&d.last.hits){
     const slots=arena.querySelectorAll('.dg-slot');
@@ -235,7 +256,7 @@ export function mountDungeon(host,act){
   const cards=q('.dg-hand');if(hk!==handKey){handKey=hk;cards.innerHTML=hand(d,me);void audio.cue('deal')}
   for(const b of cards.children)b.disabled=!mine||d.phase!=='hand'||!canPlay(d.units[me],Number(b.dataset.card));
  }
- return {update,stop(){stopped=true;audio.stop();host.onclick=null}};
+ return {update,stop(){stopped=true;clearTimeout(speechTimer);audio.stop();host.onclick=null}};
 }
 
 export function dungeonSolo(){
@@ -309,7 +330,7 @@ export function dungeonSolo(){
       const c=kit(u).cards[i];
       let value=(u.freeze.includes(i)?Math.min(1,c.damage):c.damage)*(c.effect==='double'?2:1);
       value+=Math.min(kit(u).hp-u.hp,c.healing||0)+Math.min(8-u.shield,c.shield||0);
-      if(c.burn&&!d.units[0].burn)value+=4;
+      if(c.burn&&!d.units[0].burn)value+=c.burn;
       return value*Math.pow(dungeonBotChance(d.difficulty,'B1',d.misses),c.need-1)-(u.curse.includes(i)?3:0);
      };
      options.sort((a,b)=>merit(b)-merit(a));

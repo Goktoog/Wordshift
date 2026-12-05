@@ -64,7 +64,7 @@ export function resolve(d,success,reason){
    result.critical=!frozen&&Math.random()*100<kit(a).crit+(effect==='precise'?35:0);
    damage=(frozen?1:damage)*(result.critical?2:1)*(effect==='double'?2:1);
   }
-  if(a.job<0&&damage&&!frozen)damage=Math.min(kit(a).id==='dragon'?7:6,damage+Number(!!d.hardMobWord));
+  if(a.job<0&&damage&&!frozen)damage=Math.min(kit(a).id==='dragon'?5:6,damage+Number(!!d.hardMobWord));
   const healing=skill.healing??(effect==='restore'?10:effect==='heal'?6:0);
   result.healed=Math.min(healing,kit(a).hp-a.hp);a.hp+=result.healed;
   const shield=skill.shield??(effect==='guard'?5:effect==='ward'?4:effect==='spark'?2:0);
@@ -99,7 +99,7 @@ export function resolve(d,success,reason){
  if(a.hp&&(b.hp||actor===0&&d.pack?.some(m=>m.hp>0))){
   result.poisonTick=Math.min(a.hp,a.poison);a.hp-=result.poisonTick;
   result.bleedTick=Math.min(a.hp,Number(a.bleed>0));a.hp-=result.bleedTick;
-  if(a.burn>0){result.burnTick=Math.min(2,a.hp);a.hp-=result.burnTick;a.burn--}
+  if(a.burn>0){result.burnTick=Math.min(1,a.hp);a.hp-=result.burnTick;a.burn--}
 
  }
  a.poison=Math.max(0,a.poison-1);a.bleed=Math.max(0,a.bleed-1);

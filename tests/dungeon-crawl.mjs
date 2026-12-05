@@ -17,7 +17,12 @@ for(const difficulty of ['easy','normal','hard']){
    // Every creature's complete chain, including the difficult-word bonus, stays within the damage cap.
    for(const [i,skill] of kit(mob).cards.entries()){
     const sim=structuredClone(d);sim.turn=1;sim.card=i;sim.hardMobWord=true;resolve(sim,true,'');
-    assert.ok(sim.last.damage<=(kit(mob).id==='dragon'?7:6));assert.equal(sim.last.critical,false);
+    assert.ok(sim.last.damage<=(kit(mob).id==='dragon'?5:6));assert.equal(sim.last.critical,false);
+    if(kit(mob).id==='dragon'){
+     assert.equal(mob.hp,{easy:48,normal:54,hard:60}[difficulty]);
+     assert.deepEqual(kit(mob).cards.map(c=>c.effect),['stomp','strike','tailSweep']);
+     assert.equal(sim.last.damage,Math.min(skill.damage+1,5));
+    }
     if(skill.damage)assert.ok(sim.last.damage>=skill.damage);
    }
    if(n===1&&job===3){commitCard(hero,2);assert.ok(!canPlay(hero,2))}
@@ -63,7 +68,7 @@ victory(group);takeGift(group,'ward');victory(group);
 const dragon=group.units[1],hero=group.units[0];assert.equal(kit(dragon).id,'dragon');assert.equal(dragon.hp,54);
 group.turn=1;group.card=1;hero.shield=8;resolve(group,true,'');assert.ok(!hero.burn);
 hero.shield=0;resolve(group,true,'');assert.equal(hero.burn,2);
-group.turn=0;for(const duration of [1,0]){const hp=hero.hp;resolve(group,false,'');assert.equal(group.last.burnTick,2);assert.equal(hero.hp,hp-2);assert.equal(hero.burn,duration)}
+group.turn=0;for(const duration of [1,0]){const hp=hero.hp;resolve(group,false,'');assert.equal(group.last.burnTick,1);assert.equal(hero.hp,hp-1);assert.equal(hero.burn,duration)}
 resolve(group,false,'');assert.ok(!group.last.burnTick);
 // Seeded comparison with the prior 62% per-word probability on B1.
 let seed=42;const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
