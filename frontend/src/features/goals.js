@@ -242,8 +242,9 @@ export function dailyInfo(goal, level, date = new Date()) {
 const categories = [
  ['daily','🌍','Genel İngilizce'], ['travel','🧳','Yurt dışı seyahat'],
  ['social','💬','Arkadaşlarımla sohbet'], ['work','💼','İş ve kariyer'],
- ['exam','🎓','Sınava hazırlanıyorum']
+ ['exam','🎓','Sınava hazırlanıyorum'], ['other','✦','Diğer / henüz karar vermedim']
 ];
+goals.other=['Diğer',goals.daily[1]];
 goals['yokdil-fen']=['YÖKDİL Fen',goals.yokdil[1]];
 const exams = [['yds','✏️','YDS'], ['yokdil','📚','YÖKDİL'], ['yokdil-fen','🔬','YÖKDİL Fen']];
 const isExam = id => exams.some(([key])=>key===id);
@@ -274,44 +275,50 @@ export function editGoal(refresh) {
  const account=user, dialog=$('goalDialog');
  if(!account || !dialog || dialog.open)return;
  const draft=new Set(selectedGoals(account));
- let includeExams=[...draft].some(isExam), examStep=false;
+ let includeExams=[...draft].some(isExam), step='purpose';
  let target=account.targetLevel||levels[Math.min(5,levelIndex(account.level)+1)], minutes=account.dailyMinutes||10;
- const active=id=>id==='exam'?includeExams:draft.has(id);
- function renderStep() {
-  const choices=examStep?exams:categories;
-  dialog.innerHTML=`<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">${examStep?'Hangi sınavlara hazırlanıyorsun?':'İngilizceyi ne için öğreniyorsun?'}</h2>
-   <p>${examStep?'Hazırlandığın sınavların hepsini seçebilirsin.':'Birden fazla hedef seçebilir, dilediğinde profilinden değiştirebilirsin.'}</p></div>
-   <button type="button" class="goal-close" aria-label="Kapat">×</button></header>
-   <div class="goal-grid">${choices.map(([id,icon,label])=>`<button type="button" class="goal-tile" data-goal="${id}" aria-pressed="${active(id)}"><span class="goal-icon" aria-hidden="true">${icon}</span><span>${label}</span><i aria-hidden="true">✓</i></button>`).join('')}</div>
-   <div class="section"><label>Hangi seviyeye ulaşmak istiyorsun? <select id="targetLevel">${levels.map(l=>'<option '+(l===target?'selected':'')+'>'+l+'</option>').join('')}</select></label>
-   <label>Günde kaç dakika ayırabilirsin? <select id="dailyMinutes">${[5,10,15,20,30].map(m=>'<option value="'+m+'" '+(m===minutes?'selected':'')+'>'+m+' dakika</option>').join('')}</select></label></div>
-   <footer class="goal-footer"><button type="button" class="goal-back">${examStep?'Geri':'Vazgeç'}</button><button type="button" class="goal-save primary"></button></footer><div class="goal-error" role="alert"></div>`;
-  $('targetLevel').onchange=e=>{target=e.target.value};
-  $('dailyMinutes').onchange=e=>{minutes=Number(e.target.value)};
+ const titles={purpose:'İngilizceyi ne için öğreniyorsun?',exam:'Hangi sınavlara hazırlanıyorsun?',level:'Hangi seviyeye ulaşmak istiyorsun?',time:'Günde kaç dakika ayırabilirsin?'};
+ const hints={purpose:'Sana uyan hedefleri seç.',exam:'Birden fazla sınav seçebilirsin.',level:'Günlük görevindeki kelimeleri bu hedefe göre seçeriz.',time:'Günlük görevin uzunluğunu bu seçim belirler.'};
+ const descriptions=['Başlangıç','Temel','Orta','Orta üstü','İleri','Ustalık'];
+ function renderStep(){
+  const path=includeExams?['purpose','exam','level','time']:['purpose','level','time'];
+  const choices=step==='purpose'?categories:step==='exam'?exams:step==='level'?levels.map((l,i)=>[l,l,descriptions[i]]):[5,10,15,20,30].map(m=>[String(m),m,'dakika']);
+  const active=id=>step==='level'?target===id:step==='time'?minutes===Number(id):id==='exam'?includeExams:draft.has(id);
+  dialog.innerHTML=`<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">${titles[step]}</h2><p>${hints[step]}</p></div><button class="goal-close" aria-label="Kapat">×</button></header>
+   <div class="plan-track" aria-label="Adım ${path.indexOf(step)+1} / ${path.length}">${path.map((_,i)=>'<span class="'+(i<=path.indexOf(step)?'filled':'')+'"></span>').join('')}</div>
+   <div class="goal-grid plan-choices">${choices.map(([id,icon,label])=>`<button class="goal-tile" data-goal="${id}" aria-pressed="${active(id)}"><strong>${icon}</strong><span>${label}</span><i aria-hidden="true">✓</i></button>`).join('')}</div>
+   <footer class="goal-footer"><button class="goal-back">${step==='purpose'?'Vazgeç':'Geri'}</button><button class="goal-save primary">${step==='time'?'Planımı kaydet':'Devam et →'}</button></footer><div class="goal-error" role="alert"></div>`;
   const advance=dialog.querySelector('.goal-save');
-  function sync() {
-   advance.textContent=examStep?'Hedeflerimi kaydet':includeExams?'Sınavları seç →':'Hedeflerimi kaydet';
-   advance.disabled=examStep && ![...draft].some(isExam);
+  function sync(){
+   advance.disabled=step==='exam'&&![...draft].some(isExam);
+   dialog.querySelectorAll('[data-goal]').forEach(b=>b.setAttribute('aria-pressed',String(active(b.dataset.goal))));
   }
-  dialog.querySelectorAll('[data-goal]').forEach(button=>{
-   button.onclick=()=>{
-    const id=button.dataset.goal;
-    if(id==='exam'){
-     includeExams=!includeExams;
-     if(!includeExams)for(const [key] of exams)draft.delete(key);
-    }else if(draft.has(id))draft.delete(id);
-    else draft.add(id);
-    button.setAttribute('aria-pressed',String(active(id)));sync();
-   };
+  dialog.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{
+   const id=b.dataset.goal;
+   if(step==='level')target=id;
+   else if(step==='time')minutes=Number(id);
+   else if(id==='exam'){
+    draft.delete('other');includeExams=!includeExams;
+    if(!includeExams)for(const [key] of exams)draft.delete(key);
+   }else if(draft.has(id))draft.delete(id);
+   else{
+    if(id==='other'){draft.clear();includeExams=false}
+    else draft.delete('other');
+    draft.add(id);
+   }
+   sync();
   });
   dialog.querySelector('.goal-close').onclick=()=>dialog.close();
   dialog.querySelector('.goal-back').onclick=()=>{
-   if(!examStep){dialog.close();return}
-   examStep=false;renderStep();
+   if(step==='purpose'){dialog.close();return}
+   step=path[path.indexOf(step)-1];renderStep();
   };
   advance.onclick=()=>{
-   if(!examStep && includeExams){examStep=true;renderStep();return}
-   if(user!==account || advance.disabled)return;
+   if(user!==account||advance.disabled)return;
+   if(step!=='time'){
+    step=step==='purpose'?(includeExams?'exam':'level'):step==='exam'?'level':'time';
+    renderStep();return;
+   }
    const old=account.learningGoals,legacy=account.learningGoal;
    const previous=[account.targetLevel,account.dailyMinutes];
    account.targetLevel=target;account.dailyMinutes=minutes;

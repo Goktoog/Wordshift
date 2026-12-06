@@ -1,5 +1,5 @@
 import {user,save,page} from '../core/state.js';
-import {$,escape,levels} from '../core/utils.js';
+import {$,escape,levels,shuffle} from '../core/utils.js';
 import {starterSets} from '../data/starter-sets.js';
 import {sentences} from '../data/sentences.js';
 import {archiveItem,archiveOf} from '../data/catalog-identity.js';
@@ -65,17 +65,21 @@ export function planFor(account,date=new Date()){
 }
 export function dailyCard(account){
  const plan=planFor(account);
- const labels={review:'kelimeyi hatırla',new:'yeni kelime öğren',sentence:'cümle tamamla'};
- const summary=Object.entries(labels).map(([kind,label])=>{
-  const count=plan.steps.filter(s=>s.kind===kind&&resolve(account,s)).length;
-  return count?count+' '+label:'';
- }).filter(Boolean).join(', ');
+ const rows=[];
+ for(const [kind,title] of [['review','Yanlış bildiklerim'],['new','Yeni kelimeler'],['sentence','Cümle tamamlama']]){
+  const entries=plan.steps.filter(s=>s.kind===kind&&resolve(account,s));
+  if(!entries.length)continue;
+  const set=starterSets.find(s=>s.id===entries[0].source);
+  const text=kind==='review'?'Önceki çalışmalarda yanlış yaptığın veya boş bıraktığın kelimeler.':kind==='new'?(set?.name||'Hazır')+' arşivinden henüz çalışmadığın kelimeler.':'Seviyene uygun cümlelerde eksik kelimeyi bul.';
+  const sample=kind==='sentence'?'':entries.slice(0,3).map(s=>resolve(account,s).front).join(' · ');
+  rows.push(`<div class="mission-row"><strong>${title} <small>· ${entries.length}</small></strong><span>${escape(text)}</span>${sample?'<em lang="en">'+escape(sample)+'</em>':''}</div>`);
+ }
  const done=plan.index>=plan.steps.length;
- return '<section class="card section"><h2>Bugünkü görev</h2><p>'+plan.minutes+' dakika · '+
-  (!plan.steps.length?'Bugün için uygun içerik bulunamadı.':done?'Bugünkü görevini tamamladın.':summary)+'</p>'+
-  (done?'':'<button class="primary" id="startDaily">'+(plan.index?'Göreve devam et':'Göreve başla')+'</button>')+
-  '<p id="dailyError" role="status"></p></section>';
+ return `<section class="card section mission"><div class="top"><h2>Bugünkü görev</h2><span class="badge">Günlük hedef · ${plan.minutes} dk</span></div>
+  ${done?'<p>'+(plan.steps.length?'Bugünkü görevi tamamladın.':'Bugün için uygun içerik bulunamadı.')+'</p>':`<p>Kelime turunda anlamları eşleştir ve karışık harflerden kelimeleri bul. Görevin uzunluğu günlük süre hedefine göre ayarlanır. Kendi hızında oynayabilirsin.</p>
+  <div class="mission-rows">${rows.join('')}</div><button class="primary" id="startDaily">${plan.index?'Tura devam et':'Göreve başla'} →</button>`}</section><p id="dailyError" role="status"></p>`;
 }
+const normalize=value=>value.normalize('NFKC').trim().toLowerCase().replace(/[.,!?;:]+$/,'');
 export function bindDaily(refresh){
  const start=$('startDaily');
  if(!start)return;
@@ -87,6 +91,7 @@ export function bindDaily(refresh){
    const plan=account.dailyTask=planFor(account);
    save();
    const dialog=document.createElement('dialog');
+   dialog.className='goal-dialog mission-game';
    dialog.setAttribute('aria-label','Bugünkü görev');
    document.body.append(dialog);
    dialog.addEventListener('close',()=>{dialog.remove();if(user===account&&page==='home')refresh()},{once:true});
@@ -101,29 +106,60 @@ export function bindDaily(refresh){
     }
     if(!item){dialog.close();return}
     const sentence=step.kind==='sentence';
-    const words=sentence?item.back.split(/\s+/):[];
+    const words=sentence?item.back.trim().split(/\s+/):[];
     const slot=sentence?words.reduce((best,w,i)=>w.length>words[best].length?i:best,0):0;
-    const answer=sentence?words[slot]:item.back;
-    const prompt=sentence?words.map((w,i)=>i===slot?'____':w).join(' '):item.front;
-    dialog.innerHTML='<h2>Bugünkü görev · '+(plan.index+1)+'/'+plan.steps.length+'</h2><p>'+
-     (sentence?'Eksik kelimeyi söyle':step.kind==='review'?'Anlamını hatırla':'Kelimeyi öğren')+'</p><h3>'+escape(prompt)+'</h3>'+
-     (sentence?'<p>'+escape(item.front)+'</p>':'')+'<div data-answer></div><button data-stop>Ara ver</button>';
+    const puzzle=!sentence&&plan.index%2===1&&/^[a-z]{3,14}$/i.test(item.front)&&new Set(item.front.toLowerCase()).size>1;
+    const answer=sentence?words[slot]:puzzle?item.front:item.back;
+    const prompt=sentence?words.map((w,i)=>i===slot?'____':w).join(' '):puzzle?item.back:item.front;
+    const title=sentence?'Cümleyi tamamla':puzzle?'Harf bulmacası':'Anlam eşleştirme';
+    dialog.innerHTML=`<div class="top"><span class="badge">Tur ${plan.index+1} / ${plan.steps.length}</span><button data-stop>Ara ver</button></div>
+     <progress aria-label="Tamamlanan tur" max="${plan.steps.length}" value="${plan.index}"></progress><div data-round></div>`;
     dialog.querySelector('[data-stop]').onclick=()=>dialog.close();
-    const panel=dialog.querySelector('[data-answer]');
-    function reveal(){
-     panel.innerHTML='<p><strong>'+escape(answer)+'</strong></p><button data-ok class="primary">'+(step.kind==='new'?'Öğrendim':'Bildim')+'</button> <button data-miss>Tekrar çalışacağım</button>';
+    const panel=dialog.querySelector('[data-round]');
+    function play(){
+     panel.innerHTML='<p class="muted">'+title+'</p><h2>'+escape(prompt)+'</h2><div data-controls></div><p data-feedback role="status"></p>';
+     const controls=panel.querySelector('[data-controls]');
+     let scored=false;
      function finish(ok){
+      if(scored)return;
       if(user!==account||plan.day!==dayNumber(new Date())){dialog.close();return}
+      scored=true;
       const set=starterSets.find(s=>s.id===step.source);
       if(set)updateProgress(account,set,item,ok);
       noteMistake(account,item,ok,true,step.source);
-      plan.index++;save();next();
+      plan.index++;save();
+      panel.querySelector('[data-feedback]').textContent=(ok?'Doğru! ':'Doğru yanıt · ')+answer;
+      controls.innerHTML='<button class="primary" data-next>'+ (plan.index===plan.steps.length?'Görevi bitir':'Sonraki tur →')+'</button>';
+      controls.firstChild.onclick=next;controls.firstChild.focus();
      }
-     panel.querySelector('[data-ok]').onclick=()=>finish(true);
-     panel.querySelector('[data-miss]').onclick=()=>finish(false);
+     if(sentence||puzzle){
+      let letters='';
+      if(puzzle){
+       let mixed=shuffle([...answer.toUpperCase()]).join('');
+       if(mixed===answer.toUpperCase())mixed=mixed.slice(1)+mixed[0];
+       letters='<p class="mission-letters" aria-label="Karışık harfler">'+escape(mixed)+'</p>';
+      }
+      controls.innerHTML=letters+(sentence?'<p>'+escape(item.front)+'</p>':'')+'<form><label>Yanıtın<input autocomplete="off" autocapitalize="none" spellcheck="false" required></label><button class="primary">Kontrol et</button></form>';
+      const input=controls.querySelector('input');
+      controls.querySelector('form').onsubmit=e=>{e.preventDefault();finish(normalize(input.value)===normalize(answer))};input.focus();
+     }else{
+      const pool=starterSets.find(s=>s.id===step.source)||starterSets[0];
+      const choices=new Set([answer]);
+      for(const other of shuffle(pool?.items||[])){
+       if(other.type==='word'&&other.front!==item.front)choices.add(other.back);
+       if(choices.size===4)break;
+      }
+      for(const choice of shuffle([...choices])){
+       const button=document.createElement('button');button.textContent=choice;
+       button.onclick=()=>finish(choice===answer);controls.append(button);
+      }
+     }
+     const skip=document.createElement('button');skip.textContent='Bilmiyorum';skip.onclick=()=>finish(false);controls.append(skip);
     }
-    if(step.kind==='new')reveal();
-    else{panel.innerHTML='<button class="primary">Yanıtı göster</button>';panel.firstChild.onclick=reveal}
+    if(step.kind==='new'){
+     panel.innerHTML='<p class="muted">Yeni kelime</p><h2>'+escape(item.front)+'</h2><p>'+escape(item.back)+'</p><button class="primary">Kelimeyle oyna →</button>';
+     panel.querySelector('button').onclick=play;
+    }else play();
    }
    next();
   },message=>{if(start.isConnected){start.disabled=false;$('dailyError').textContent=message}});

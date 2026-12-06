@@ -545,3 +545,19 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 #archiveTools label{margin:0}
 #archiveEditor fieldset{border:0;padding:0;margin:0;min-width:0}
 #archiveEditor [role=status]:empty{display:none}
+
+/* Learning preferences and daily mission */
+.plan-track{display:flex;gap:5px;margin:18px 0 24px}
+.plan-track span{height:4px;flex:1;border-radius:3px;background:var(--line)}
+.plan-track .filled{background:var(--accent)}
+.plan-choices .goal-tile{aspect-ratio:auto;min-height:92px;gap:12px}
+.plan-choices strong{font-size:1.55rem;line-height:1.1}
+#goalDialog .goal-footer{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+.mission-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:18px 0}
+.mission-row{display:grid;align-content:start;gap:7px;border:1px solid var(--line);background:var(--soft);border-radius:14px;padding:16px;overflow-wrap:anywhere}
+.mission-row span,.mission-row small{color:var(--muted)}
+.mission-row em{font-style:normal;color:var(--accent)}
+.mission-game progress{width:100%;height:6px;accent-color:var(--accent);margin:18px 0}
+.mission-game [data-controls]{display:grid;gap:10px}
+.mission-game [data-controls] button{min-height:44px;white-space:normal}
+.mission-letters{font-size:1.4rem;letter-spacing:.22em;overflow-wrap:anywhere;font-weight:700}
