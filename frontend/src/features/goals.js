@@ -227,8 +227,8 @@ export const dayNumber = date => Math.floor(Date.UTC(date.getFullYear(), date.ge
 const levelIndex = level => Math.max(0, levels.indexOf(level));
 export function dailyInfo(goal, level, date = new Date()) {
  const day = dayNumber(date), rank = levelIndex(level);
- const exam = ['yds','yokdil'].includes(goal);
- const set = starterSets.find(s => s.id === 'starter-' + (exam ? goal : level || 'A1').toLowerCase()) || starterSets[0];
+ const exam = isExam(goal);
+ const set = starterSets.find(s => s.id === 'starter-' + (exam ? goal.replace('-fen','') : level || 'A1').toLowerCase()) || starterSets[0];
  const words = (set?.items||[]).filter(x => x.type === 'word');
  const focus=goal==='travel'?/airport|travel|trip|tour|vacation|tent|cabin|accommodation|ticket|flight|journey|bus|railway|station|sail|hotel|border|customs|abroad|transport|arriv|depart|passport|destination|vehicle|ship|route|map|guide|port|baggage|luggage/:goal==='work'?/work|business|company|industry|office|career|money|salary|meeting|trade|contract|negotia|account|production|market|budget|interview|employ|report|manager|finance|investment|team|customer|profession|task|deadline/:goal==='social'?/friend|talk|chat|speak|listen|laugh|meet|visit|party|feel|story|share|communicat|convers|relationship|invite|company|discuss/:null;
  const relevant=focus?words.filter(x=>focus.test(x.front)):words;
@@ -244,13 +244,14 @@ const categories = [
  ['social','💬','Arkadaşlarımla sohbet'], ['work','💼','İş ve kariyer'],
  ['exam','🎓','Sınava hazırlanıyorum']
 ];
-const exams = [['yds','✏️','YDS'], ['yokdil','📚','YÖKDİL']];
+goals['yokdil-fen']=['YÖKDİL Fen',goals.yokdil[1]];
+const exams = [['yds','✏️','YDS'], ['yokdil','📚','YÖKDİL'], ['yokdil-fen','🔬','YÖKDİL Fen']];
 const isExam = id => exams.some(([key])=>key===id);
 function selectedGoals(account) {
  const values = Array.isArray(account.learningGoals) ? account.learningGoals : [account.learningGoal];
  return [...new Set(values.filter(id=>Object.hasOwn(goals,id)))];
 }
-export const hasGoalPreferences = account => Array.isArray(account.learningGoals) || selectedGoals(account).length>0;
+export const hasGoalPreferences = account => levels.includes(account.targetLevel) && [5,10,15,20,30].includes(account.dailyMinutes);
 
 export function goalCard(account,profile=false,date=new Date()) {
  const selected=selectedGoals(account);
@@ -258,6 +259,7 @@ export function goalCard(account,profile=false,date=new Date()) {
   const names=selected.map(id=>'<span class="goal-tag">'+escape(goals[id][0])+'</span>').join('');
   return '<section class="card section goal-card"><h2>Öğrenme hedeflerim</h2>'+
    (names?'<div class="goal-tags">'+names+'</div>':'<p class="muted">Henüz bir hedef seçmedin.</p>')+
+   (hasGoalPreferences(account)?'<p>Hedef seviye · '+escape(account.targetLevel)+' &nbsp; Günlük süre · '+account.dailyMinutes+' dakika</p>':'')+
    '<button id="editGoal">Hedeflerimi düzenle</button></section>';
  }
  const goal=selected.length?selected[dayNumber(date)%selected.length]:'daily';
@@ -273,6 +275,7 @@ export function editGoal(refresh) {
  if(!account || !dialog || dialog.open)return;
  const draft=new Set(selectedGoals(account));
  let includeExams=[...draft].some(isExam), examStep=false;
+ let target=account.targetLevel||levels[Math.min(5,levelIndex(account.level)+1)], minutes=account.dailyMinutes||10;
  const active=id=>id==='exam'?includeExams:draft.has(id);
  function renderStep() {
   const choices=examStep?exams:categories;
@@ -280,10 +283,14 @@ export function editGoal(refresh) {
    <p>${examStep?'Hazırlandığın sınavların hepsini seçebilirsin.':'Birden fazla hedef seçebilir, dilediğinde profilinden değiştirebilirsin.'}</p></div>
    <button type="button" class="goal-close" aria-label="Kapat">×</button></header>
    <div class="goal-grid">${choices.map(([id,icon,label])=>`<button type="button" class="goal-tile" data-goal="${id}" aria-pressed="${active(id)}"><span class="goal-icon" aria-hidden="true">${icon}</span><span>${label}</span><i aria-hidden="true">✓</i></button>`).join('')}</div>
+   <div class="section"><label>Hangi seviyeye ulaşmak istiyorsun? <select id="targetLevel">${levels.map(l=>'<option '+(l===target?'selected':'')+'>'+l+'</option>').join('')}</select></label>
+   <label>Günde kaç dakika ayırabilirsin? <select id="dailyMinutes">${[5,10,15,20,30].map(m=>'<option value="'+m+'" '+(m===minutes?'selected':'')+'>'+m+' dakika</option>').join('')}</select></label></div>
    <footer class="goal-footer"><button type="button" class="goal-back">${examStep?'Geri':'Vazgeç'}</button><button type="button" class="goal-save primary"></button></footer><div class="goal-error" role="alert"></div>`;
+  $('targetLevel').onchange=e=>{target=e.target.value};
+  $('dailyMinutes').onchange=e=>{minutes=Number(e.target.value)};
   const advance=dialog.querySelector('.goal-save');
   function sync() {
-   advance.textContent=examStep?'Hedeflerimi kaydet':includeExams?'Sınavları seç →':draft.size?'Hedeflerimi kaydet':'Hedef seçmeden devam et';
+   advance.textContent=examStep?'Hedeflerimi kaydet':includeExams?'Sınavları seç →':'Hedeflerimi kaydet';
    advance.disabled=examStep && ![...draft].some(isExam);
   }
   dialog.querySelectorAll('[data-goal]').forEach(button=>{
@@ -306,8 +313,11 @@ export function editGoal(refresh) {
    if(!examStep && includeExams){examStep=true;renderStep();return}
    if(user!==account || advance.disabled)return;
    const old=account.learningGoals,legacy=account.learningGoal;
+   const previous=[account.targetLevel,account.dailyMinutes];
+   account.targetLevel=target;account.dailyMinutes=minutes;
    account.learningGoals=[...draft];delete account.learningGoal;
    try{save()}catch{
+    [account.targetLevel,account.dailyMinutes]=previous;
     if(old===undefined)delete account.learningGoals;else account.learningGoals=old;
     if(legacy!==undefined)account.learningGoal=legacy;
     dialog.querySelector('.goal-error').textContent='Hedeflerin kaydedilemedi. Tekrar dene.';return;
