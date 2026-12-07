@@ -1,3 +1,5 @@
+import {begin} from './session.js';
+import {gameTitles} from '../games/catalog.js';
 import {contextPrompt} from './recall-context.js';
 import {finishDay,finishTaskDay} from './daily-streak.js';
 import {user,save,page} from '../core/state.js';
@@ -113,10 +115,33 @@ export function dailyCard(account){
  }
  const done=plan.index>=plan.steps.length;
  return `<section class="card section mission"><div class="top"><h2>Bugünkü görev</h2><span class="badge">Günlük hedef · ${plan.minutes} dk</span></div>
-  ${done?'<p>'+(plan.steps.length?'Bugünkü görevi tamamladın.':'Bugün için uygun içerik bulunamadı.')+'</p><button id="startDaily" class="primary" data-extra>5 dakika daha çalış →</button>':`<p>Kelime turunda anlamları eşleştir ve karışık harflerden kelimeleri bul. Görevin uzunluğu günlük süre hedefine göre ayarlanır. Kendi hızında oynayabilirsin.</p>
+  ${done?'<p>'+(plan.steps.length?'Bugünkü görevi tamamladın.':'Bugün için uygun içerik bulunamadı.')+'</p><button id="startDaily" class="primary" data-extra>5 dakika daha çalış →</button>':`<p>Önce kelime kartlarına göz atabilir, ardından karışık egzersizleri veya bir oyunu seçebilirsin. Görevin uzunluğu günlük süre hedefine göre ayarlanır. Kendi hızında oynayabilirsin.</p>
   <div class="mission-rows">${rows.join('')}</div><button class="primary" id="startDaily">${plan.index?'Tura devam et':'Göreve başla'} →</button>`}</section><p id="dailyError" role="status"></p>`;
 }
-const normalize=value=>value.normalize('NFKC').trim().toLowerCase().replace(/[.,!?;:]+$/,'');
+const normalize=value=>value.normalize('NFKC').trim().toLocaleLowerCase('tr').replace(/[.,!?;:]+$/,'');
+const meanings=text=>text.split(/[,;/]/).map(s=>s.trim()).filter(Boolean);
+const letterWord=item=>meanings(item.back).find(w=>/^[a-zçğıöşü]{3,16}$/iu.test(w)&&new Set(normalize(w)).size>1);
+export function arrange(account,plan){
+ if(plan.mixed)return;
+ const remaining=shuffle(plan.steps.slice(plan.index)).sort((a,b)=>Number(b.kind==='sentence')-Number(a.kind==='sentence'));
+ const buckets={choice:[],typed:[],letters:[],blank:[]};
+ for(const step of remaining){
+  const item=resolve(account,step);if(!item)continue;
+  const blank=step.kind==='sentence'||(step.kind==='review'&&step.stage%3===1&&contextPrompt(item,account.learningGoals?.includes('yokdil-fen')));
+  const eligible=blank?['blank']:['choice','typed',...(letterWord(item)?['letters','blank']:[])];
+  step.form=eligible.reduce((a,b)=>buckets[a].length<=buckets[b].length?a:b);
+  buckets[step.form].push(step);
+ }
+ const mixed=plan.steps.slice(0,plan.index),sizes=Object.fromEntries(Object.entries(buckets).map(([k,v])=>[k,v.length]));
+ const used={choice:0,typed:0,letters:0,blank:0};
+ while(Object.values(buckets).some(b=>b.length)){
+  const forms=Object.keys(buckets).filter(k=>buckets[k].length).sort((a,b)=>(used[a]+0.5)/sizes[a]-(used[b]+0.5)/sizes[b]);
+  const k=forms[0],pool=buckets[k],last=mixed.at(-1);
+  const i=pool.findIndex(s=>s.id!==last?.id||s.source!==last?.source);
+  mixed.push(pool.splice(Math.max(0,i),1)[0]);used[k]++;
+ }
+ plan.steps=mixed;plan.mixed=true;
+}
 export function bindDaily(refresh){
  const start=$('startDaily');
  if(!start)return;
@@ -127,7 +152,7 @@ export function bindDaily(refresh){
    if(user!==account||page!=='home')return;
    if(account.dailyTask?.steps.length&&account.dailyTask.index===account.dailyTask.steps.length)finishTaskDay(account,account.dailyTask.day);
    const plan=account.dailyTask=planFor(account,new Date(),start.hasAttribute('data-extra')?5:0);
-   save();
+   arrange(account,plan);save();
    const dialog=document.createElement('dialog');
    dialog.className='goal-dialog mission-game';
    dialog.setAttribute('aria-label','Bugünkü görev');
@@ -150,14 +175,12 @@ export function bindDaily(refresh){
     const sentence=step.kind==='sentence';
     const words=sentence?item.back.trim().split(/\s+/):[];
     const slot=sentence?words.reduce((best,w,i)=>w.length>words[best].length?i:best,0):0;
-    const puzzle=!sentence&&(step.kind==='practice'||plan.index%2===1)&&/^[a-z]{3,14}$/i.test(item.front)&&new Set(item.front.toLowerCase()).size>1;
-    const review=step.kind==='review',stage=step.stage||0;
-    const context=review&&stage%3===1&&contextPrompt(item,account.learningGoals?.includes('yokdil-fen'));
-    const letterReview=review&&stage%3===1&&!context;
-    const reverse=review&&(stage%3!==2);
-    const answer=reverse?item.front:sentence?words[slot]:puzzle&&!review?item.front:item.back;
-    const prompt=context|| (reverse?item.back:sentence?words.map((w,i)=>i===slot?'____':w).join(' '):puzzle&&!review?item.back:item.front);
-    const title=context?'Cümlede kullan':letterReview?'Karışık harflerden kelimeyi bul':reverse?'İngilizcesini hatırla':review?'Anlamını seç':sentence?'Cümleyi tamamla':puzzle?'Harf bulmacası':'Anlam eşleştirme';
+    const context=step.form==='blank'&&!sentence&&contextPrompt(item,account.learningGoals?.includes('yokdil-fen'));
+    const letters=step.form==='letters'&&letterWord(item);
+    const missing=step.form==='blank'&&!context&&!sentence&&letterWord(item);
+    const answer=sentence?words[slot]:context?item.front:missing||letters||item.back;
+    const prompt=context||(missing?item.front+' → '+missing[0]+'＿'.repeat(missing.length-2)+missing.at(-1):sentence?words.map((w,i)=>i===slot?'____':w).join(' '):item.front);
+    const title=sentence||context?'Boşluğu tamamla':letters?'Harflerden Türkçe anlamı bul':step.form==='typed'?'Türkçe karşılığını yaz':'Türkçe anlamını seç';
     dialog.innerHTML=`<div class="top"><span class="badge">Tur ${plan.index+1} / ${plan.steps.length}</span><button data-stop>Ara ver</button></div>
      <progress aria-label="Tamamlanan tur" max="${plan.steps.length}" value="${plan.index}"></progress><div data-round></div>`;
     dialog.querySelector('[data-stop]').onclick=()=>dialog.close();
@@ -179,21 +202,30 @@ export function bindDaily(refresh){
       controls.innerHTML='<button class="primary" data-next>'+ (plan.index===plan.steps.length?'Görevi bitir':'Sonraki tur →')+'</button>';
       controls.firstChild.onclick=next;controls.firstChild.focus();
      }
-     if(sentence||reverse||(puzzle&&!review)){
-      let letters='';
-      if((puzzle&&!review)||letterReview){
-       let mixed=shuffle([...answer.toUpperCase()]).join('');
-       if(mixed===answer.toUpperCase())mixed=mixed.slice(1)+mixed[0];
-       letters='<p class="mission-letters" aria-label="Karışık harfler">'+escape(mixed)+'</p>';
+     if(sentence||missing||letters||step.form==='typed'){
+      let tiles='';
+      if(letters){
+       let mixed=shuffle([...answer]).join('');
+       if(mixed===answer)mixed=mixed.slice(1)+mixed[0];
+       tiles='<p class="mission-letters">'+escape(mixed.toLocaleUpperCase('tr'))+'</p>';
       }
-      controls.innerHTML=letters+(sentence?'<p>'+escape(item.front)+'</p>':'')+'<form><label>Yanıtın<input autocomplete="off" autocapitalize="none" spellcheck="false" required></label><button class="primary">Kontrol et</button></form>';
+      controls.innerHTML=tiles+'<form><label>Yanıtın<input autocomplete="off" required></label><button class="primary">Kontrol et</button></form>';
       const input=controls.querySelector('input');
-      controls.querySelector('form').onsubmit=e=>{e.preventDefault();finish(normalize(input.value)===normalize(answer))};input.focus();
+      if(letters){
+       const hint=document.createElement('button');controls.prepend(hint);
+       function showHint(){
+        const left=Math.max(0,Math.ceil(plan.steps.filter(s=>s.form==='letters').length/3)-(plan.hintsUsed||0));
+        hint.textContent='Harf al · '+left+' hak';hint.disabled=!left||(step.revealed||0)>=answer.length-1;
+        input.value=answer.slice(0,step.revealed||0);
+       }
+       hint.onclick=()=>{plan.hintsUsed=(plan.hintsUsed||0)+1;step.revealed=(step.revealed||0)+1;save();showHint();input.focus()};showHint();
+      }
+      controls.querySelector('form').onsubmit=e=>{e.preventDefault();const valid=sentence||missing||letters?[answer]:[answer,...meanings(answer)];finish(valid.some(v=>normalize(input.value)===normalize(v)))};input.focus();
      }else{
-      const pool=starterSets.find(s=>s.id===step.source)||starterSets[0];
+      const pool=starterSets.flatMap(s=>s.items);
       const choices=new Set([answer]);
-      for(const other of shuffle(pool?.items||[])){
-       if(other.type==='word'&&other.front!==item.front)choices.add(other.back);
+      for(const other of shuffle(pool)){
+       if(other.type==='word'&&other.front!==item.front&&!meanings(other.back).some(v=>meanings(item.back).map(normalize).includes(normalize(v))))choices.add(context?other.front:other.back);
        if(choices.size===4)break;
       }
       for(const choice of shuffle([...choices])){
@@ -203,12 +235,39 @@ export function bindDaily(refresh){
      }
      const skip=document.createElement('button');skip.textContent='Bilmiyorum';skip.onclick=()=>finish(false);controls.append(skip);
     }
-    if(step.kind==='new'){
-     panel.innerHTML='<p class="muted">Yeni kelime</p><h2>'+escape(item.front)+'</h2><p>'+escape(item.back)+'</p><button class="primary">Kelimeyle oyna →</button>';
-     panel.querySelector('button').onclick=play;
-    }else play();
+    play();
    }
-   next();
+   const pending=plan.steps.slice(plan.index);
+   const cards=[],seen=new Set();
+   for(const step of [...pending.filter(s=>s.kind==='new'),...pending]){
+    if(step.kind==='sentence')continue;
+    const item=resolve(account,step),key=JSON.stringify([step.source,step.id||step.key]);
+    if(item&&!seen.has(key)){cards.push(item);seen.add(key)}
+   }
+   function choose(){
+    plan.previewDone=true;save();
+    dialog.innerHTML='<h2>Bugünkü kelimelerle çalış</h2><button class="primary" data-mix>Karışık egzersizlere başla</button><details class="section"><summary>Oyun veya çalışma modu seç</summary><div class="actions" data-games></div></details>';
+    dialog.querySelector('[data-mix]').onclick=next;
+    for(const [mode,label] of Object.entries({learn:'Öğren',test:'Test',exam:'Sınav',...gameTitles})){
+     const bank=mode==='sentences';
+     const items=bank?pending.filter(s=>s.kind==='sentence').map(s=>resolve(account,s)).filter(Boolean):cards;
+     if(!items.length)continue;
+     const button=document.createElement('button');button.textContent=label;dialog.querySelector('[data-games]').append(button);
+     button.onclick=()=>{
+      begin(mode,{id:'daily-'+plan.day,ownerId:'me',name:'Bugünkü görev',items,publicSource:true,daily:true,sentenceBank:bank},'normal',false,{origin:{page:'home'}});
+      if(page!=='home')dialog.close();
+     };
+    }
+   }
+   function preview(){
+    const pos=plan.cardIndex||0;
+    if(pos>=cards.length||plan.previewDone){choose();return}
+    const item=cards[pos];
+    dialog.innerHTML='<p class="muted">Kelime kartları · '+(pos+1)+' / '+cards.length+'</p><h2>'+escape(item.front)+'</h2><p>'+escape(item.back)+'</p><div class="actions"><button class="primary" data-next>Kartı geç →</button><button data-skip>Kartları atla</button></div>';
+    dialog.querySelector('[data-next]').onclick=()=>{plan.cardIndex=pos+1;save();preview()};
+    dialog.querySelector('[data-skip]').onclick=choose;
+   }
+   preview();
   },message=>{if(start.isConnected){start.disabled=false;$('dailyError').textContent=message}});
  };
 }

@@ -27,6 +27,19 @@ export function streakCard(user,date=new Date()){
   const name=labels[new Date(d*86400000).getUTCDay()];
   week+='<span class="badge" aria-label="'+name+(completed(d)?' tamamlandı':' tamamlanmadı')+'">'+name+' '+(completed(d)?'✓':'·')+'</span>';
  }
- return '<section class="card section"><div class="top"><h2>🔥 '+count+' günlük seri</h2></div><div class="actions">'+week+'</div><p>'+
- (completed(day)?'Bugünkü hedefi tamamladın.':'Bugünkü hedefe '+remaining+' kelime kaldı. Günlük görevi bitirerek de serini sürdürebilirsin.')+'</p></section>';
+ const power=Math.log2(1+count);
+ const sparks=count<2?'':Array.from({length:Math.min(12,Math.floor(power*1.7))},(_,i)=>'<i style="--i:'+i+'">✦</i>').join('');
+ return '<section class="card section streak-stage" style="--power:'+power+';--beat:'+Math.max(.55,2.6-power*.23)+'s"><div class="top"><h2><span class="streak-flame">🔥'+sparks+'</span> '+count+' günlük seri '+(count>=7?'😎':'')+'</h2></div><div class="actions">'+week+'</div><p>'+
+ (completed(day)?'Bugünkü hedefi tamamladın.':'Bugünkü hedefe '+remaining+' kelime kaldı. Günlük görevi bitirerek de serini sürdürebilirsin.')+'</p><small class="streak-note"><span lang="en">'+messages.en+'</span> <button data-streak-flip aria-label="Türkçeye çevir">⇄</button></small></section>';
+}
+
+const messages={en:'The longer your streak, the cooler this gets, buddy.',tr:'Serin uzadıkça burası daha havalı olacak, dostum.'};
+export function bindStreak(){
+ const flip=document.querySelector('[data-streak-flip]');if(!flip)return;
+ flip.onclick=()=>{
+  const line=flip.previousElementSibling;
+  const lang=line.lang==='en'?'tr':'en';line.lang=lang;
+  line.innerHTML=messages[lang].split(' ').map((word,i)=>'<span style="--word:'+i+'">'+word+'</span>').join(' ');
+  flip.setAttribute('aria-label',lang==='tr'?'İngilizceye çevir':'Türkçeye çevir');flip.classList.toggle('turned');
+ };
 }

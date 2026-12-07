@@ -1,4 +1,5 @@
-import {countWord} from './daily-streak.js';
+import {archiveOf} from '../data/catalog-identity.js';
+import {countWord,finishDay} from './daily-streak.js';
 import {refreshBeforeStudy} from '../services/catalog.js';
 import { drawingWords } from '../games/drawing-words.js';
 import { arcadeModes } from '../games/short-run.js';
@@ -27,7 +28,20 @@ export function chooseSet(m){
 export function record(x,ok,withSound=true){
  const set=current();if(!set)return;
  if(x.type==='word'&&!set.sentenceBank&&session?.m!=='cards')countWord(user);
- updateProgress(user,set,x,ok);
+ const origin=set.daily?starterSets.find(s=>s.id===archiveOf(x)):null;
+ updateProgress(user,origin||set,x,ok);
+ if(set.daily&&session?.m!=='cards'){
+  const plan=user.dailyTask,now=new Date();
+  const day=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000;
+  if(plan?.day===day&&set.id==='daily-'+day){
+   const source=archiveOf(x);
+   const i=plan.steps.findIndex((s,j)=>j>=plan.index&&s.source===source&&(s.id?s.id===x.id:user.mistakes?.[s.key]?.item?.front===x.front));
+   if(i>=0){
+    const [step]=plan.steps.splice(i,1);plan.steps.splice(plan.index,0,step);plan.index++;plan.answered=(plan.answered||0)+1;
+    if(plan.index===plan.steps.length)finishDay(user);
+   }
+  }
+ }
  user.stats.total++;user.stats.correct+=ok?1:0;if(ok)user.xp+=10;
  noteMistake(user,x,ok,session?.m!=='cards',set.starterSource?set.id:undefined);
  const up=logAnswer(user,x,ok,session?.m==='cards'?'card':'checked');
@@ -44,7 +58,7 @@ export function skipItem(x){updateProgress(user,current(),x,null);session.skippe
 export function returnToSet(){const s=current();if(s?.mistakes){go('mistakes');return}go(s?.starterSource?'starter':s?.publicSource?'shared':'detail',s?.starterSource?s.id:s?.publicSource?{owner:s.ownerId,id:s.id}:s?.id)}
 export function begin(m,set,difficulty='normal',onlyReview=false,settings={}){
  if(!set)return;
- if(set.starterSource||set.mistakes||set.sentenceBank||m==='sentences'){
+ if(!set.daily&&(set.starterSource||set.mistakes||set.sentenceBank||m==='sentences')){
   const owner=user,origin=page;
   return refreshBeforeStudy(()=>{
    if(owner!==user||origin!==page)return;
@@ -94,7 +108,7 @@ export function opts(x){if(x.sourceQuestion)return ['A','B','C','D','E'];const o
 export function answerMarkup(x,typed=false){const options=opts(x);if(!x.sourceQuestion&&((typed&&x.type==='word')||(x.type==='blank'&&!x.options?.length)||options.length<2))return '<form id="answerForm"><input id="typed" required autocomplete="off" placeholder="Cevabını yaz"><button class="primary">Kontrol et</button></form>';return '<div class="choices">'+options.map((o,i)=>'<button data-answer="'+i+'">'+escape(o)+'</button>').join('')+'</div>'}
 export function bindAnswer(x,callback){$('view').querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>callback(b.textContent,b));if($('answerForm'))$('answerForm').onsubmit=e=>{e.preventDefault();callback($('typed').value)}}
 export const equal=(a,b)=>a.trim().toLocaleLowerCase('tr')===b.trim().toLocaleLowerCase('tr');
-export function topStudy(title){return '<div class="top"><div><p class="eyebrow">'+escape(current()?.name)+'</p><h1>'+title+'</h1></div><button id="exit">'+((gameModes.includes(session?.m)||current()?.sentenceBank)&&!session?.settings?.origin?'Oyunlara dön':'Sete dön')+'</button></div>'}
+export function topStudy(title){return '<div class="top"><div><p class="eyebrow">'+escape(current()?.name)+'</p><h1>'+title+'</h1></div><button id="exit">'+(current()?.daily?'Göreve dön':(gameModes.includes(session?.m)||current()?.sentenceBank)&&!session?.settings?.origin?'Oyunlara dön':'Sete dön')+'</button></div>'}
 export function exitBind(){$('exit').onclick=()=>{
  const origin=session?.settings?.origin;
  if(origin)go(origin.page,origin.arg);
