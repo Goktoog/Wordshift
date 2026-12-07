@@ -29,11 +29,12 @@ export function archiveControls(host,set,typeNames,refresh,redraw,initialSection
    (!item&&!cefr?'<label>Seviye<select name="level">'+levels.map(l=>'<option>'+l+'</option>').join('')+'</select></label>':'')+
    '<label>'+(sentence?'Türkçe cümle':'Kelime veya soru')+'<textarea name="front" required></textarea></label>'+
    '<label>'+(sentence?'İngilizce cümle':pdf?'Doğru seçenek (A–E)':'Doğru cevap / anlam')+'<textarea name="back" required></textarea></label>'+
-   (sentence?'':'<label>Açıklama<textarea name="extra"></textarea></label>'+(pdf?'':'<label>Yanlış seçenekler (her satıra bir tane)<textarea name="options"></textarea></label>'))+
+   (sentence?'<label>Geçerli alternatif dizilimler (her satıra bir cümle)<textarea name="alternatives"></textarea></label>':'<label>Açıklama<textarea name="extra"></textarea></label>'+(pdf?'':'<label>Yanlış seçenekler (her satıra bir tane)<textarea name="options"></textarea></label>'))+
    (item?.type==='word'&&!sentence?'<button type="button" data-new-sense>Bu kelimeye ayrı anlam ekle</button>':'')+
    '<div class="actions"><button type="submit" class="primary">Kaydet</button><button type="button" data-cancel>Vazgeç</button></div></fieldset><p role="status"></p></form>';
   const form=dlg.querySelector('form'),field=form.elements;
   for(const name of ['front','back','extra'])if(field[name])field[name].value=item?.[name]||'';
+  if(field.alternatives)field.alternatives.value=(item?.alternatives||[]).join('\n');
   if(field.options)field.options.value=(item?.options||[]).join('\n');
   if(field.level)field.level.value=senseOf?.level||set.items[0]?.level||'B1';
   if(senseOf)field.front.value=senseOf.front;
@@ -48,6 +49,7 @@ export function archiveControls(host,set,typeNames,refresh,redraw,initialSection
    const status=form.querySelector('[role=status]');
    if(!patch.front||!patch.back){status.textContent='İçerik ve doğru cevap gerekli.';return}
    if(pdf&&!/^[A-E]$/.test(patch.back)){status.textContent='Doğru cevap A–E arasında olmalı.';return}
+   if(field.alternatives)patch.options=field.alternatives.value.split('\n').map(x=>x.trim()).filter(Boolean);
    if(field.extra)patch.extra=field.extra.value.trim();
    if(field.options)patch.options=[...new Set(field.options.value.split('\n').map(v=>v.trim()).filter(Boolean))];
    if(!item){patch.type=field.type?.value||'word';patch.level=cefr?set.name:field.level.value}

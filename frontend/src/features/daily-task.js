@@ -1,3 +1,5 @@
+import {paceText} from './pace.js';
+import {lessonFor,audioControl,meaningQuiz} from './listening.js';
 import {begin} from './session.js';
 import {gameTitles} from '../games/catalog.js';
 import {contextPrompt} from './recall-context.js';
@@ -60,7 +62,9 @@ export function planFor(account,date=new Date(),extra=0){
  }
  const sentenceCount=Math.max(1,Math.floor(start/240));
  const pool=rotated(sentences.filter(i=>i.level===level),day);
+ const example=rotated(sentences.filter(lessonFor),day).find(i=>!seen.has(JSON.stringify(['sentence-duel',i.id])));
  const before=steps.length;
+ if(example)add(example,'sentence');
  for(const item of pool){
   if(steps.length-before>=sentenceCount)break;
   add(item,'sentence');
@@ -115,6 +119,7 @@ export function dailyCard(account){
  }
  const done=plan.index>=plan.steps.length;
  return `<section class="card section mission"><div class="top"><h2>Bugünkü görev</h2><span class="badge">Günlük hedef · ${plan.minutes} dk</span></div>
+  <p class="muted">${escape(paceText(account))}</p>
   ${done?'<p>'+(plan.steps.length?'Bugünkü görevi tamamladın.':'Bugün için uygun içerik bulunamadı.')+'</p><button id="startDaily" class="primary" data-extra>5 dakika daha çalış →</button>':`<p>Önce kelime kartlarına göz atabilir, ardından karışık egzersizleri veya bir oyunu seçebilirsin. Görevin uzunluğu günlük süre hedefine göre ayarlanır. Kendi hızında oynayabilirsin.</p>
   <div class="mission-rows">${rows.join('')}</div><button class="primary" id="startDaily">${plan.index?'Tura devam et':'Göreve başla'} →</button>`}</section><p id="dailyError" role="status"></p>`;
 }
@@ -201,6 +206,14 @@ export function bindDaily(refresh){
       panel.querySelector('[data-feedback]').textContent=(ok?'Doğru! ':'Doğru yanıt · ')+answer;
       controls.innerHTML='<button class="primary" data-next>'+ (plan.index===plan.steps.length?'Görevi bitir':'Sonraki tur →')+'</button>';
       controls.firstChild.onclick=next;controls.firstChild.focus();
+     }
+     const lesson=sentence&&lessonFor(item);
+     if(lesson){
+      panel.querySelector('h2').textContent=item.back;
+      panel.querySelector('p').textContent='Dinle ve anlamını bul';
+      controls.insertAdjacentHTML('beforebegin',audioControl(lesson));
+      meaningQuiz(controls,lesson,ok=>{finish(ok);panel.querySelector('[data-feedback]').textContent=(ok?'Doğru! ':'')+lesson.focus+' → '+lesson.meaning+' · '+lesson.front});
+      return;
      }
      if(sentence||missing||letters||step.form==='typed'){
       let tiles='';

@@ -1,4 +1,5 @@
-export const sentences=[
+import {listening} from "./listening.js";
+export const sentences=[...listening,
   {
     "id": "sentence-A1-0",
     "type": "word",

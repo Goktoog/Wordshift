@@ -1,6 +1,6 @@
 import { $, escape, levels } from '../core/utils.js';
 import { user, save } from '../core/state.js';
-import {itemProgress} from './progress.js';
+import {paceText} from './pace.js';
 import { starterSets } from '../data/starter-sets.js';
 
 const goals = {
@@ -262,7 +262,7 @@ export function goalCard(account,profile=false,date=new Date()) {
   return '<section class="card section goal-card"><h2>Öğrenme hedeflerim</h2>'+
    (names?'<div class="goal-tags">'+names+'</div>':'<p class="muted">Henüz bir hedef seçmedin.</p>')+
    (hasGoalPreferences(account)?'<p>Hedef seviye · '+escape(account.targetLevel)+' &nbsp; Günlük süre · '+account.dailyMinutes+' dakika</p>':'')+
-   '<button id="editGoal">Hedeflerimi düzenle</button></section>';
+   '<p>'+escape(paceText(account,date))+'</p><button id="editGoal">Hedeflerimi düzenle</button></section>';
  }
  const goal=selected.length?selected[dayNumber(date)%selected.length]:'daily';
  const {word,tip,label}=dailyInfo(goal,account.level,date);
@@ -330,15 +330,8 @@ export function editGoal(refresh) {
     if(legacy!==undefined)account.learningGoal=legacy;
     dialog.querySelector('.goal-error').textContent='Hedeflerin kaydedilemedi. Tekrar dene.';return;
    }
-   const startRank=Math.min(levelIndex(account.level),levelIndex(target));
-   const archives=starterSets.filter(s=>levels.includes(s.name)&&levelIndex(s.name)>=startRank&&levelIndex(s.name)<=levelIndex(target));
-   const remaining=archives.reduce((sum,set)=>sum+set.items.filter(i=>i.type==='word'&&!itemProgress(account,set,i).attempts&&!account.wordMastery?.[set.name]?.[i.id]).length,0);
-   const archiveDays=remaining?Math.ceil(remaining/(minutes*.8))+'–'+Math.ceil(remaining/(minutes*.4)):'0';
-   const daysLow=Math.ceil(100/(minutes*.8)), daysHigh=Math.ceil(100/(minutes*.4));
    dialog.innerHTML=`<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">Planın hazır</h2><p>${escape(account.level||'A1')} → ${escape(target)} · Her gün ${minutes} dakika</p></div></header>
-    <h3>İlk durak · 100 yeni kelimeyle tanış</h3><p>Bu tempoda yaklaşık <strong>${daysLow}–${daysHigh} çalışma günü</strong>.</p>
-    <p><strong>${levels[startRank]}–${target} seviye arşivi</strong> · Kalan ${remaining.toLocaleString('tr-TR')} kelime kaydına ilk kez çalışmak, tüm yeni kelimelerini bu arşivden seçersen yaklaşık ${archiveDays} çalışma günü sürer.</p>
-    <p class="muted">Başlangıç tahmini günde ${minutes*.4}–${minutes*.8} yeni kelime varsayar. Tekrar yoğunluğu süreyi uzatabilir. Bu süre kelime çalışması içindir; seviye geçişi ayrıca ölçülür.</p>
+    <p>${escape(paceText(account))}</p>
     <footer class="goal-footer"><button class="primary">Tamam</button></footer>`;
    dialog.querySelector('button').onclick=()=>dialog.close();
    dialog.addEventListener('close',()=>refresh?.(),{once:true});

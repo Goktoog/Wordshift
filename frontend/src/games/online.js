@@ -8,6 +8,8 @@ import { arcadeModes, mountArcade } from './online-arcade.js';
 import { gameTitles, mountPools, poolLabel, poolForSet } from './pvp-panels.js';
 import {duelGallows} from './gallows.js';
 import { animals, bindMascots, avatarPicker, buzzerTable, pressBuzzer, buzzerAnswers, bindBuzzerAnswers } from './buzzer.js';
+import {lessonFor,audioControl} from '../features/listening.js';
+import {sentences as sentenceArchive} from '../data/sentences.js';
 import { mountSentence } from './sentences.js';
 import { $, escape } from '../core/utils.js';
 import { user,page,setTimer,timer,save } from '../core/state.js';
@@ -232,7 +234,7 @@ export function online(autoQuick=false){
     }else if(s.mode==='meteor'){
      stage.innerHTML='<div class="card" id="onlineMeteor"></div>';scene=mountMeteor($('onlineMeteor'),{prompt:s.question.front,options:s.question.options,startsAt:Date.parse(s.startsAt),deadline:Date.parse(s.deadline),now,onAnswer:async i=>{const result=await send('answer',i);if(!result)throw Error('Cevap gönderilemedi. Bağlantı yeniden kurulunca maç devam eder.');return {ok:!!result.answer?.ok,correct:result.correct}}});
     }else if(s.mode==='sentences'){
-     stage.innerHTML=`<div class="card"><div class="top"><h2>Cümle Düellosu · ${s.round+1}/${s.total}</h2><span id="pvpClock" class="timer"></span></div><h3>${escape(s.question.front)}</h3><p class="muted">İlk doğru tamamlayan cümleyi alır ve sıradaki cümleye geçilir. Süre dolana kadar kimse tamamlayamazsa kimse puan almaz.</p><div id="onlineSentence"></div><p id="sentenceTry" role="status"></p><p id="answerStatus" role="status"></p></div>`;
+     stage.innerHTML=`<div class="card"><div class="top"><h2>Cümle Düellosu · ${s.round+1}/${s.total}</h2><span id="pvpClock" class="timer"></span></div><h3>${escape(s.question.front)}</h3><p class="muted">İlk doğru tamamlayan cümleyi alır ve sıradaki cümleye geçilir. Süre dolana kadar kimse tamamlayamazsa kimse puan almaz.</p>${audioControl(lessonFor(sentenceArchive.find(x=>x.id===s.question.itemId&&x.front===s.question.front)))}<div id="onlineSentence"></div><p id="sentenceTry" role="status"></p><p id="answerStatus" role="status"></p></div>`;
      scene=mountSentence($('onlineSentence'),s.question.options,async order=>{const result=await send('sentence',-1,order);if(result){sound(!!result.answer?.ok);const el=$('sentenceTry');if(el)el.textContent=result.answer?'':'✕ Yanlış sıra. Düzeltip tekrar gönder.'}});
     }else if(s.mode==='runner'){
      stage.innerHTML=`<h2>Word Runner · Tur ${s.round+1}</h2><div class="game-screen runner-scene" id="onlineRunner"><div class="hud">Sen <span id="raceStatus"></span></div><div class="rival-label">Rakip</div><div class="runner human rival-runner"><i class="head"></i><i class="body"></i><i class="leg left"></i><i class="leg right"></i><i class="arm"></i></div><div class="ground"></div><div id="onlineHuman" class="runner human"><i class="head"></i><i class="body"></i><i class="leg left"></i><i class="leg right"></i><i class="arm"></i></div><div id="onlineObstacle" class="obstacle ${s.round%2?'high':''}"><span>${s.round%2?'↓':'↑'}</span></div><div id="runnerResult" class="run-feedback"></div></div><div class="card section" id="onlineQuestion"><div class="top"><h2>${s.round%2?'Eğilmek':'Zıplamak'} için cevapla</h2><span id="pvpClock" class="timer"></span></div>${questionMarkup(s)}</div>`;bindQuestion();

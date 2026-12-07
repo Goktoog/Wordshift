@@ -1,3 +1,4 @@
+import {trackRecall} from './pace.js';
 // Yanlış bildiğim içerikler: her modda yanlış, boş veya "bilmiyorum" denen kelime/soru otomatik eklenir.
 // Bir içerik MASTER_AFTER kez doğru bilinince listeden çıkar. Saf veri işlemleri: DOM veya ağ kullanmaz.
 import {archiveOf,reviewItem} from '../data/catalog-identity.js';
@@ -18,6 +19,7 @@ function snapshot(x,source) {
 // Dönüş: 'added' | 'updated' | 'good' | 'mastered' | null
 export function noteMistake(user, x, ok, countGood = true,source=archiveOf(x)) {
   if (!user || !x || typeof x.front !== 'string' || !x.front || typeof x.back !== 'string') return null;
+  if(countGood)trackRecall(user,x,source,ok);
   const list = user.mistakes ||= {}, key = mistakeKey(x,source);
   const legacy='i:'+x.id;
   if(source&&list[legacy]&&archiveOf(list[legacy].item)===source&&!list[key]){
