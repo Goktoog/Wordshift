@@ -40,10 +40,10 @@ export function creditOnline({room, round, kind, front, back = '', ok, archiveId
     const set=starterSets.find(s=>s.id===archiveId);
     if(set)updateProgress(user,set,item,ok);
   }
-  const up = item ? logAnswer(user, item, ok) : null;
-  user.level = computeLevel(user);
   if (item) noteMistake(user, item, ok);
   else if (!archiveId && back) noteMistake(user, {type: 'word', front, back}, ok);
+  const up = item ? logAnswer(user, item, ok) : null;
+  user.level = computeLevel(user);
   if (!ok && (!archiveId || item)) {
     const all = user.pvpMistakes ||= {}, list = all[room] ||= [];
     const found = item?.back || back;

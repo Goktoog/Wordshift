@@ -1,5 +1,6 @@
 import { starterSets } from '../data/starter-sets.js';
 import { levels, shuffle } from '../core/utils.js';
+import {mistakeKey} from './mistakes.js';
 import { progressKey } from './progress.js';
 
 const COVERAGE = 0.75;
@@ -78,7 +79,8 @@ export function logAnswer(user, item, ok, source = 'checked', date = new Date())
   const group = mastery(user, today)[item.level] ||= {};
   if (!ok) { delete group[id]; return null; }
   const old = group[id];
-  const known = Boolean(old && (old.known || today > old.day));
+  const pendingMistake=user.mistakes?.[mistakeKey(item)]||user.mistakes?.['i:'+item.id];
+  const known = !pendingMistake && Boolean(old && (old.known || today > old.day));
   group[id] = {day:Math.max(old?.day ?? today, today), known, checked:source === 'checked' || Boolean(old?.checked)};
   if (item.level !== computeLevel(user) || !known) return null;
   const p = levelProgress(user, date);

@@ -1,7 +1,9 @@
 // Yanlış bildiğim içerikler: her modda yanlış, boş veya "bilmiyorum" denen kelime/soru otomatik eklenir.
 // Bir içerik MASTER_AFTER kez doğru bilinince listeden çıkar. Saf veri işlemleri: DOM veya ağ kullanmaz.
 import {archiveOf,reviewItem} from '../data/catalog-identity.js';
-export const MASTER_AFTER = 10, MAX_ITEMS = 500;
+export const MASTER_AFTER = 3, MAX_ITEMS = 500;
+export const REVIEW_DELAY = 24*60*60*1000;
+export const reviewDue = entry => entry.nextReview ?? ((entry.last||0)+REVIEW_DELAY);
 const FIELDS = ['id','type','level','front','back','extra','sourceQuestion','questionNumber','questionImage','passageImage','source'];
 export const mistakeKey = (x,source=archiveOf(x)) => source ? 'a:'+JSON.stringify([source,x.id]) : x.id ? 'i:' + x.id : 't:' + (x.front + '|' + x.back).toLocaleLowerCase('tr').slice(0, 160);
 function snapshot(x,source) {
@@ -24,17 +26,19 @@ export function noteMistake(user, x, ok, countGood = true,source=archiveOf(x)) {
   const entry=list[key];
   if (ok === true) {
     if (!entry || !countGood) return null;
-    entry.good = (entry.good || 0) + 1;
+    if(Date.now()<reviewDue(entry))return null;
+    entry.good = (entry.nextReview===undefined?0:(entry.good||0))+1;
+    entry.nextReview=Date.now()+REVIEW_DELAY;
     if (entry.good >= MASTER_AFTER) { delete list[key]; return 'mastered'; }
     return 'good';
   }
-  if (entry) { entry.wrong = (entry.wrong || 0) + 1; entry.last = Date.now(); return 'updated'; }
-  list[key] = { item: snapshot(x,source), wrong: 1, good: 0, last: Date.now() };
+  if (entry) { entry.wrong = (entry.wrong || 0) + 1; entry.last = Date.now(); entry.good=0; entry.nextReview=entry.last+REVIEW_DELAY; return 'updated'; }
+  list[key] = { item: snapshot(x,source), wrong: 1, good: 0, last: Date.now(), nextReview:Date.now()+REVIEW_DELAY };
   const keys = Object.keys(list);
   if (keys.length > MAX_ITEMS) for (const k of keys.sort((a, b) => list[a].last - list[b].last).slice(0, keys.length - MAX_ITEMS)) delete list[k];
   return 'added';
 }
 export const removeMistake = (user, key) => { if (user?.mistakes) delete user.mistakes[key]; };
-export const mistakeEntries = user => Object.entries(user?.mistakes || {}).map(([key,e])=>({...e,key,item:reviewItem(e.item)})).filter(e=>e.item).sort((a, b) => (b.last || 0) - (a.last || 0));
+export const mistakeEntries = user => Object.entries(user?.mistakes || {}).map(([key,e])=>({...e,good:e.nextReview===undefined?0:e.good,key,item:reviewItem(e.item)})).filter(e=>e.item).sort((a, b) => (b.last || 0) - (a.last || 0));
 // Çalışma modlarına verilebilen sanal set (başlangıç setleri gibi herkese açık kaynak sayılır).
 export const mistakeSet = user => ({id: 'mistakes', name: 'Yanlış bildiklerim', description: '', items: mistakeEntries(user).map(e => ({...e.item,...(archiveOf(e.item)?{archiveId:archiveOf(e.item)}:{})})), publicSource: true, ownerId: 'me', mistakes: true});
