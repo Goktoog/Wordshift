@@ -12,7 +12,7 @@ export function mistakesPage(){
 }
 function showMistakes() {
   const entries = mistakeEntries(user);
-  $('view').innerHTML = `<p class="eyebrow">TEKRAR LİSTEM</p><h1>Yanlış bildiklerim</h1><p class="muted">Tüm modlarda (çalışma, oyunlar ve çevrimiçi maçlar) yanlış yaptığın, boş bıraktığın veya “bilmiyorum” dediğin kelime ve sorular otomatik buraya eklenir. İlk sayılan tekrar yanlıştan 24 saat sonra açılır. En az 24 saat arayla ${MASTER_AFTER} doğru yaptığında içerik listeden çıkar. Yeni yanlışta sayaç baştan başlar.</p>`
+  $('view').innerHTML = `<p class="eyebrow">TEKRAR LİSTEM</p><h1>Yanlış bildiklerim</h1><p class="muted">Tüm modlarda (çalışma, oyunlar ve çevrimiçi maçlar) yanlış yaptığın, boş bıraktığın veya “bilmiyorum” dediğin kelime ve sorular otomatik buraya eklenir. İlk sayılan tekrar yanlıştan 24 saat sonra açılır. Araları giderek açılan tekrar turlarında ${MASTER_AFTER} doğru yaptığında içerik listeden çıkar. Yeni yanlışta sayaç baştan başlar.</p>`
     + (entries.length
       ? `<div class="actions"><button class="primary" data-mistake-mode="learn">Öğren</button><button data-mistake-mode="test">Test</button><button data-mistake-mode="cards">Kartlar</button></div><p class="muted" role="status">${entries.length} içerik listede.</p><div id="mistakeRows"></div><button id="mistakeMore" hidden>Daha fazla göster</button>`
       : '<div class="card"><p>Listen şu an boş. Yanlış yaptığın kelimeler burada görünecek.</p></div>');

@@ -1,3 +1,4 @@
+import {countWord} from './daily-streak.js';
 // Çevrimiçi maçlarda verilen cevapları XP, seviye kanıtı ve "yanlış bildiklerim" listesine işler.
 // Sunucu soruları yalnızca {front, back} olarak taşır; seviye/kimlik için içerik yerel setlerden bulunur.
 import {updateProgress} from './progress.js';
@@ -35,6 +36,7 @@ export function creditOnline({room, round, kind, front, back = '', ok, archiveId
   if (user.pvpSeen.includes(key)) return false;
   user.pvpSeen.push(key); if (user.pvpSeen.length > 80) user.pvpSeen.splice(0, user.pvpSeen.length - 80);
   const item = archiveId ? archiveItem(archiveId,itemId) : findItem(front, back);
+  if((item?.type==='word'&&archiveOf(item)!=='sentence-duel')||(!item&&!archiveId&&back))countWord(user);
   user.stats.total++; user.stats.correct += ok ? 1 : 0; if (ok) user.xp += 10;
   if(item&&archiveId){
     const set=starterSets.find(s=>s.id===archiveId);

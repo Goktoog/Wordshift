@@ -24,12 +24,25 @@ export function noteMistake(user, x, ok, countGood = true,source=archiveOf(x)) {
     list[key]=list[legacy];list[key].item.archiveId=source;delete list[legacy];
   }
   const entry=list[key];
+  const eligible=x.type==='word'&&source!=='sentence-duel';
+  const recalls=user.wordRecalls||={};
+  const remember=(stage)=>{
+    const row={stage,nextReview:Date.now()+REVIEW_DELAY*[1,3,7,14,30][Math.min(4,stage)]};
+    if(source){row.source=source;row.id=x.id}
+    else row.item=snapshot(x);
+    recalls[key]=row;
+  };
+  if(eligible&&ok!==true)delete recalls[key];
+  if(eligible&&ok===true&&countGood&&!entry){
+    const previous=recalls[key];
+    if(!previous||Date.now()>=previous.nextReview)remember(previous?previous.stage+1:0);
+  }
   if (ok === true) {
     if (!entry || !countGood) return null;
     if(Date.now()<reviewDue(entry))return null;
     entry.good = (entry.nextReview===undefined?0:(entry.good||0))+1;
-    entry.nextReview=Date.now()+REVIEW_DELAY;
-    if (entry.good >= MASTER_AFTER) { delete list[key]; return 'mastered'; }
+    entry.nextReview=Date.now()+REVIEW_DELAY*(entry.good===1?3:7);
+    if (entry.good >= MASTER_AFTER) { delete list[key]; if(eligible)remember(3); return 'mastered'; }
     return 'good';
   }
   if (entry) { entry.wrong = (entry.wrong || 0) + 1; entry.last = Date.now(); entry.good=0; entry.nextReview=entry.last+REVIEW_DELAY; return 'updated'; }

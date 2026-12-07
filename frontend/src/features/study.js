@@ -33,7 +33,7 @@ export function study(){
  }
  q.innerHTML=`<span class="badge">${escape(x.level)}</span><p class="muted">${typeNames[x.type]||'Soru'}</p><h2 style="white-space:pre-wrap">${escape(x.front)}</h2>${questionMedia(x)}<div id="answers">${answerMarkup(x,mode==='learn'&&s.i%2===0)}</div><button id="skip" class="section">Boş bırak / Geç →</button>`;
  $('skip').onclick=()=>{
-  if(locked||!alive())return;locked=true;skipItem(x);noteMistake(user,x,null);
+  if(locked||!alive())return;locked=true;noteMistake(user,x,null);skipItem(x);
   // Show the right answer first; the learner moves on with "Sonraki".
   $('skip').disabled=true;$('answers').querySelectorAll('button,input').forEach(el=>el.disabled=true);
   $('answers').insertAdjacentHTML('beforeend',`<div class="feedback bad">↷ Boş bıraktın · Doğru cevap: ${escape(x.back)}<p>${escape(answerExplanation(x))}</p></div><button class="primary" id="next">Sonraki</button>`);

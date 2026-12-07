@@ -1,3 +1,5 @@
+import {contextPrompt} from './recall-context.js';
+import {finishDay,finishTaskDay} from './daily-streak.js';
 import {user,save,page} from '../core/state.js';
 import {$,escape,levels,shuffle} from '../core/utils.js';
 import {starterSets} from '../data/starter-sets.js';
@@ -12,7 +14,7 @@ import {dayNumber} from './goals.js';
 function resolve(account,step){
  if(step.source)return archiveItem(step.source,step.id);
  return (account.sets||[]).flatMap(s=>s.items).find(i=>step.id&&i.id===step.id)
-  || account.mistakes?.[step.key]?.item;
+  || account.mistakes?.[step.key]?.item||account.wordRecalls?.[step.key]?.item;
 }
 function rotated(list,day){
  if(!list.length)return [];
@@ -25,7 +27,7 @@ export function planFor(account,date=new Date(),extra=0){
  const goals=account.learningGoals||[account.learningGoal];
  const signature=JSON.stringify([goals,account.targetLevel]);
  const old=account.dailyTask?.day===day?account.dailyTask:null;
- if(old?.version===3&&old.minutes===minutes&&old.signature===signature&&!extra)return old;
+ if((old?.version===4||(old?.version===3&&old.index===old.steps.length))&&old.minutes===minutes&&old.signature===signature&&!extra)return old;
  const bonus=(old?.bonus||0)+extra;
  const prefix=old?.steps.slice(0,old.index)||[];
  const steps=[...prefix],seen=new Set(prefix.map(s=>JSON.stringify([s.source,s.id||s.key])));
@@ -33,24 +35,26 @@ export function planFor(account,date=new Date(),extra=0){
  // A finished pre-upgrade plan earns its full original time allowance.
  if(old&&!old.version&&old.index===old.steps.length)budget=Math.min(budget,(minutes+bonus-old.minutes)*60);
  const credit=old?.credit??(old&&!old.version&&old.index===old.steps.length?Math.max(0,old.minutes*60-prefix.reduce((sum,s)=>sum+seconds[s.kind],0)):0);
- if(old?.version===3)budget-=credit;
- const plan={version:3,day,signature,minutes,bonus,credit,steps,index:prefix.length};
+ if(old?.version>=3)budget-=credit;
+ const plan={version:4,day,signature,minutes,bonus,credit,steps,index:prefix.length};
  if(budget<seconds.review)return plan;
  const goal=goals[day%goals.length];
  const rank=Math.min(Math.max(0,levels.indexOf(account.level)),Math.max(0,levels.indexOf(account.targetLevel||account.level)));
  const level=levels[rank],standard=starterSets.find(s=>s.name===level);
  const exam=starterSets.find(s=>s.id==='starter-'+String(goal).replace('-fen',''));
- function add(item,kind,key){
+ function add(item,kind,key,stage){
   const source=archiveOf(item),ref=JSON.stringify([source,item.id||key]);
   if(seen.has(ref)||seconds[kind]>budget)return;
-  seen.add(ref);steps.push({kind,id:item.id,source,key});budget-=seconds[kind];
+  seen.add(ref);steps.push({kind,id:item.id,source,key,stage});budget-=seconds[kind];
  }
  const due=mistakeEntries(account).filter(e=>reviewDue(e)<=date.getTime()).sort((a,b)=>reviewDue(a)-reviewDue(b));
+ const recalls=Object.entries(account.wordRecalls||{}).filter(([,r])=>r.nextReview<=date.getTime()).map(([key,r])=>({...r,key,item:resolve(account,{...r,key,id:r.id||r.item?.id})})).filter(r=>r.item);
+ const scheduled=[...due,...recalls.sort((a,b)=>a.nextReview-b.nextReview)];
  const reviewBudget=budget*.45;
  const start=budget;
- for(const e of due){
+ for(const e of scheduled){
   if(start-budget+seconds.review>reviewBudget)break;
-  if(e.item.type==='word'&&archiveOf(e.item)!=='sentence-duel')add(e.item,'review',e.key);
+  if(e.item.type==='word'&&archiveOf(e.item)!=='sentence-duel')add(e.item,'review',e.key,e.stage??e.good??0);
  }
  const sentenceCount=Math.max(1,Math.floor(start/240));
  const pool=rotated(sentences.filter(i=>i.level===level),day);
@@ -84,9 +88,9 @@ export function planFor(account,date=new Date(),extra=0){
  }
  steps.push(...steps.slice(newStart).map(s=>({...s,kind:'practice'})));
  // Use spare capacity for a further due review or familiar archive word.
- for(const e of due){
+ for(const e of scheduled){
   if(budget<seconds.review)break;
-  if(e.item.type==='word'&&archiveOf(e.item)!=='sentence-duel')add(e.item,'review',e.key);
+  if(e.item.type==='word'&&archiveOf(e.item)!=='sentence-duel')add(e.item,'review',e.key,e.stage??e.good??0);
  }
  if(budget>=seconds.practice)for(const set of sources){
   for(const item of rotated(set.items,day)){
@@ -100,10 +104,10 @@ export function planFor(account,date=new Date(),extra=0){
 export function dailyCard(account){
  const plan=planFor(account);
  const rows=[];
- for(const [kind,title] of [['review','Yanlış bildiklerim'],['new','Yeni kelimeler'],['practice','Pekiştirme'],['sentence','Cümle tamamlama']]){
+ for(const [kind,title] of [['review','Zamanı gelen tekrarlar'],['new','Yeni kelimeler'],['practice','Pekiştirme'],['sentence','Cümle tamamlama']]){
   const entries=plan.steps.filter(s=>s.kind===kind&&resolve(account,s));
   if(!entries.length)continue;
-  const text=kind==='review'?'Önceki çalışmalarda yanlış yaptığın veya boş bıraktığın kelimeler.':kind==='new'?([...new Set(entries.map(e=>starterSets.find(s=>s.id===e.source)?.name||'Hazır'))].join(', '))+' arşivinden henüz çalışmadığın kelimeler.':kind==='practice'?'Tanıştığın kelimeleri ipucunu açmadan yeniden çöz.':'Seviyene uygun cümlelerde eksik kelimeyi bul.';
+  const text=kind==='review'?'Oyun ve çalışmalarda karşılaştığın, tekrar zamanı gelen kelimeler.':kind==='new'?([...new Set(entries.map(e=>starterSets.find(s=>s.id===e.source)?.name||'Hazır'))].join(', '))+' arşivinden henüz çalışmadığın kelimeler.':kind==='practice'?'Tanıştığın kelimeleri ipucunu açmadan yeniden çöz.':'Seviyene uygun cümlelerde eksik kelimeyi bul.';
   const sample=kind==='sentence'?'':entries.slice(0,3).map(s=>resolve(account,s).front).join(' · ');
   rows.push(`<div class="mission-row"><strong>${title} <small>· ${entries.length}</small></strong><span>${escape(text)}</span>${sample?'<em lang="en">'+escape(sample)+'</em>':''}</div>`);
  }
@@ -121,6 +125,7 @@ export function bindDaily(refresh){
   start.disabled=true;
   refreshBeforeStudy(()=>{
    if(user!==account||page!=='home')return;
+   if(account.dailyTask?.steps.length&&account.dailyTask.index===account.dailyTask.steps.length)finishTaskDay(account,account.dailyTask.day);
    const plan=account.dailyTask=planFor(account,new Date(),start.hasAttribute('data-extra')?5:0);
    save();
    const dialog=document.createElement('dialog');
@@ -134,17 +139,25 @@ export function bindDaily(refresh){
     let step,item;
     while(plan.index<plan.steps.length){
      step=plan.steps[plan.index];item=resolve(account,step);
+     if(item&&step.kind==='review'&&step.key){
+      const entry=account.mistakes?.[step.key]||account.wordRecalls?.[step.key];
+      if(!entry||reviewDue(entry)>Date.now())item=null;
+     }
      if(item)break;
-     plan.index++;save();
+     plan.index++;if(plan.index===plan.steps.length&&plan.answered>0)finishDay(account);save();
     }
     if(!item){dialog.close();return}
     const sentence=step.kind==='sentence';
     const words=sentence?item.back.trim().split(/\s+/):[];
     const slot=sentence?words.reduce((best,w,i)=>w.length>words[best].length?i:best,0):0;
     const puzzle=!sentence&&(step.kind==='practice'||plan.index%2===1)&&/^[a-z]{3,14}$/i.test(item.front)&&new Set(item.front.toLowerCase()).size>1;
-    const answer=sentence?words[slot]:puzzle?item.front:item.back;
-    const prompt=sentence?words.map((w,i)=>i===slot?'____':w).join(' '):puzzle?item.back:item.front;
-    const title=sentence?'Cümleyi tamamla':puzzle?'Harf bulmacası':'Anlam eşleştirme';
+    const review=step.kind==='review',stage=step.stage||0;
+    const context=review&&stage%3===1&&contextPrompt(item,account.learningGoals?.includes('yokdil-fen'));
+    const letterReview=review&&stage%3===1&&!context;
+    const reverse=review&&(stage%3!==2);
+    const answer=reverse?item.front:sentence?words[slot]:puzzle&&!review?item.front:item.back;
+    const prompt=context|| (reverse?item.back:sentence?words.map((w,i)=>i===slot?'____':w).join(' '):puzzle&&!review?item.back:item.front);
+    const title=context?'Cümlede kullan':letterReview?'Karışık harflerden kelimeyi bul':reverse?'İngilizcesini hatırla':review?'Anlamını seç':sentence?'Cümleyi tamamla':puzzle?'Harf bulmacası':'Anlam eşleştirme';
     dialog.innerHTML=`<div class="top"><span class="badge">Tur ${plan.index+1} / ${plan.steps.length}</span><button data-stop>Ara ver</button></div>
      <progress aria-label="Tamamlanan tur" max="${plan.steps.length}" value="${plan.index}"></progress><div data-round></div>`;
     dialog.querySelector('[data-stop]').onclick=()=>dialog.close();
@@ -161,14 +174,14 @@ export function bindDaily(refresh){
       if(set)updateProgress(account,set,item,ok);
       noteMistake(account,item,ok,true,step.source);
       if(!sentence)logAnswer(account,item,ok);
-      plan.index++;save();
+      plan.answered=(plan.answered||0)+1;plan.index++;if(plan.index===plan.steps.length)finishDay(account);save();
       panel.querySelector('[data-feedback]').textContent=(ok?'Doğru! ':'Doğru yanıt · ')+answer;
       controls.innerHTML='<button class="primary" data-next>'+ (plan.index===plan.steps.length?'Görevi bitir':'Sonraki tur →')+'</button>';
       controls.firstChild.onclick=next;controls.firstChild.focus();
      }
-     if(sentence||puzzle){
+     if(sentence||reverse||(puzzle&&!review)){
       let letters='';
-      if(puzzle){
+      if((puzzle&&!review)||letterReview){
        let mixed=shuffle([...answer.toUpperCase()]).join('');
        if(mixed===answer.toUpperCase())mixed=mixed.slice(1)+mixed[0];
        letters='<p class="mission-letters" aria-label="Karışık harfler">'+escape(mixed)+'</p>';

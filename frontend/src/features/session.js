@@ -1,3 +1,4 @@
+import {countWord} from './daily-streak.js';
 import {refreshBeforeStudy} from '../services/catalog.js';
 import { drawingWords } from '../games/drawing-words.js';
 import { arcadeModes } from '../games/short-run.js';
@@ -25,6 +26,7 @@ export function chooseSet(m){
 }
 export function record(x,ok,withSound=true){
  const set=current();if(!set)return;
+ if(x.type==='word'&&!set.sentenceBank&&session?.m!=='cards')countWord(user);
  updateProgress(user,set,x,ok);
  user.stats.total++;user.stats.correct+=ok?1:0;if(ok)user.xp+=10;
  noteMistake(user,x,ok,session?.m!=='cards',set.starterSource?set.id:undefined);
