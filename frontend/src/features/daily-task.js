@@ -1,5 +1,6 @@
+import {audioControl} from '../features/speech.js';
 import {paceText} from './pace.js';
-import {lessonFor,audioControl,meaningQuiz} from './listening.js';
+import {lessonFor,meaningQuiz} from './listening.js';
 import {begin} from './session.js';
 import {gameTitles} from '../games/catalog.js';
 import {contextPrompt} from './recall-context.js';
@@ -193,6 +194,7 @@ export function bindDaily(refresh){
     function play(){
      panel.innerHTML='<p class="muted">'+title+'</p><h2>'+escape(prompt)+'</h2><div data-controls></div><p data-feedback role="status"></p>';
      const controls=panel.querySelector('[data-controls]');
+     controls.insertAdjacentHTML('beforebegin',audioControl(sentence?item.back:item.front));
      let scored=false;
      function finish(ok){
       if(scored)return;
@@ -211,7 +213,7 @@ export function bindDaily(refresh){
      if(lesson){
       panel.querySelector('h2').textContent=item.back;
       panel.querySelector('p').textContent='Dinle ve anlamını bul';
-      controls.insertAdjacentHTML('beforebegin',audioControl(lesson));
+      
       meaningQuiz(controls,lesson,ok=>{finish(ok);panel.querySelector('[data-feedback]').textContent=(ok?'Doğru! ':'')+lesson.focus+' → '+lesson.meaning+' · '+lesson.front});
       return;
      }
@@ -276,7 +278,7 @@ export function bindDaily(refresh){
     const pos=plan.cardIndex||0;
     if(pos>=cards.length||plan.previewDone){choose();return}
     const item=cards[pos];
-    dialog.innerHTML='<p class="muted">Kelime kartları · '+(pos+1)+' / '+cards.length+'</p><h2>'+escape(item.front)+'</h2><p>'+escape(item.back)+'</p><div class="actions"><button class="primary" data-next>Kartı geç →</button><button data-skip>Kartları atla</button></div>';
+    dialog.innerHTML='<p class="muted">Kelime kartları · '+(pos+1)+' / '+cards.length+'</p><h2>'+escape(item.front)+'</h2><p>'+escape(item.back)+'</p>'+audioControl(item.front)+'<div class="actions"><button class="primary" data-next>Kartı geç →</button><button data-skip>Kartları atla</button></div>';
     dialog.querySelector('[data-next]').onclick=()=>{plan.cardIndex=pos+1;save();preview()};
     dialog.querySelector('[data-skip]').onclick=choose;
    }

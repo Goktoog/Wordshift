@@ -5,7 +5,6 @@ export const lessonFor=item=>{
  const lesson=bank.get(item?.id);
  return lesson&&lesson.back===item.back&&lesson.front===item.front?lesson:null;
 };
-export const audioControl=l=>l?'<audio controls preload="none" aria-label="İngilizce örneği dinle" src="./assets/listening/'+l.focus+'.mp3"></audio>':'';
 export function meaningQuiz(host,l,onAnswer){
  host.innerHTML='<p><strong>'+escape(l.focus)+'</strong> bu cümlede hangi anlamda kullanılıyor?</p>';
  const options=new Set([l.meaning]);

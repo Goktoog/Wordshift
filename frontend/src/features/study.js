@@ -1,3 +1,4 @@
+import {audioControl} from '../features/speech.js';
 import { questionMedia, answerExplanation } from './starters.js';
 import { $, escape } from '../core/utils.js';
 import { session, timer, setTimer, page, user } from '../core/state.js';
@@ -21,7 +22,7 @@ export function study(){
  if(mode==='cards'){
   q.innerHTML=`<p class="muted">Karta dokun ve çevir · ${escape(x.level)} · Sol: bilmiyorum / Sağ: biliyorum</p>
   <div class="flash-stage" id="swipeCard"><button id="flip" class="flip-card" aria-label="Kartı çevir" aria-pressed="false"><span class="flip-inner"><span class="flip-face flip-front"><small>İNGİLİZCE</small>${escape(x.front)}</span><span class="flip-face flip-back" aria-hidden="true"><small>TÜRKÇE</small>${escape(x.back)}<small>${escape(answerExplanation(x))}</small></span></span></button></div>
-  <div class="actions"><button id="hard">← Bilmiyorum</button><button class="primary" id="know">Biliyorum →</button></div>`;
+  ${x.type==='word'?audioControl(x.front):''}<div class="actions"><button id="hard">← Bilmiyorum</button><button class="primary" id="know">Biliyorum →</button></div>`;
   const flip=$('flip'),card=$('swipeCard');let dragged=false;
   flip.onclick=()=>{if(locked||dragged){dragged=false;return}s.flip=!s.flip;flip.classList.toggle('is-flipped',s.flip);flip.setAttribute('aria-pressed',String(s.flip));flip.querySelector('.flip-front').setAttribute('aria-hidden',String(s.flip));flip.querySelector('.flip-back').setAttribute('aria-hidden',String(!s.flip))};
   function grade(ok){if(locked||!alive())return;locked=true;record(x,ok);if(ok)s.score++;$('hard').disabled=$('know').disabled=true;card.classList.add(ok?'swipe-right':'swipe-left');setTimeout(next,340)}
@@ -31,7 +32,7 @@ export function study(){
   flip.onpointerup=e=>{if(startX===null)return;const dx=e.clientX-startX,dy=e.clientY-startY;startX=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)){dragged=true;grade(dx>0)}};
   flip.onpointercancel=()=>{startX=null};return;
  }
- q.innerHTML=`<span class="badge">${escape(x.level)}</span><p class="muted">${typeNames[x.type]||'Soru'}</p><h2 style="white-space:pre-wrap">${escape(x.front)}</h2>${questionMedia(x)}<div id="answers">${answerMarkup(x,mode==='learn'&&s.i%2===0)}</div><button id="skip" class="section">Boş bırak / Geç →</button>`;
+ q.innerHTML=`<span class="badge">${escape(x.level)}</span><p class="muted">${typeNames[x.type]||'Soru'}</p><h2 style="white-space:pre-wrap">${escape(x.front)}</h2>${questionMedia(x)}${x.type==='word'?audioControl(x.front):''}<div id="answers">${answerMarkup(x,mode==='learn'&&s.i%2===0)}</div><button id="skip" class="section">Boş bırak / Geç →</button>`;
  $('skip').onclick=()=>{
   if(locked||!alive())return;locked=true;noteMistake(user,x,null);skipItem(x);
   // Show the right answer first; the learner moves on with "Sonraki".

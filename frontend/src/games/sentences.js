@@ -1,4 +1,5 @@
-import {validOrder,audioControl,lessonFor,meaningQuiz} from '../features/listening.js';
+import {audioControl} from '../features/speech.js';
+import {validOrder,lessonFor,meaningQuiz} from '../features/listening.js';
 import {$,escape,shuffle} from '../core/utils.js';
 import {session,timer,setTimer,page} from '../core/state.js';
 import {record,finish,topStudy,exitBind} from '../features/session.js';
@@ -14,7 +15,7 @@ export function mountSentence(host,options,onSubmit){
 }
 export function sentences(){
  const s=session;clearInterval(timer);if(s.i>=s.pool.length){finish();return}const x=s.pool[s.i],options=shuffle(x.back.split(' ')),seconds=sentenceSeconds(x.back),deadline=Date.now()+seconds*1000;let done=false;
- $('view').innerHTML=topStudy('Cümle Düellosu')+`<div class="card"><div class="top"><h2>${escape(x.front)}</h2><span class="timer" id="sentenceClock">${seconds} sn</span></div>${audioControl(lessonFor(x))}<div id="sentenceSolo"></div><p id="sentenceFeedback" role="status"></p></div>`;exitBind();
+ $('view').innerHTML=topStudy('Cümle Düellosu')+`<div class="card"><div class="top"><h2>${escape(x.front)}</h2><span class="timer" id="sentenceClock">${seconds} sn</span></div>${audioControl(x.back)}<div id="sentenceSolo"></div><p id="sentenceFeedback" role="status"></p></div>`;exitBind();
  const controls=mountSentence($('sentenceSolo'),options,order=>{
   if(validOrder(x,order.map(i=>options[i]).join(' '))){resolve(true);return}
   // A wrong try does not end the sentence: fix it until the time is up.
