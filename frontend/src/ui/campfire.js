@@ -15,7 +15,7 @@ export function celebrateFire(){
  dialog.className='camp-party';
  dialog.setAttribute('aria-labelledby','fireTitle');
  const paper=Array.from({length:30},(_,i)=>'<i style="--x:'+((i*37)%100)+'%;--delay:'+((i%7)*.065)+'s;--color:hsl('+((i*53)%360)+' 85% 60%)"></i>').join('');
- dialog.innerHTML='<div class="camp-confetti" aria-hidden="true">'+paper+'</div><div class="camp-scene" aria-hidden="true">'+fireIcon(1)+'<span class="camp-lighter"><b>✴</b></span></div><h2 id="fireTitle">Tebrikler, 1 günlük seriye ulaştın!</h2><p>Yarın da çalış, ateşini canlı tut.</p><button type="button" class="primary">Devam et</button>';
+ dialog.innerHTML='<div class="camp-confetti" aria-hidden="true">'+paper+'</div><div class="camp-scene" aria-hidden="true"><span class="camp-icon">'+logs+'<span class="camp-fire">🔥</span></span><span class="camp-lighter"><b>✴</b></span></div><h2 id="fireTitle">Tebrikler, 1 günlük seriye ulaştın!</h2><p>Yarın da çalış, ateşini canlı tut.</p><button type="button" class="primary">Devam et</button>';
  document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.querySelector('button').onclick=()=>dialog.close();

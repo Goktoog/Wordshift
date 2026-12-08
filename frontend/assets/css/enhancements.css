@@ -689,3 +689,10 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
 .camp-lighter::before{content:"";position:absolute;right:0;top:-19px;width:7px;height:13px;border-radius:90% 10% 65% 45%;background:#ffc64d;box-shadow:0 0 7px #ff8035}
 
 .violet-fire{display:inline-block;filter:hue-rotate(245deg) saturate(1.2)}
+
+.camp-scene .camp-logs{position:absolute;inset:0}
+.camp-scene .camp-logs::after{content:"";position:absolute;left:34%;top:69%;width:32%;height:9%;border-radius:50%;background:#ffa441;box-shadow:0 0 .13em #ff681b}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-motion=full] .camp-scene .camp-logs::after{animation:camp-kindling .7s .38s both}
+}
+@keyframes camp-kindling{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1)}}
