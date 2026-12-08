@@ -322,10 +322,9 @@ export function editGoal(refresh) {
     step=step==='purpose'?(includeExams?'exam':'level'):step==='exam'?'level':'time';
     renderStep();return;
    }
-   const firstLesson=!hasGoalPreferences(account)&&account.level==="A1"&&!account.a1Path?.completed;
-   const offerPlacement=!account.guest&&!hasGoalPreferences(account);
+   const offerPlacement=!account.placementOfferAnswered;
    const previousPath=account.a1Path;
-   if(offerPlacement)account.a1Path||={completed:0,stage:0};
+   if(offerPlacement&&(!hasGoalPreferences(account)||account.level==="A1"))account.a1Path||={completed:0,stage:0};
    const old=account.learningGoals,legacy=account.learningGoal;
    const previous=[account.targetLevel,account.dailyMinutes];
    account.targetLevel=target;account.dailyMinutes=minutes;
@@ -338,7 +337,7 @@ export function editGoal(refresh) {
     dialog.querySelector('.goal-error').textContent='Hedeflerin kaydedilemedi. Tekrar dene.';return;
    }
    if(offerPlacement){
-    dialog.innerHTML='<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">Seviye tespit sınavına girmek ister misin?</h2><p>Her seviyede 10 kelime sorusu var. Ulaştığın seviyeye göre yaklaşık 1–6 dakika sürer.</p></div></header><p class="muted">Dilersen daha sonra profilinden de sınava girebilirsin. Yedi günlük başlangıç derslerin her durumda açık.</p><footer class="goal-footer"><button data-later>Şimdilik geç</button><button class="primary" data-start>Sınava başla</button></footer>';
+    dialog.innerHTML='<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">Seviye tespit sınavına girmek ister misin?</h2><p>Her seviyede 10 kelime sorusu var. Ulaştığın seviyeye göre yaklaşık 1–6 dakika sürer.</p></div></header><p class="muted">Dilersen daha sonra profilinden de sınava girebilirsin. '+(account.a1Path&&!account.a1Path.completed?'Yedi günlük başlangıç derslerin her durumda açık.':'')+'</p><footer class="goal-footer"><button data-later>Şimdilik geç</button><button class="primary" data-start>Sınava başla</button></footer>';
     let start=false;
     const lesson=()=>{if(user===account){refresh?.();openPath(refresh)}};
     dialog.addEventListener('close',()=>{
@@ -346,12 +345,19 @@ export function editGoal(refresh) {
      if(start){refresh?.();openPlacement(undefined,{fromWelcome:true,onExit:lesson})}
      else lesson();
     },{once:true});
-    dialog.querySelector('[data-later]').onclick=()=>dialog.close();
-    dialog.querySelector('[data-start]').onclick=()=>{start=true;dialog.close()};
+    function choosePlacement(takeTest){
+     if(user!==account)return;
+     account.placementOfferAnswered=true;
+     try{save()}catch{
+      delete account.placementOfferAnswered;
+      dialog.querySelector('[role=alert]').textContent='Seçimin kaydedilemedi. Tekrar dene.';return;
+     }
+     start=takeTest;dialog.close();
+    }
+    dialog.insertAdjacentHTML('beforeend','<p role="alert"></p>');
+    dialog.querySelector('[data-later]').onclick=()=>choosePlacement(false);
+    dialog.querySelector('[data-start]').onclick=()=>choosePlacement(true);
     dialog.querySelector('#goalTitle').focus();return;
-   }
-   if(firstLesson){
-    dialog.addEventListener('close',()=>{refresh?.();openPath(refresh)},{once:true});dialog.close();return;
    }
    dialog.innerHTML=`<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">Planın hazır</h2><p>${escape(account.level||'A1')} → ${escape(target)} · Her gün ${minutes} dakika</p></div></header>
     <p>${escape(paceText(account))}</p>
