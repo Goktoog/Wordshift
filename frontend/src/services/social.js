@@ -20,9 +20,9 @@ async function rpc(name, args) {
   if (error) throw Error(socialError(error));
   return data;
 }
-export const leaderboard = async (scope, city, offset = 0) => (await rpc('wordshift_leaderboard', {scope, city_filter: city || '', page_offset: offset})) || [];
+export const leaderboard = async (scope, city, offset = 0) => (await rpc('wordshift_leaderboard_with_streak', {scope, city_filter: city || '', page_offset: offset})) || [];
 export const myRank = (scope, city) => rpc('wordshift_my_rank', {scope, city_filter: city || ''});
-export const userProfile = async id => (await rpc('wordshift_user_profile', {target: id}))?.[0] || null;
+export const userProfile = async id => (await rpc('wordshift_user_profile_with_streak', {target: id}))?.[0] || null;
 export const followList = async (id, kind, offset = 0) => (await rpc('wordshift_follow_list', {target: id, kind, page_offset: offset})) || [];
 export const searchUsers = async (query, offset = 0) => (await rpc('wordshift_search_users', {query_text: query.trim().slice(0, 35), page_offset: offset})) || [];
 export const follow = id => rpc('wordshift_follow', {target: id});

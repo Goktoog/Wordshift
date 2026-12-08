@@ -56,3 +56,5 @@ export function guessSound(hint){
 }
 
 export function turnSound(){tone(720,0,.12,.042);tone(1020,.10,.25,.035)}
+
+export function lighterSound(){tone(1420,0,.045,.07,'square');tone(710,.045,.09,.04,'triangle');tone(240,.095,.18,.035,'sawtooth')}

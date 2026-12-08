@@ -655,3 +655,32 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
 .placement-review li strong{font-size:.85rem}
 .placement-review li.correct{background:#183c2d;color:#bcf6cf;border-color:#469768}
 .placement-review li.wrong{background:#43242b;color:#ffd1d7;border-color:#b65b69}
+
+.camp-icon,.camp-logs{display:inline-block;position:relative;width:1.45em;height:1.3em;vertical-align:middle}
+.camp-logs em{position:absolute;left:5%;top:62%;width:90%;height:24%;border-radius:999px;border:1px solid #764529;background:repeating-linear-gradient(0deg,#91603f 0 2px,#ba8761 3px 4px);transform:rotate(24deg)}
+.camp-logs em+em{transform:rotate(-24deg)}
+.camp-logs em:after{content:"";position:absolute;right:0;top:0;width:18%;height:100%;border-radius:50%;background:#e2b47e;box-shadow:inset 0 0 0 1px #a76e47}
+.camp-icon .camp-fire{position:absolute;left:50%;bottom:20%;transform:translateX(-50%);font-size:.94em}
+.camp-badge{display:inline-flex;align-items:center;gap:.3em}
+.camp-party{box-sizing:border-box;width:min(400px,calc(100vw - 32px));padding:2rem;text-align:center;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.camp-party::backdrop{background:#07080bc9}
+.camp-party h2,.camp-party p,.camp-party button{position:relative}
+.camp-scene{height:7rem;display:grid;place-items:end center;position:relative;font-size:4rem}
+.camp-lighter{position:absolute;bottom:37%;left:calc(50% - 3.1rem);width:15px;height:32px;border-radius:4px;background:linear-gradient(90deg,#c25132,#ea8963);border-top:9px solid #bcbabe;opacity:0}
+.camp-lighter b{position:absolute;top:-25px;right:-12px;font:22px system-ui;color:#ffba44}
+.camp-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.camp-confetti i{position:absolute;left:var(--x);top:-1rem;width:6px;height:12px;background:var(--color);border-radius:2px}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-motion=full] .camp-lighter{animation:camp-strike 1.35s both}
+ :root[data-motion=full] .camp-lighter b{animation:camp-spark .55s .2s both}
+ :root[data-motion=full] .camp-scene .camp-fire{transform-origin:bottom;animation:camp-ignite 1.45s both}
+ :root[data-motion=full] .camp-party :is(h2,p){animation:camp-message .45s .95s both}
+ :root[data-motion=full] .camp-confetti i{animation:camp-fall 2.2s calc(1.15s + var(--delay)) both}
+}
+@keyframes camp-strike{0%{opacity:0;transform:translate(-18px,-14px) rotate(26deg)}25%,70%{opacity:1;transform:rotate(32deg)}100%{opacity:0;transform:translate(-22px,-9px)}}
+@keyframes camp-spark{0%,28%,66%,100%{opacity:0}35%,75%{opacity:1}}
+@keyframes camp-ignite{0%,32%{opacity:0;transform:translateX(-50%) scale(.08)}65%{opacity:.8;transform:translateX(-50%) scale(.5)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
+@keyframes camp-message{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes camp-fall{0%{opacity:0;transform:translateY(0)}5%{opacity:1}100%{opacity:0;transform:translateY(340px) rotate(340deg)}}
+.board-name small.public-streak{display:inline-block;color:var(--muted);white-space:nowrap}
+.camp-lighter::before{content:"";position:absolute;right:0;top:-19px;width:7px;height:13px;border-radius:90% 10% 65% 45%;background:#ffc64d;box-shadow:0 0 7px #ff8035}
