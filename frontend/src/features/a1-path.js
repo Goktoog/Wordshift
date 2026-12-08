@@ -15,7 +15,7 @@ const lessons=[
 const dayOf=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000};
 export function pathCard(a){
  const p=a.a1Path||{};
- if((a.level!=='A1'&&!p.completed)||p.completed>=7)return '';
+ if((a.level!=='A1'&&!a.a1Path)||p.completed>=7)return '';
  const n=p.completed||0,locked=p.day===dayOf();
  return '<section class="card section"><p class="eyebrow">A1 · İLK YEDİ GÜN</p><h2>'+ (n+1)+'. gün · '+lessons[n][0]+'</h2><p>'+ (locked?'Bir sonraki ders yarın açılır.': 'Yaklaşık 3 dakika · Kelimeleri tanı, dinle ve kendin söyle.')+'</p>'+ (locked?'':'<button class="primary" id="startA1">Derse başla →</button>')+'</section>';
 }

@@ -7,16 +7,18 @@ import { header } from '../ui/header.js';
 import { toast } from '../ui/feedback.js';
 import { buildPlacementQuestions, placementResult, PER_LEVEL, PASS } from './level.js';
 
-export function openPlacement(onDone) {
- const owner=user;return refreshBeforeStudy(()=>{if(user===owner)showPlacement(onDone)},toast);
+export function openPlacement(onDone,{fromWelcome=false,onExit}={}) {
+ const owner=user;
+ const exit=()=>{if(user===owner)onExit?.()};
+ return refreshBeforeStudy(()=>{if(user===owner)showPlacement(onDone,fromWelcome,exit)},message=>{toast(message);exit()});
 }
-function showPlacement(onDone) {
+function showPlacement(onDone,fromWelcome,exit) {
   const qs = buildPlacementQuestions(), active = levels.filter(l => qs[l]);
-  if(!active.length){toast('A1 için 10 farklı soru hazırlanamadı.');return}
+  if(!active.length){toast('A1 için 10 farklı soru hazırlanamadı.');exit();return}
   const actions = document.querySelector('#dialog .dialog-actions');
   modal('', () => false);
   actions.hidden = true;
-  const restore = () => { actions.hidden = false; $('dialog').removeEventListener('close', restore); };
+  const restore = () => { actions.hidden = false; $('dialog').removeEventListener('close', restore);exit(); };
   $('dialog').addEventListener('close', restore);
   const close = () => $('dialog').close();
   const body = h => { $('modalBody').innerHTML = h; };
@@ -53,5 +55,5 @@ function showPlacement(onDone) {
     body(`<h2>Tahmini seviyen: ${escape(user.level)}</h2><p class="muted">${before !== user.level ? `Seviyen ${escape(before)} → ${escape(user.level)} olarak güncellendi.` : 'Seviyen değişmedi.'}</p>${rows}<div class="actions"><button type="button" id="plDone" class="primary">Tamam</button></div>`);
     $('plDone').onclick = () => { close(); toast('Seviyen güncellendi.'); onDone?.(); };
   };
-  intro();
+  if(fromWelcome)run(0,0,{});else intro();
 }

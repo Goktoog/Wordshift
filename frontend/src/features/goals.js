@@ -1,3 +1,4 @@
+import {openPlacement} from './placement.js';
 import {openPath} from './a1-path.js';
 import { $, escape, levels } from '../core/utils.js';
 import { user, save } from '../core/state.js';
@@ -322,15 +323,32 @@ export function editGoal(refresh) {
     renderStep();return;
    }
    const firstLesson=!hasGoalPreferences(account)&&account.level==="A1"&&!account.a1Path?.completed;
+   const offerPlacement=!account.guest&&!hasGoalPreferences(account);
+   const previousPath=account.a1Path;
+   if(offerPlacement)account.a1Path||={completed:0,stage:0};
    const old=account.learningGoals,legacy=account.learningGoal;
    const previous=[account.targetLevel,account.dailyMinutes];
    account.targetLevel=target;account.dailyMinutes=minutes;
    account.learningGoals=[...draft];delete account.learningGoal;
    try{save()}catch{
+    if(!previousPath)delete account.a1Path;
     [account.targetLevel,account.dailyMinutes]=previous;
     if(old===undefined)delete account.learningGoals;else account.learningGoals=old;
     if(legacy!==undefined)account.learningGoal=legacy;
     dialog.querySelector('.goal-error').textContent='Hedeflerin kaydedilemedi. Tekrar dene.';return;
+   }
+   if(offerPlacement){
+    dialog.innerHTML='<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">Seviye tespit sınavına girmek ister misin?</h2><p>Her seviyede 10 kelime sorusu var. Ulaştığın seviyeye göre yaklaşık 1–6 dakika sürer.</p></div></header><p class="muted">Dilersen daha sonra profilinden de sınava girebilirsin. Yedi günlük başlangıç derslerin her durumda açık.</p><footer class="goal-footer"><button data-later>Şimdilik geç</button><button class="primary" data-start>Sınava başla</button></footer>';
+    let start=false;
+    const lesson=()=>{if(user===account){refresh?.();openPath(refresh)}};
+    dialog.addEventListener('close',()=>{
+     if(user!==account)return;
+     if(start){refresh?.();openPlacement(undefined,{fromWelcome:true,onExit:lesson})}
+     else lesson();
+    },{once:true});
+    dialog.querySelector('[data-later]').onclick=()=>dialog.close();
+    dialog.querySelector('[data-start]').onclick=()=>{start=true;dialog.close()};
+    dialog.querySelector('#goalTitle').focus();return;
    }
    if(firstLesson){
     dialog.addEventListener('close',()=>{refresh?.();openPath(refresh)},{once:true});dialog.close();return;
