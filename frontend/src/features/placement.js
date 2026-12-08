@@ -1,3 +1,4 @@
+import {answerSound} from '../ui/feedback.js';
 import {refreshBeforeStudy} from '../services/catalog.js';
 import { $, escape, levels } from '../core/utils.js';
 import { user, save } from '../core/state.js';
@@ -32,13 +33,14 @@ function showPlacement(onDone) {
     const { w, options } = qs[l][qi];
     body(`<p class="eyebrow">SEVİYE ${escape(l)} · SORU ${qi + 1}/${PER_LEVEL}</p><div class="progress"><i style="width:${Math.round((li * PER_LEVEL + qi) / (active.length * PER_LEVEL) * 100)}%"></i></div><h2>${escape(w.front)}</h2><div class="choices">${options.map((o, i) => `<button type="button" data-i="${i}">${escape(o)}</button>`).join('')}</div><button type="button" id="plSkip" class="section">Bilmiyorum →</button>`);
     const answer = ok => {
-      (results[l] ||= []).push(ok);
+      answerSound(ok);
+      (results[l] ||= []).push(ok===true);
       if (qi + 1 < PER_LEVEL) return run(li, qi + 1, results);
       if (results[l].filter(Boolean).length >= PASS) return run(li + 1, 0, results);
       finish(results);
     };
     $('modalBody').querySelectorAll('[data-i]').forEach(b => b.onclick = () => answer(options[b.dataset.i] === w.back));
-    $('plSkip').onclick = () => answer(false);
+    $('plSkip').onclick = () => answer(null);
   };
 
   const finish = results => {

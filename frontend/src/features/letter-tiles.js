@@ -1,3 +1,4 @@
+import {tileSound} from '../ui/feedback.js';
 import {shuffle} from '../core/utils.js';
 
 export function mountLetterTiles(host,answer,plan,step,save,finish){
@@ -22,11 +23,11 @@ export function mountLetterTiles(host,answer,plan,step,save,finish){
    const slot=document.createElement('button'),i=picked[pos];
    slot.textContent=i===undefined?'＿':tiles[i];slot.disabled=i===undefined||pos<(step.revealed||0);
    slot.setAttribute('aria-label',i===undefined?'Boş yer':tiles[i]+' harfini geri al');
-   slot.onclick=()=>{picked.splice(pos,1);draw();focusAnswer()};line.append(slot);
+   slot.onclick=()=>{tileSound();picked.splice(pos,1);draw();focusAnswer()};line.append(slot);
   }
   tiles.forEach((letter,i)=>{
    const b=document.createElement('button');b.textContent=letter;b.disabled=picked.includes(i);
-   b.onclick=()=>{picked.push(i);draw();focusAnswer()};bank.append(b);
+   b.onclick=()=>{tileSound();picked.push(i);draw();focusAnswer()};bank.append(b);
   });
   check.disabled=picked.length!==tiles.length;
   const left=Math.max(0,Math.ceil(plan.steps.filter(s=>s.form==='letters').length/3)-(plan.hintsUsed||0));
@@ -35,14 +36,14 @@ export function mountLetterTiles(host,answer,plan,step,save,finish){
  hint.onclick=()=>{
   let pos=0;while(pos<picked.length&&tiles[picked[pos]]===target[pos])pos++;
   if(pos>=tiles.length-1){hint.disabled=true;return}
-  step.revealed=pos+1;plan.hintsUsed=(plan.hintsUsed||0)+1;prefix(step.revealed);save();draw();focusAnswer();
+  tileSound();step.revealed=pos+1;plan.hintsUsed=(plan.hintsUsed||0)+1;prefix(step.revealed);save();draw();focusAnswer();
  };
  check.onclick=()=>finish(picked.map(i=>tiles[i]).join('')===target);
  host.addEventListener('keydown',event=>{
   if(!line.isConnected||event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey)return;
   if(event.key==='Backspace'){
    event.preventDefault();
-   if(picked.length>(step.revealed||0)){picked.pop();draw();focusAnswer()}
+   if(picked.length>(step.revealed||0)){tileSound();picked.pop();draw();focusAnswer()}
    return;
   }
   if(event.key==='Enter'&&event.target===host){
@@ -53,7 +54,7 @@ export function mountLetterTiles(host,answer,plan,step,save,finish){
   const ch=event.key.toLocaleUpperCase('tr');
   const i=tiles.findIndex((letter,index)=>letter===ch&&!picked.includes(index));
   if(i<0)return;
-  event.preventDefault();picked.push(i);draw();focusAnswer();
+  event.preventDefault();tileSound();picked.push(i);draw();focusAnswer();
  });
  prefix(Math.min(step.revealed||0,tiles.length));draw();focusAnswer();
 }

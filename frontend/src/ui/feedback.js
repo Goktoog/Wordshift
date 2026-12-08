@@ -26,6 +26,11 @@ export function popSound(){
  const now=Date.now();if(now-lastPop<900)return;lastPop=now;
  try{popAudio||=new Audio('./assets/sounds/pop.mp3');popAudio.currentTime=0;popAudio.volume=.7;void popAudio.play().catch(()=>{})}catch{}
 }
+export function tileSound(){tone(540,0,.065,.032,'sine')}
+export function answerSound(outcome){
+ if(outcome===null){tone(340,0,.14,.05);return}
+ sound(outcome);
+}
 export function beep(){tone(1040,0,.13,.09,'triangle')}
 // "Dın dın dın": a match was found.
 export function matchFoundSound(){[0,.24,.48].forEach(d=>tone(880,d,.17,.13,'sine'))}

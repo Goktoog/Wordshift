@@ -1,3 +1,4 @@
+import {answerSound,tileSound} from '../ui/feedback.js';
 import {user,save} from '../core/state.js';
 import {escape,shuffle} from '../core/utils.js';
 import {audioControl} from './speech.js';
@@ -38,6 +39,7 @@ export function openPath(refresh){
    body.innerHTML='<div class="lesson-dialogue"><strong>'+speaker+':</strong><div class="spoken-line"><span lang="en">'+line+'</span>'+audioControl(line)+'</div></div><h3>'+q+'</h3><div class="actions"></div><p role="status"></p>';
    const options=answers.split('|');
    for(const value of shuffle(options)){const b=document.createElement('button');b.textContent=value;body.querySelector('.actions').append(b);b.onclick=()=>{
+    answerSound(value===options[0]);
     if(value===options[0])advance();else{b.disabled=true;body.querySelector('p[role=status]').textContent='Bir daha dinle ve tekrar dene.'}
    }}return;
   }
@@ -53,7 +55,7 @@ export function openPath(refresh){
     tile.type='button';tile.textContent=source.textContent;
     tile.setAttribute('aria-label',source.textContent+' kelimesini çıkar');
     tile.onclick=()=>{
-     chosen.splice(chosen.indexOf(source),1);
+     tileSound();chosen.splice(chosen.indexOf(source),1);
      source.disabled=false;sync();source.focus();
     };
     line.append(tile);
@@ -64,13 +66,13 @@ export function openPath(refresh){
    body.querySelector('[data-check]').disabled=!chosen.length;
    body.querySelector('p[role=status]').textContent='';
   }
-  for(const w of shuffle([...words,distractor])){const b=document.createElement('button');b.textContent=w;body.querySelector('[data-words]').append(b);b.onclick=()=>{chosen.push(b);b.disabled=true;sync()}}
-  body.querySelector('[data-clear]').onclick=()=>{for(const source of chosen)source.disabled=false;chosen.length=0;sync();body.querySelector('[data-words] button').focus()};
+  for(const w of shuffle([...words,distractor])){const b=document.createElement('button');b.textContent=w;body.querySelector('[data-words]').append(b);b.onclick=()=>{tileSound();chosen.push(b);b.disabled=true;sync()}}
+  body.querySelector('[data-clear]').onclick=()=>{tileSound();for(const source of chosen)source.disabled=false;chosen.length=0;sync();body.querySelector('[data-words] button').focus()};
   body.querySelector('[data-check]').onclick=()=>{
    if(chosen.map(b=>b.textContent).join(' ').toLowerCase()!==words.join(' ').toLowerCase()){
-    body.querySelector('p[role=status]').textContent='Bu sırayı tekrar dene. Örnek: '+phrase;return;
+    answerSound(false);body.querySelector('p[role=status]').textContent='Bu sırayı tekrar dene. Örnek: '+phrase;return;
    }
-   p.completed++;p.stage=0;p.day=dayOf();save();
+   answerSound(true);p.completed++;p.stage=0;p.day=dayOf();save();
    dlg.innerHTML='<h2>'+escape(outcome)+'</h2><div class="spoken-line"><p>'+phrase+'</p>'+audioControl(phrase)+'</div><button class="primary" data-finish>Tamam</button>';dlg.querySelector('[data-finish]').onclick=()=>dlg.close();
   };sync();
  }

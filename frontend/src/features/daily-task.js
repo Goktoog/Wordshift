@@ -1,3 +1,4 @@
+import {answerSound} from '../ui/feedback.js';
 import {mountCard} from './flashcards.js';
 import {contrastFor,contrastText} from '../data/contrast-pairs.js';
 import {offerReport} from './answer-reports.js';
@@ -217,7 +218,7 @@ export function bindDaily(refresh){
      function finish(ok,typed=''){
       if(scored)return;
       if(user!==account||plan.day!==dayNumber(new Date())){dialog.close();return}
-      scored=true;
+      scored=true;answerSound(ok);
       const set=starterSets.find(s=>s.id===step.source);
       if(!follow){
       if(set)updateProgress(account,set,item,ok);
@@ -297,6 +298,7 @@ export function bindDaily(refresh){
     const item=cards[pos];
     dialog.innerHTML='<p class="muted">Kelime kartları · '+(pos+1)+' / '+cards.length+'</p><div data-card></div><button data-skip>Kartları atla</button>';
     mountCard(dialog.querySelector('[data-card]'),item,{mode:'daily',onGrade(ok){
+     answerSound(ok?true:null);
      const key=mistakeKey(item);
      if(!ok&&!account.mistakes?.[key]&&!account.wordRecalls?.[key])noteMistake(account,item,false,false);
      plan.cardIndex=pos+1;save();
