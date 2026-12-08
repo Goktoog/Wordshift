@@ -274,7 +274,7 @@ export function bindDaily(refresh){
    function choose(){
     plan.previewDone=true;save();
     dialog.classList.add('mission-picker');
-    dialog.innerHTML='<div class="top"><h2>Bugünkü kelimelerle çalış</h2><button data-close aria-label="Kapat">×</button></div><div class="daily-mixed"><p>Türkçe anlamı seç veya yaz, harfleri sırala ve cümleleri tamamla.</p><button class="primary" data-mix>Günlük kelime egzersizlerine başla</button></div><div class="mode-or">YA DA</div><h3>Çalışma modu seç</h3><div class="daily-modes" data-study></div><h3>Oyun seç</h3><div class="daily-modes" data-games></div>';
+    dialog.innerHTML='<div class="top"><h2>Bugünkü kelimelerle çalış</h2><button data-close aria-label="Kapat">×</button></div><div class="daily-mixed"><p>Türkçe anlamı seç veya yaz, harfleri sırala ve cümleleri tamamla.</p><button class="primary" data-mix>Günlük kelime egzersizlerine başla</button></div><div class="mode-or">YA DA</div><div class="mission-columns"><section><h3>Çalışma modu seç</h3><div class="daily-modes" data-study></div></section><section><h3>Oyun modu seç</h3><div class="daily-modes" data-games></div></section></div>';
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
     dialog.querySelector('[data-mix]').onclick=()=>{dialog.classList.remove('mission-picker');next()};
     dialog.querySelector('[data-study]').innerHTML=tile('✎','Öğren','Kelime anlamlarını pekiştir','learn')+tile('◎','Test','Yanıtlarını kontrol et','test')+tile('⏱','Sınav','Süreli soruları çöz','exam');
