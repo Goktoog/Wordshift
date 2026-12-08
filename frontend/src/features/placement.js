@@ -12,9 +12,19 @@ export function openPlacement(onDone,{fromWelcome=false,onExit}={}) {
  const exit=()=>{if(user===owner)onExit?.()};
  return refreshBeforeStudy(()=>{if(user===owner)showPlacement(onDone,fromWelcome,exit)},message=>{toast(message);exit()});
 }
+function reviewQuestion({level,number,word,options,correct,selected}){
+ const skipped=selected===null;
+ const choices=options.map((option,i)=>{
+  const state=option===correct?'correct':i===selected?'wrong':'';
+  const label=state==='correct'?'✓ Doğru cevap':state==='wrong'?'✕ Senin işaretlediğin şık':'';
+  return `<li class="${state}"><span>${escape(option)}</span>${label?`<strong>${label}</strong>`:''}</li>`;
+ }).join('');
+ return `<article><p class="eyebrow">${skipped?'Boş soru':'Yanlış soru'} · ${escape(level)} · Soru ${number}</p><h4>${escape(word)}</h4>${skipped?'<p class="muted">Bilmiyorum seçtin.</p>':''}<ul>${choices}</ul></article>`;
+}
 function showPlacement(onDone,fromWelcome,exit) {
   const qs = buildPlacementQuestions(), active = levels.filter(l => qs[l]);
   if(!active.length){toast('A1 için 10 farklı soru hazırlanamadı.');exit();return}
+  const missed=[];
   const actions = document.querySelector('#dialog .dialog-actions');
   modal('', () => false);
   actions.hidden = true;
@@ -34,14 +44,16 @@ function showPlacement(onDone,fromWelcome,exit) {
     if (!l) return finish(results);
     const { w, options } = qs[l][qi];
     body(`<p class="eyebrow">SEVİYE ${escape(l)} · SORU ${qi + 1}/${PER_LEVEL}</p><div class="progress"><i style="width:${Math.round((li * PER_LEVEL + qi) / (active.length * PER_LEVEL) * 100)}%"></i></div><h2>${escape(w.front)}</h2><div class="choices">${options.map((o, i) => `<button type="button" data-i="${i}">${escape(o)}</button>`).join('')}</div><button type="button" id="plSkip" class="section">Bilmiyorum →</button>`);
-    const answer = ok => {
+    const answer = selected => {
+      const ok=selected===null?null:options[selected]===w.back;
+      if(!ok)missed.push({level:l,number:qi+1,word:w.front,options,correct:w.back,selected});
       answerSound(ok);
       (results[l] ||= []).push(ok===true);
       if (qi + 1 < PER_LEVEL) return run(li, qi + 1, results);
       if (results[l].filter(Boolean).length >= PASS) return run(li + 1, 0, results);
       finish(results);
     };
-    $('modalBody').querySelectorAll('[data-i]').forEach(b => b.onclick = () => answer(options[b.dataset.i] === w.back));
+    $('modalBody').querySelectorAll('[data-i]').forEach(b => b.onclick = () => answer(Number(b.dataset.i)));
     $('plSkip').onclick = () => answer(null);
   };
 
@@ -52,7 +64,7 @@ function showPlacement(onDone,fromWelcome,exit) {
     user.level=level;user.evidenceLevel=level;
     save(); header();
     const rows = Object.entries(results).map(([k, v]) => `<div class="row"><strong>${escape(k)}</strong><span>${v.filter(Boolean).length}/${PER_LEVEL}</span></div>`).join('');
-    body(`<h2>Tahmini seviyen: ${escape(user.level)}</h2><p class="muted">${before !== user.level ? `Seviyen ${escape(before)} → ${escape(user.level)} olarak güncellendi.` : 'Seviyen değişmedi.'}</p>${rows}<div class="actions"><button type="button" id="plDone" class="primary">Tamam</button></div>`);
+    body(`<h2>Tahmini seviyen: ${escape(user.level)}</h2><p class="muted">${before !== user.level ? `Seviyen ${escape(before)} → ${escape(user.level)} olarak güncellendi.` : 'Seviyen değişmedi.'}</p>${rows}<section class="placement-review"><h3>Yanlışların</h3>${missed.length?missed.map(reviewQuestion).join(''):'<p>Tüm soruları doğru yanıtladın.</p>'}</section><div class="actions"><button type="button" id="plDone" class="primary">Tamam</button></div>`);
     $('plDone').onclick = () => { close(); toast('Seviyen güncellendi.'); onDone?.(); };
   };
   if(fromWelcome)run(0,0,{});else intro();

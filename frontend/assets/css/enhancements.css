@@ -647,3 +647,11 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
 @keyframes card-hint-turn{40%,62%{transform:rotateY(180deg)}}
 
 .sidebar .nav>svg{width:21px;height:21px;flex:0 0 21px;vertical-align:middle;stroke-width:1.8}
+
+.placement-review article{border-top:1px solid var(--line);padding:.85rem 0}
+.placement-review article h4{margin:.3rem 0;font-size:1.2rem;overflow-wrap:anywhere}
+.placement-review ul{list-style:none;padding:0;display:grid;gap:.35rem}
+.placement-review li{display:flex;align-items:center;justify-content:space-between;gap:.4rem .8rem;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:.5rem .7rem;overflow-wrap:anywhere}
+.placement-review li strong{font-size:.85rem}
+.placement-review li.correct{background:#183c2d;color:#bcf6cf;border-color:#469768}
+.placement-review li.wrong{background:#43242b;color:#ffd1d7;border-color:#b65b69}
