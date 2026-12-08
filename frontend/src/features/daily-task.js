@@ -1,3 +1,4 @@
+import {mountCard} from './flashcards.js';
 import {contrastFor,contrastText} from '../data/contrast-pairs.js';
 import {offerReport} from './answer-reports.js';
 import {audioControl} from '../features/speech.js';
@@ -207,11 +208,11 @@ export function bindDaily(refresh){
     dialog.querySelector('[data-stop]').onclick=()=>dialog.close();
     const panel=dialog.querySelector('[data-round]');
     function play(){
-     panel.innerHTML='<p class="muted">'+title+'</p><h2>'+escape(prompt)+'</h2><div data-controls></div><p data-feedback role="status"></p>';
-     const controls=panel.querySelector('[data-controls]');
      const lesson=sentence&&lessonFor(item);
-     const spoken=(context||(sentence&&!lesson))?prompt.replace(/_+/g,' ... '):sentence?item.back:item.front;
-     controls.insertAdjacentHTML('beforebegin',audioControl(spoken));
+     const shown=lesson?item.back:prompt;
+     const spoken=!lesson&&(sentence||context)?shown.split(/(\s+)/).map(w=>normalize(w.replace(/[.,!?]/g,''))===normalize(answer.replace(/[.,!?]/g,''))?'____':w).join(''):shown;
+     panel.innerHTML='<p class="muted">'+(lesson?'Dinle ve anlamını bul':title)+'</p><div class="spoken-line"><h2>'+escape(shown)+'</h2>'+audioControl(spoken)+'</div><div data-feedback role="status"></div><div data-controls></div>';
+     const controls=panel.querySelector('[data-controls]');
      let scored=false;
      function finish(ok,typed=''){
       if(scored)return;
@@ -227,18 +228,19 @@ export function bindDaily(refresh){
        plan.steps.splice(Math.min(plan.index+3,plan.steps.length),0,{source:step.source,id:step.id,key:step.key,kind:'practice',form:'choice',contrast:true});
       }
       plan.answered=(plan.answered||0)+1;plan.index++;if(plan.index===plan.steps.length)finishDay(account);save();
-      panel.querySelector('[data-feedback]').textContent=(ok?'Doğru! ':'Doğru yanıt · ')+answer;
+      const result=panel.querySelector('[data-feedback]');
+      result.className='round-result '+(ok?'correct':ok===null?'skipped':'incorrect');
+      const label=ok?'✓ Doğru!':ok===null?'— Boş':'✕ Yanlış';
+      result.innerHTML='<strong>'+label+'</strong><small>Doğru cevap</small><b>'+escape(lesson?lesson.focus+' → '+lesson.meaning:answer)+'</b>'+(lesson?'<p>'+escape(lesson.front)+'</p>':'');
       controls.innerHTML='<button class="primary" data-next>'+ (plan.index===plan.steps.length?'Görevi bitir':'Sonraki tur →')+'</button>';
       controls.firstChild.onclick=next;controls.firstChild.focus();
-      if(!ok&&pair)panel.querySelector('[data-feedback]').textContent+=' · '+contrastText(follow?[pair[1],pair[0],pair[2]]:pair);
+      if(!ok&&pair)result.insertAdjacentHTML('beforeend','<p>'+escape(contrastText(follow?[pair[1],pair[0],pair[2]]:pair))+'</p>');
       if(!ok&&typed&&!sentence)offerReport(controls,item,typed);
 
      }
      if(lesson){
-      panel.querySelector('h2').textContent=item.back;
-      panel.querySelector('p').textContent='Dinle ve anlamını bul';
-      
-      meaningQuiz(controls,lesson,ok=>{finish(ok);panel.querySelector('[data-feedback]').textContent=(ok?'Doğru! ':'')+lesson.focus+' → '+lesson.meaning+' · '+lesson.front});
+      meaningQuiz(controls,lesson,ok=>finish(ok));
+      const skip=document.createElement('button');skip.textContent='Bilmiyorum';skip.onclick=()=>finish(null);controls.append(skip);
       return;
      }
      if(letters){
@@ -260,7 +262,7 @@ export function bindDaily(refresh){
        button.onclick=()=>finish(choice===answer);controls.append(button);
       }
      }
-     const skip=document.createElement('button');skip.textContent='Bilmiyorum';skip.onclick=()=>finish(false);controls.append(skip);
+     const skip=document.createElement('button');skip.textContent='Bilmiyorum';skip.onclick=()=>finish(null);controls.append(skip);
     }
     play();
    }
@@ -293,8 +295,12 @@ export function bindDaily(refresh){
     const pos=plan.cardIndex||0;
     if(pos>=cards.length||plan.previewDone){choose();return}
     const item=cards[pos];
-    dialog.innerHTML='<p class="muted">Kelime kartları · '+(pos+1)+' / '+cards.length+'</p><h2>'+escape(item.front)+'</h2><p>'+escape(item.back)+'</p>'+audioControl(item.front)+'<div class="actions"><button class="primary" data-next>Kartı geç →</button><button data-skip>Kartları atla</button></div>';
-    dialog.querySelector('[data-next]').onclick=()=>{plan.cardIndex=pos+1;save();preview()};
+    dialog.innerHTML='<p class="muted">Kelime kartları · '+(pos+1)+' / '+cards.length+'</p><div data-card></div><button data-skip>Kartları atla</button>';
+    mountCard(dialog.querySelector('[data-card]'),item,{mode:'daily',onGrade(ok){
+     const key=mistakeKey(item);
+     if(!ok&&!account.mistakes?.[key]&&!account.wordRecalls?.[key])noteMistake(account,item,false,false);
+     plan.cardIndex=pos+1;save();
+    },onNext:preview});
     dialog.querySelector('[data-skip]').onclick=choose;
    }
    preview();

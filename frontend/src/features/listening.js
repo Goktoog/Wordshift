@@ -1,3 +1,4 @@
+import {audioControl} from './speech.js';
 import {listening} from '../data/listening.js';
 import {escape,shuffle} from '../core/utils.js';
 const bank=new Map(listening.map(x=>[x.id,x]));
@@ -6,7 +7,7 @@ export const lessonFor=item=>{
  return lesson&&lesson.back===item.back&&lesson.front===item.front?lesson:null;
 };
 export function meaningQuiz(host,l,onAnswer){
- host.innerHTML='<p><strong>'+escape(l.focus)+'</strong> bu cümlede hangi anlamda kullanılıyor?</p>';
+ host.innerHTML='<p><strong>'+escape(l.focus)+'</strong> '+audioControl(l.focus)+' bu cümlede hangi anlamda kullanılıyor?</p>';
  const options=new Set([l.meaning]);
  for(const r of shuffle(listening)){options.add(r.meaning);if(options.size===4)break}
  for(const value of shuffle([...options])){

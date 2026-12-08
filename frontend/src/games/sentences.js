@@ -15,7 +15,7 @@ export function mountSentence(host,options,onSubmit){
 }
 export function sentences(){
  const s=session;clearInterval(timer);if(s.i>=s.pool.length){finish();return}const x=s.pool[s.i],options=shuffle(x.back.split(' ')),seconds=sentenceSeconds(x.back),deadline=Date.now()+seconds*1000;let done=false;
- $('view').innerHTML=topStudy('Cümle Düellosu')+`<div class="card"><div class="top"><h2>${escape(x.front)}</h2><span class="timer" id="sentenceClock">${seconds} sn</span></div>${audioControl(x.back)}<div id="sentenceSolo"></div><p id="sentenceFeedback" role="status"></p></div>`;exitBind();
+ $('view').innerHTML=topStudy('Cümle Düellosu')+`<div class="card"><div class="top"><div class="spoken-line"><h2>${escape(x.front)}</h2>${audioControl(x.back)}</div><span class="timer" id="sentenceClock">${seconds} sn</span></div><div id="sentenceSolo"></div><p id="sentenceFeedback" role="status"></p></div>`;exitBind();
  const controls=mountSentence($('sentenceSolo'),options,order=>{
   if(validOrder(x,order.map(i=>options[i]).join(' '))){resolve(true);return}
   // A wrong try does not end the sentence: fix it until the time is up.

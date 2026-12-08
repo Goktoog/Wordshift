@@ -610,3 +610,38 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 .letter-bank,.letter-answer{display:flex;flex-wrap:wrap;gap:6px;margin:.5rem 0}
 .letter-bank button,.letter-answer button{min-width:40px;font-weight:750}
 .letter-bank button:disabled{opacity:.28}.letter-answer button:not(:disabled){border-color:var(--accent)}
+
+.spoken-line{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.spoken-line>h2,.spoken-line>h3,.spoken-line>p{margin:.35rem 0}
+.spoken-line>small:empty,.card-audio>small:empty{display:none}
+button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem;height:2.5rem;min-height:2.5rem;padding:.55rem;border-radius:50%;color:var(--accent);background:var(--soft)}
+.wave-button svg{width:1.15rem;height:1.15rem;pointer-events:none}
+.wave-button[aria-pressed=true] svg{display:none}
+.wave-button[aria-pressed=true]::before{content:"";width:.72rem;height:.72rem;background:currentColor;border-radius:2px}
+.lesson-dialogue,.round-result{padding:1rem 1.15rem;margin:.85rem 0;border:1px solid var(--line);border-radius:14px;background:var(--soft);background:color-mix(in srgb,var(--soft) 92%,currentColor 8%)}
+.lesson-dialogue>strong,.round-result small{display:block;font-size:.85rem;color:var(--muted)}
+.lesson-dialogue .spoken-line>span{font-size:1.2rem;font-weight:650}
+.round-result>strong{display:block;font-size:1.45rem;margin-bottom:.65rem}
+.round-result.correct>strong{color:#439659}.round-result.incorrect>strong{color:#ce464c}
+:root[data-theme=dark] .round-result.correct>strong{color:#9be695}
+:root[data-theme=dark] .round-result.incorrect>strong{color:#ff999f}
+.round-result b{display:block;margin-top:.23rem;font-size:1.1rem;overflow-wrap:anywhere}
+.round-result p{margin:.6rem 0 0}
+.flash-stage{position:relative}
+.card-audio{position:absolute;top:.8rem;right:.8rem;max-width:85%;display:flex;align-items:center;gap:.3rem}
+.card-actions{justify-content:center}
+.card-guide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:1rem 0;text-align:center}
+.card-guide[hidden]{display:none}
+.card-guide>div{padding:.8rem .2rem;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:.8rem;overflow:hidden}
+.card-guide strong{display:block;color:var(--text);margin:.5rem 0 .18rem}
+.card-guide i{display:inline-grid;place-items:center;position:relative;background:var(--soft);border:1px solid var(--line);border-radius:6px;width:3.5rem;height:2rem;font-style:normal;font-weight:650;color:var(--text);transform-style:preserve-3d}
+.card-guide i b{grid-area:1/1;backface-visibility:hidden}
+.card-guide i b+b{transform:rotateY(180deg)}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-motion=off],[data-motion=reduced]) .card-guide i{animation:card-hint-left 3.5s ease-in-out infinite}
+ :root:not([data-motion=off],[data-motion=reduced]) .card-guide>div:nth-child(2) i{animation-name:card-hint-turn}
+ :root:not([data-motion=off],[data-motion=reduced]) .card-guide>div:last-child i{animation-name:card-hint-right}
+}
+@keyframes card-hint-left{40%,62%{transform:translateX(-.7rem) rotate(-10deg)}}
+@keyframes card-hint-right{40%,62%{transform:translateX(.7rem) rotate(10deg)}}
+@keyframes card-hint-turn{40%,62%{transform:rotateY(180deg)}}

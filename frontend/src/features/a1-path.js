@@ -30,20 +30,21 @@ export function openPath(refresh){
   const body=dlg.querySelector('section');
   function advance(){p.stage++;save();render()}
   if(p.stage===0){
-   body.innerHTML=vocab.split('|').map(pair=>{const [en,tr]=pair.split('=');return '<div class="row"><strong>'+en+'</strong><span>'+tr+'</span>'+audioControl(en)+'</div>'}).join('')+'<button class="primary" data-next>Dinlemeye geç</button>';
+   body.innerHTML=vocab.split('|').map(pair=>{const [en,tr]=pair.split('=');return '<div class="row"><span class="spoken-line"><strong>'+en+'</strong>'+audioControl(en)+'</span><span>'+tr+'</span></div>'}).join('')+'<button class="primary" data-next>Dinlemeye geç</button>';
    body.querySelector('[data-next]').onclick=advance;return;
   }
   if(p.stage===1){
-   body.innerHTML='<h3>'+q+'</h3>'+audioControl(line)+'<details><summary>Metni göster</summary>'+line+'</details><div class="actions"></div><p role="status"></p>';
+   const speaker=['Müşteri','Görevli','Satıcı','Mağaza görevlisi','Yol gösteren kişi','Müşteri','İstasyon görevlisi'][p.completed];
+   body.innerHTML='<div class="lesson-dialogue"><strong>'+speaker+':</strong><div class="spoken-line"><span lang="en">'+line+'</span>'+audioControl(line)+'</div></div><h3>'+q+'</h3><div class="actions"></div><p role="status"></p>';
    const options=answers.split('|');
    for(const value of shuffle(options)){const b=document.createElement('button');b.textContent=value;body.querySelector('.actions').append(b);b.onclick=()=>{
-    if(value===options[0])advance();else{b.disabled=true;body.querySelector('[role=status]').textContent='Bir daha dinle ve tekrar dene.'}
+    if(value===options[0])advance();else{b.disabled=true;body.querySelector('p[role=status]').textContent='Bir daha dinle ve tekrar dene.'}
    }}return;
   }
   const words=phrase.replace(/[.,?]/g,'').split(' '),chosen=[];
   const picture=p.completed===0?'<span role="img" aria-label="Bir bardak su" style="display:inline-block;width:52px;height:62px;border:3px solid #87bed8;border-radius:4px 4px 13px 13px;background:linear-gradient(176deg,transparent 29%,#72d2f0 30%,#349cc9 90%);box-shadow:inset 5px 0 0 #ffffff45"></span>':'<span style="font-size:3rem" aria-hidden="true">'+icon+'</span>';
-  body.innerHTML=picture+'<h3>'+instruction+'</h3><p data-line aria-live="polite"></p><div class="actions" data-words></div><div class="actions"><button data-undo>Son kelimeyi al</button><button class="primary" data-check>Kontrol et</button></div><p role="status"></p>';
-  function sync(){body.querySelector('[data-line]').textContent=chosen.map(b=>b.textContent).join(' ')||'…';body.querySelector('[data-undo]').disabled=!chosen.length;body.querySelector('[data-check]').disabled=!chosen.length}
+  body.innerHTML=picture+'<h3>'+instruction+'</h3><div class="spoken-line"><p data-line aria-live="polite"></p><span data-line-audio></span></div><div class="actions" data-words></div><div class="actions"><button data-undo>Son kelimeyi al</button><button class="primary" data-check>Kontrol et</button></div><p role="status"></p>';
+  function sync(){const draft=chosen.map(b=>b.textContent).join(' ');body.querySelector('[data-line]').textContent=draft||'…';body.querySelector('[data-line-audio]').innerHTML=audioControl(draft);body.querySelector('[data-undo]').disabled=!chosen.length;body.querySelector('[data-check]').disabled=!chosen.length}
   for(const w of shuffle([...words,distractor])){const b=document.createElement('button');b.textContent=w;body.querySelector('[data-words]').append(b);b.onclick=()=>{chosen.push(b);b.disabled=true;sync()}}
   body.querySelector('[data-undo]').onclick=()=>{chosen.pop().disabled=false;sync()};
   body.querySelector('[data-check]').onclick=()=>{
@@ -51,7 +52,7 @@ export function openPath(refresh){
     body.querySelector('[role=status]').textContent='Bu sırayı tekrar dene. Örnek: '+phrase;chosen.splice(0).forEach(b=>b.disabled=false);sync();return;
    }
    p.completed++;p.stage=0;p.day=dayOf();save();
-   dlg.innerHTML='<h2>'+escape(outcome)+'</h2><p>'+phrase+'</p>'+audioControl(phrase)+'<button class="primary" data-finish>Tamam</button>';dlg.querySelector('[data-finish]').onclick=()=>dlg.close();
+   dlg.innerHTML='<h2>'+escape(outcome)+'</h2><div class="spoken-line"><p>'+phrase+'</p>'+audioControl(phrase)+'</div><button class="primary" data-finish>Tamam</button>';dlg.querySelector('[data-finish]').onclick=()=>dlg.close();
   };sync();
  }
  render();dlg.showModal();
