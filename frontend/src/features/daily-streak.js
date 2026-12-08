@@ -28,8 +28,10 @@ export function streakCard(user,date=new Date()){
   week+='<span class="badge" aria-label="'+name+(completed(d)?' tamamlandı':' tamamlanmadı')+'">'+name+' '+(completed(d)?'✓':'·')+'</span>';
  }
  const power=Math.log2(1+count);
+ const level=Math.min(7,count);
+ const heat=count>=7?'blaze':count>=3?'glow':count?'lit':'cold';
  const sparks=count<2?'':Array.from({length:Math.min(12,Math.floor(power*1.7))},(_,i)=>'<i style="--i:'+i+'">✦</i>').join('');
- return '<section class="card section streak-stage" style="--power:'+power+';--beat:'+Math.max(.55,2.6-power*.23)+'s"><div class="top"><h2><span class="streak-flame">🔥'+sparks+'</span> '+count+' günlük seri '+(count>=7?'😎':'')+'</h2></div><div class="actions">'+week+'</div><p>'+
+ return '<section class="card section streak-stage" data-heat="'+heat+'" style="--size:'+(count?.84+(level-1)*.135:1)+'em;--heat:'+Math.max(0,(level-2)/5)+';--power:'+power+';--beat:'+Math.max(.55,2.6-power*.23)+'s"><div class="top"><h2><span class="streak-flame" aria-hidden="true">🔥'+sparks+'</span> <span class="streak-title">'+count+' günlük seri</span> '+(count>=7?'😎':'')+'</h2></div><div class="actions">'+week+'</div><p>'+
  (completed(day)?'Bugünkü hedefi tamamladın.':'Bugünkü hedefe '+remaining+' kelime kaldı. Günlük görevi bitirerek de serini sürdürebilirsin.')+'</p><small class="streak-note"><span lang="en">'+messages.en+'</span> <button data-streak-flip aria-label="Türkçeye çevir">⇄</button></small></section>';
 }
 

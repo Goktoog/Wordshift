@@ -2,7 +2,9 @@ import {audioControl} from '../features/speech.js';
 import {paceText} from './pace.js';
 import {lessonFor,meaningQuiz} from './listening.js';
 import {begin} from './session.js';
-import {gameTitles} from '../games/catalog.js';
+import {tile} from '../ui/components.js';
+import {mountLetterTiles} from './letter-tiles.js';
+import {gameTiles} from '../games/catalog.js';
 import {contextPrompt} from './recall-context.js';
 import {finishDay,finishTaskDay} from './daily-streak.js';
 import {user,save,page} from '../core/state.js';
@@ -121,20 +123,29 @@ export function dailyCard(account){
  const done=plan.index>=plan.steps.length;
  return `<section class="card section mission"><div class="top"><h2>Bugünkü görev</h2><span class="badge">Günlük hedef · ${plan.minutes} dk</span></div>
   <p class="muted">${escape(paceText(account))}</p>
-  ${done?'<p>'+(plan.steps.length?'Bugünkü görevi tamamladın.':'Bugün için uygun içerik bulunamadı.')+'</p><button id="startDaily" class="primary" data-extra>5 dakika daha çalış →</button>':`<p>Önce kelime kartlarına göz atabilir, ardından karışık egzersizleri veya bir oyunu seçebilirsin. Görevin uzunluğu günlük süre hedefine göre ayarlanır. Kendi hızında oynayabilirsin.</p>
+  ${done?'<p>'+(plan.steps.length?'Bugünkü görevi tamamladın.':'Bugün için uygun içerik bulunamadı.')+'</p><button id="startDaily" class="primary" data-extra>5 dakika daha çalış →</button>':`<p>Önce kelime kartlarına göz atabilir, ardından günlük kelime egzersizlerini veya bir oyunu seçebilirsin. Görevin uzunluğu günlük süre hedefine göre ayarlanır. Kendi hızında oynayabilirsin.</p>
   <div class="mission-rows">${rows.join('')}</div><button class="primary" id="startDaily">${plan.index?'Tura devam et':'Göreve başla'} →</button>`}</section><p id="dailyError" role="status"></p>`;
 }
 const normalize=value=>value.normalize('NFKC').trim().toLocaleLowerCase('tr').replace(/[.,!?;:]+$/,'');
 const meanings=text=>text.split(/[,;/]/).map(s=>s.trim()).filter(Boolean);
 const letterWord=item=>meanings(item.back).find(w=>/^[a-zçğıöşü]{3,16}$/iu.test(w)&&new Set(normalize(w)).size>1);
 export function arrange(account,plan){
- if(plan.mixed)return;
+ if(plan.mixed){
+  for(const step of plan.steps.slice(plan.index)){
+   if(step.form!=='blank'||step.kind==='sentence')continue;
+   const item=resolve(account,step);
+   if(item&&!(step.kind==='review'&&contextPrompt(item,account.learningGoals?.includes('yokdil-fen')))){
+    step.form=letterWord(item)?'letters':'choice';
+   }
+  }
+  return;
+ }
  const remaining=shuffle(plan.steps.slice(plan.index)).sort((a,b)=>Number(b.kind==='sentence')-Number(a.kind==='sentence'));
  const buckets={choice:[],typed:[],letters:[],blank:[]};
  for(const step of remaining){
   const item=resolve(account,step);if(!item)continue;
   const blank=step.kind==='sentence'||(step.kind==='review'&&step.stage%3===1&&contextPrompt(item,account.learningGoals?.includes('yokdil-fen')));
-  const eligible=blank?['blank']:['choice','typed',...(letterWord(item)?['letters','blank']:[])];
+  const eligible=blank?['blank']:['choice','typed',...(letterWord(item)?['letters']:[])];
   step.form=eligible.reduce((a,b)=>buckets[a].length<=buckets[b].length?a:b);
   buckets[step.form].push(step);
  }
@@ -183,9 +194,8 @@ export function bindDaily(refresh){
     const slot=sentence?words.reduce((best,w,i)=>w.length>words[best].length?i:best,0):0;
     const context=step.form==='blank'&&!sentence&&contextPrompt(item,account.learningGoals?.includes('yokdil-fen'));
     const letters=step.form==='letters'&&letterWord(item);
-    const missing=step.form==='blank'&&!context&&!sentence&&letterWord(item);
-    const answer=sentence?words[slot]:context?item.front:missing||letters||item.back;
-    const prompt=context||(missing?item.front+' → '+missing[0]+'＿'.repeat(missing.length-2)+missing.at(-1):sentence?words.map((w,i)=>i===slot?'____':w).join(' '):item.front);
+    const answer=sentence?words[slot]:context?item.front:letters||item.back;
+    const prompt=context||(sentence?words.map((w,i)=>i===slot?'____':w).join(' '):item.front);
     const title=sentence||context?'Boşluğu tamamla':letters?'Harflerden Türkçe anlamı bul':step.form==='typed'?'Türkçe karşılığını yaz':'Türkçe anlamını seç';
     dialog.innerHTML=`<div class="top"><span class="badge">Tur ${plan.index+1} / ${plan.steps.length}</span><button data-stop>Ara ver</button></div>
      <progress aria-label="Tamamlanan tur" max="${plan.steps.length}" value="${plan.index}"></progress><div data-round></div>`;
@@ -194,7 +204,9 @@ export function bindDaily(refresh){
     function play(){
      panel.innerHTML='<p class="muted">'+title+'</p><h2>'+escape(prompt)+'</h2><div data-controls></div><p data-feedback role="status"></p>';
      const controls=panel.querySelector('[data-controls]');
-     controls.insertAdjacentHTML('beforebegin',audioControl(sentence?item.back:item.front));
+     const lesson=sentence&&lessonFor(item);
+     const spoken=(context||(sentence&&!lesson))?prompt.replace(/_+/g,' ... '):sentence?item.back:item.front;
+     controls.insertAdjacentHTML('beforebegin',audioControl(spoken));
      let scored=false;
      function finish(ok){
       if(scored)return;
@@ -209,7 +221,6 @@ export function bindDaily(refresh){
       controls.innerHTML='<button class="primary" data-next>'+ (plan.index===plan.steps.length?'Görevi bitir':'Sonraki tur →')+'</button>';
       controls.firstChild.onclick=next;controls.firstChild.focus();
      }
-     const lesson=sentence&&lessonFor(item);
      if(lesson){
       panel.querySelector('h2').textContent=item.back;
       panel.querySelector('p').textContent='Dinle ve anlamını bul';
@@ -217,25 +228,12 @@ export function bindDaily(refresh){
       meaningQuiz(controls,lesson,ok=>{finish(ok);panel.querySelector('[data-feedback]').textContent=(ok?'Doğru! ':'')+lesson.focus+' → '+lesson.meaning+' · '+lesson.front});
       return;
      }
-     if(sentence||missing||letters||step.form==='typed'){
-      let tiles='';
-      if(letters){
-       let mixed=shuffle([...answer]).join('');
-       if(mixed===answer)mixed=mixed.slice(1)+mixed[0];
-       tiles='<p class="mission-letters">'+escape(mixed.toLocaleUpperCase('tr'))+'</p>';
-      }
-      controls.innerHTML=tiles+'<form><label>Yanıtın<input autocomplete="off" required></label><button class="primary">Kontrol et</button></form>';
+     if(letters){
+      mountLetterTiles(controls,answer,plan,step,save,finish);
+     }else if(sentence||step.form==='typed'){
+      controls.innerHTML='<form><label>Yanıtın<input autocomplete="off" required></label><button class="primary">Kontrol et</button></form>';
       const input=controls.querySelector('input');
-      if(letters){
-       const hint=document.createElement('button');controls.prepend(hint);
-       function showHint(){
-        const left=Math.max(0,Math.ceil(plan.steps.filter(s=>s.form==='letters').length/3)-(plan.hintsUsed||0));
-        hint.textContent='Harf al · '+left+' hak';hint.disabled=!left||(step.revealed||0)>=answer.length-1;
-        input.value=answer.slice(0,step.revealed||0);
-       }
-       hint.onclick=()=>{plan.hintsUsed=(plan.hintsUsed||0)+1;step.revealed=(step.revealed||0)+1;save();showHint();input.focus()};showHint();
-      }
-      controls.querySelector('form').onsubmit=e=>{e.preventDefault();const valid=sentence||missing||letters?[answer]:[answer,...meanings(answer)];finish(valid.some(v=>normalize(input.value)===normalize(v)))};input.focus();
+      controls.querySelector('form').onsubmit=e=>{e.preventDefault();finish((sentence?[answer]:[answer,...meanings(answer)]).some(v=>normalize(input.value)===normalize(v)))};input.focus();
      }else{
       const pool=starterSets.flatMap(s=>s.items);
       const choices=new Set([answer]);
@@ -261,13 +259,16 @@ export function bindDaily(refresh){
    }
    function choose(){
     plan.previewDone=true;save();
-    dialog.innerHTML='<h2>Bugünkü kelimelerle çalış</h2><button class="primary" data-mix>Karışık egzersizlere başla</button><details class="section"><summary>Oyun veya çalışma modu seç</summary><div class="actions" data-games></div></details>';
-    dialog.querySelector('[data-mix]').onclick=next;
-    for(const [mode,label] of Object.entries({learn:'Öğren',test:'Test',exam:'Sınav',...gameTitles})){
-     const bank=mode==='sentences';
+    dialog.classList.add('mission-picker');
+    dialog.innerHTML='<div class="top"><h2>Bugünkü kelimelerle çalış</h2><button data-close aria-label="Kapat">×</button></div><div class="daily-mixed"><p>Türkçe anlamı seç veya yaz, harfleri sırala ve cümleleri tamamla.</p><button class="primary" data-mix>Günlük kelime egzersizlerine başla</button></div><div class="mode-or">YA DA</div><h3>Çalışma modu seç</h3><div class="daily-modes" data-study></div><h3>Oyun seç</h3><div class="daily-modes" data-games></div>';
+    dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+    dialog.querySelector('[data-mix]').onclick=()=>{dialog.classList.remove('mission-picker');next()};
+    dialog.querySelector('[data-study]').innerHTML=tile('✎','Öğren','Kelime anlamlarını pekiştir','learn')+tile('◎','Test','Yanıtlarını kontrol et','test')+tile('⏱','Sınav','Süreli soruları çöz','exam');
+    dialog.querySelector('[data-games]').innerHTML=gameTiles();
+    for(const button of dialog.querySelectorAll('[data-action]')){
+     const mode=button.dataset.action,bank=mode==='sentences';
      const items=bank?pending.filter(s=>s.kind==='sentence').map(s=>resolve(account,s)).filter(Boolean):cards;
-     if(!items.length)continue;
-     const button=document.createElement('button');button.textContent=label;dialog.querySelector('[data-games]').append(button);
+     if(!items.length){button.disabled=true;button.title='Bu görevde uygun içerik yok';continue}
      button.onclick=()=>{
       begin(mode,{id:'daily-'+plan.day,ownerId:'me',name:'Bugünkü görev',items,publicSource:true,daily:true,sentenceBank:bank},'normal',false,{origin:{page:'home'}});
       if(page!=='home')dialog.close();

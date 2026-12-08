@@ -563,13 +563,38 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 .mission-letters{font-size:1.4rem;letter-spacing:.22em;overflow-wrap:anywhere;font-weight:700}
 
 .streak-stage h2{font-weight:clamp(650,calc(650 + var(--power)*45),950);text-shadow:0 0 calc(var(--power)*1.4px) color-mix(in srgb,#f90 40%,transparent)}
-.streak-flame{display:inline-block;position:relative;transform-origin:center bottom;font-size:clamp(1em,calc(1em + var(--power)*.1em),2.3em);animation:ws-blaze var(--beat) ease-in-out infinite alternate}
+.streak-flame{display:inline-block;position:relative;transform-origin:center bottom;font-size:var(--size);animation:ws-blaze 1.15s ease-in-out infinite alternate}
 .streak-flame i{position:absolute;bottom:45%;left:calc(mod(var(--i)*37,90)*1%);font:normal .28em system-ui;color:#ffae42;animation:ws-ember 1.8s ease-out infinite;animation-delay:calc(var(--i)*-.34s)}
 .streak-note{display:flex;gap:.5rem;align-items:center;color:var(--muted)}
 .streak-note button{padding:.25em .6em;transition:transform .45s}.streak-note button.turned{transform:rotate(180deg)}
 .streak-note [lang] span{display:inline-block;animation:ws-word .4s both;animation-delay:calc(var(--word)*65ms)}
 @keyframes ws-word{from{opacity:0;transform:translateX(-.45em)}to{opacity:1;transform:none}}
 @keyframes ws-ember{from{opacity:0;transform:translateY(0)}35%{opacity:1}to{opacity:0;transform:translateY(-3em)}}
-@keyframes ws-blaze{to{transform:rotate(calc(var(--power)*1deg)) scale(calc(1 + var(--power)*.017))}}
+@keyframes ws-blaze{
+ from{transform:translateY(1px) rotate(-7deg) scale(1.02,.96)}
+ to{transform:translateY(-2px) rotate(7deg) scale(.97,1.08)}
+}
+.streak-stage[data-heat=cold] .streak-flame{animation:none}
+.streak-stage[data-heat=glow] .streak-title{ text-shadow:0 -1px calc(5px * var(--heat)) #ef8524,0 -2px calc(9px * var(--heat)) rgb(247 93 16 / 50%)}
+.streak-stage[data-heat=blaze] .streak-title{
+ color:#fff1bd;
+ text-shadow:0 1px 2px #8e3217,0 -2px 3px #ffae36,0 -4px 6px #ef5b17,1px -7px 9px rgb(223 54 12 / 65%);
+ animation:ws-burning-title 1.35s ease-in-out infinite alternate;
+}
+@keyframes ws-burning-title{
+ to{text-shadow:0 1px 2px #8e3217,1px -2px 4px #ffcc52,-1px -6px 7px #ff791e,2px -10px 11px rgb(223 54 12 / 72%)}
+}
 :root:not([data-motion=full]) .streak-stage *, :root:not([data-motion=full]) .streak-stage *::before{animation:none;transition:none}
 @media(prefers-reduced-motion:reduce){.streak-stage *{animation:none!important;transition:none!important}}
+
+.mission-picker{width:min(820px,calc(100vw - 24px))}
+.daily-mixed{padding:16px;border-radius:16px;background:var(--soft);border:1px solid var(--line)}
+.daily-mixed p{margin:0 0 12px}
+.mode-or{display:flex;align-items:center;gap:18px;margin:24px 0;font-size:1.25rem;font-weight:850;letter-spacing:.12em}
+.mode-or::before,.mode-or::after{content:"";height:1px;flex:1;background:var(--line)}
+.daily-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));gap:10px}
+.daily-modes .tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;aspect-ratio:1;padding:12px;gap:6px;white-space:normal;text-align:left}
+.daily-modes .ico{font-size:1.8rem}.daily-modes .muted{font-size:.84rem;line-height:1.25}
+.letter-bank,.letter-answer{display:flex;flex-wrap:wrap;gap:6px;margin:.5rem 0}
+.letter-bank button,.letter-answer button{min-width:40px;font-weight:750}
+.letter-bank button:disabled{opacity:.28}.letter-answer button:not(:disabled){border-color:var(--accent)}
