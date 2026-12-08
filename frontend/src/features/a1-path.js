@@ -43,13 +43,32 @@ export function openPath(refresh){
   }
   const words=phrase.replace(/[.,?]/g,'').split(' '),chosen=[];
   const picture=p.completed===0?'<span role="img" aria-label="Bir bardak su" style="display:inline-block;width:52px;height:62px;border:3px solid #87bed8;border-radius:4px 4px 13px 13px;background:linear-gradient(176deg,transparent 29%,#72d2f0 30%,#349cc9 90%);box-shadow:inset 5px 0 0 #ffffff45"></span>':'<span style="font-size:3rem" aria-hidden="true">'+icon+'</span>';
-  body.innerHTML=picture+'<h3>'+instruction+'</h3><div class="spoken-line"><p data-line aria-live="polite"></p><span data-line-audio></span></div><div class="actions" data-words></div><div class="actions"><button data-undo>Son kelimeyi al</button><button class="primary" data-check>Kontrol et</button></div><p role="status"></p>';
-  function sync(){const draft=chosen.map(b=>b.textContent).join(' ');body.querySelector('[data-line]').textContent=draft||'…';body.querySelector('[data-line-audio]').innerHTML=audioControl(draft);body.querySelector('[data-undo]').disabled=!chosen.length;body.querySelector('[data-check]').disabled=!chosen.length}
+  body.innerHTML=picture+'<h3>'+instruction+'</h3><div class="spoken-line"><div class="actions" data-line role="group" aria-label="Kurduğun cümle"></div><span data-line-audio></span></div><div class="actions" data-words></div><div class="actions"><button data-clear>Temizle</button><button class="primary" data-check>Kontrol et</button></div><p role="status"></p>';
+  function sync(){
+   const line=body.querySelector('[data-line]');
+   line.replaceChildren();
+   if(!chosen.length)line.textContent='…';
+   for(const source of chosen){
+    const tile=document.createElement('button');
+    tile.type='button';tile.textContent=source.textContent;
+    tile.setAttribute('aria-label',source.textContent+' kelimesini çıkar');
+    tile.onclick=()=>{
+     chosen.splice(chosen.indexOf(source),1);
+     source.disabled=false;sync();source.focus();
+    };
+    line.append(tile);
+   }
+   const draft=chosen.map(b=>b.textContent).join(' ');
+   body.querySelector('[data-line-audio]').innerHTML=audioControl(draft);
+   body.querySelector('[data-clear]').disabled=!chosen.length;
+   body.querySelector('[data-check]').disabled=!chosen.length;
+   body.querySelector('p[role=status]').textContent='';
+  }
   for(const w of shuffle([...words,distractor])){const b=document.createElement('button');b.textContent=w;body.querySelector('[data-words]').append(b);b.onclick=()=>{chosen.push(b);b.disabled=true;sync()}}
-  body.querySelector('[data-undo]').onclick=()=>{chosen.pop().disabled=false;sync()};
+  body.querySelector('[data-clear]').onclick=()=>{for(const source of chosen)source.disabled=false;chosen.length=0;sync();body.querySelector('[data-words] button').focus()};
   body.querySelector('[data-check]').onclick=()=>{
    if(chosen.map(b=>b.textContent).join(' ').toLowerCase()!==words.join(' ').toLowerCase()){
-    body.querySelector('[role=status]').textContent='Bu sırayı tekrar dene. Örnek: '+phrase;chosen.splice(0).forEach(b=>b.disabled=false);sync();return;
+    body.querySelector('p[role=status]').textContent='Bu sırayı tekrar dene. Örnek: '+phrase;return;
    }
    p.completed++;p.stage=0;p.day=dayOf();save();
    dlg.innerHTML='<h2>'+escape(outcome)+'</h2><div class="spoken-line"><p>'+phrase+'</p>'+audioControl(phrase)+'</div><button class="primary" data-finish>Tamam</button>';dlg.querySelector('[data-finish]').onclick=()=>dlg.close();
