@@ -570,12 +570,12 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 .streak-note [lang] span{display:inline-block;animation:ws-word .4s both;animation-delay:calc(var(--word)*65ms)}
 @keyframes ws-word{from{opacity:0;transform:translateX(-.45em)}to{opacity:1;transform:none}}
 @keyframes ws-ember{from{opacity:0;transform:translateY(0)}35%{opacity:1}to{opacity:0;transform:translateY(-3em)}}
-.streak-stage .camp-fire{transform-origin:50% 92%;animation:ws-breeze 5.3s ease-in-out infinite alternate}
+.streak-stage .camp-fire{transform-origin:50% 92%;animation:ws-breeze 4.2s ease-in-out infinite alternate}
 @keyframes ws-breeze{
  0%,100%{transform:translateX(-50%) rotate(0)}
- 19%,68%{transform:translateX(-50%) rotate(-1.4deg)}
- 39%{transform:translateX(-50%) rotate(2.2deg)}
- 83%{transform:translateX(-50%) rotate(.8deg)}
+ 19%,68%{transform:translateX(-50%) rotate(-3deg)}
+ 39%{transform:translateX(-50%) rotate(4deg)}
+ 83%{transform:translateX(-50%) rotate(1.4deg)}
 }
 .streak-stage[data-heat=cold] .streak-flame{animation:none}
 .streak-stage[data-heat=glow] .streak-title{ text-shadow:0 -1px calc(5px * var(--heat)) #ef8524,0 -2px calc(9px * var(--heat)) rgb(247 93 16 / 50%)}
@@ -687,3 +687,5 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
 @keyframes camp-fall{0%{opacity:0;transform:translateY(0)}5%{opacity:1}100%{opacity:0;transform:translateY(340px) rotate(340deg)}}
 .board-name small.public-streak{display:inline-block;color:var(--muted);white-space:nowrap}
 .camp-lighter::before{content:"";position:absolute;right:0;top:-19px;width:7px;height:13px;border-radius:90% 10% 65% 45%;background:#ffc64d;box-shadow:0 0 7px #ff8035}
+
+.violet-fire{display:inline-block;filter:hue-rotate(245deg) saturate(1.2)}

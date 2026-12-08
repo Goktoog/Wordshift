@@ -57,4 +57,12 @@ export function guessSound(hint){
 
 export function turnSound(){tone(720,0,.12,.042);tone(1020,.10,.25,.035)}
 
-export function lighterSound(){tone(1420,0,.045,.07,'square');tone(710,.045,.09,.04,'triangle');tone(240,.095,.18,.035,'sawtooth')}
+let lighterAudio;
+export function lighterSound(){
+ if(!soundEnabled)return;
+ try{
+  lighterAudio||=new Audio(new URL('../../assets/sounds/lighter.mp3',import.meta.url).href);
+  lighterAudio.currentTime=0;
+  void lighterAudio.play().catch(()=>{});
+ }catch{}
+}

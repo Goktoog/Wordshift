@@ -2,7 +2,7 @@ import * as feedback from './feedback.js';
 
 export const logs='<span class="camp-logs" aria-hidden="true"><em></em><em></em></span>';
 export function fireIcon(count){
- return '<span class="camp-icon" aria-hidden="true">'+logs+(count?'<span class="camp-fire">🔥</span>':'')+'</span>';
+ return '<span class="camp-icon" aria-hidden="true">'+(count?'<span class="camp-fire'+(count>=30?' violet-fire':'')+'">🔥</span>':logs)+'</span>';
 }
 
 export function streakBadge(count){
