@@ -122,4 +122,16 @@ export function finish(){
  if($('reviewAgain'))$('reviewAgain').onclick=()=>begin('learn',set,s.difficulty,true,{origin:s.settings?.origin});
 }
 
-export function matchesAnswer(value,item,typed=false){if(equal(value,item.back))return true;return typed&&item.type==='word'&&[...item.back.split(/[,;]/),...(item.acceptedAnswers||[])].some(s=>equal(value,s));}
+export function matchesAnswer(value,item,typed=false){
+ if(equal(value,item.back))return true;
+ if(!typed||item.type!=='word')return false;
+ const clean=text=>text.normalize('NFC').trim().toLocaleLowerCase('tr').replace(/[.,!?;:]+$/,'').trim();
+ const input=clean(value);
+ const verb=/\b(?:v|verb)\b|^fiil$/i.test(item.extra||'')||/ing$/i.test(item.front);
+
+ if(!input)return false;
+ return [item.back,...(item.acceptedAnswers||[])].flatMap(text=>text.split(/[,;/]/)).some(text=>{
+  const meaning=clean(text);
+  return input===meaning||(verb&&/m[ae]k$/.test(meaning)&&input===meaning.slice(0,-1));
+ });
+}

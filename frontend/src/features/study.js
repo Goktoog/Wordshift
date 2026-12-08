@@ -9,6 +9,10 @@ import { noteMistake } from './mistakes.js';
 import { record, skipItem, finish, topStudy, exitBind, answerMarkup, bindAnswer, matchesAnswer } from './session.js';
 import { typeNames } from './sets.js';
 
+function resultPanel(status,item){
+ const title={correct:'✓ Doğru!',incorrect:'✕ Yanlış',skipped:'— Boş bıraktın'}[status];
+ return `<div class="round-result ${status}" role="status"><strong>${title}</strong><small>Doğru cevap</small><b>${escape(item.back)}</b><p>${escape(answerExplanation(item))}</p></div><button class="primary" id="next">Sonraki</button>`;
+}
 export function study(){
  const s=session;if(s.i>=s.pool.length){finish();return}
  const x=s.pool[s.i],mode=s.m;
@@ -30,7 +34,7 @@ export function study(){
   if(locked||!alive())return;locked=true;answerSound(null);noteMistake(user,x,null);skipItem(x);
   // Show the right answer first; the learner moves on with "Sonraki".
   $('skip').disabled=true;$('answers').querySelectorAll('button,input').forEach(el=>el.disabled=true);
-  $('answers').insertAdjacentHTML('beforeend',`<div class="feedback bad">↷ Boş bıraktın · Doğru cevap: ${escape(x.back)}<p>${escape(answerExplanation(x))}</p></div><button class="primary" id="next">Sonraki</button>`);
+  $('answers').insertAdjacentHTML('beforeend',resultPanel('skipped',x));
   $('next').onclick=next;
  };
  bindAnswer(x,(value,button)=>{
@@ -39,7 +43,7 @@ export function study(){
   locked=true;const ok=matchesAnswer(value,x,!button);record(x,ok);if(ok)s.score++;
   if(button)button.classList.add(ok?'good':'bad');$('skip').disabled=true;
   $('answers').querySelectorAll('button,input').forEach(el=>el.disabled=true);
-  $('answers').insertAdjacentHTML('beforeend',`<div class="feedback ${ok?'good':'bad'}">${ok?'✓ Doğru!':'✗ Doğru cevap: '+escape(x.back)}<p>${escape(answerExplanation(x))}</p></div><button class="primary" id="next">Sonraki</button>`);
+  $('answers').insertAdjacentHTML('beforeend',resultPanel(ok?'correct':'incorrect',x));
   if(!button&&!ok)offerReport($('answers'),x,value);
   $('next').onclick=next;
  });

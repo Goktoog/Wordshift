@@ -563,16 +563,19 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 .mission-letters{font-size:1.4rem;letter-spacing:.22em;overflow-wrap:anywhere;font-weight:700}
 
 .streak-stage h2{font-weight:clamp(650,calc(650 + var(--power)*45),950);text-shadow:0 0 calc(var(--power)*1.4px) color-mix(in srgb,#f90 40%,transparent)}
-.streak-flame{display:inline-block;position:relative;transform-origin:center bottom;font-size:var(--size);animation:ws-blaze 1.15s ease-in-out infinite alternate}
+.streak-flame{display:inline-block;position:relative;transform-origin:center bottom;font-size:var(--size)}
 .streak-flame i{position:absolute;bottom:45%;left:calc(mod(var(--i)*37,90)*1%);font:normal .28em system-ui;color:#ffae42;animation:ws-ember 1.8s ease-out infinite;animation-delay:calc(var(--i)*-.34s)}
 .streak-note{display:flex;gap:.5rem;align-items:center;color:var(--muted)}
 .streak-note button{padding:.25em .6em;transition:transform .45s}.streak-note button.turned{transform:rotate(180deg)}
 .streak-note [lang] span{display:inline-block;animation:ws-word .4s both;animation-delay:calc(var(--word)*65ms)}
 @keyframes ws-word{from{opacity:0;transform:translateX(-.45em)}to{opacity:1;transform:none}}
 @keyframes ws-ember{from{opacity:0;transform:translateY(0)}35%{opacity:1}to{opacity:0;transform:translateY(-3em)}}
-@keyframes ws-blaze{
- from{transform:translateY(1px) rotate(-7deg) scale(1.02,.96)}
- to{transform:translateY(-2px) rotate(7deg) scale(.97,1.08)}
+.streak-stage .camp-fire{transform-origin:50% 92%;animation:ws-breeze 5.3s ease-in-out infinite alternate}
+@keyframes ws-breeze{
+ 0%,100%{transform:translateX(-50%) rotate(0)}
+ 19%,68%{transform:translateX(-50%) rotate(-1.4deg)}
+ 39%{transform:translateX(-50%) rotate(2.2deg)}
+ 83%{transform:translateX(-50%) rotate(.8deg)}
 }
 .streak-stage[data-heat=cold] .streak-flame{animation:none}
 .streak-stage[data-heat=glow] .streak-title{ text-shadow:0 -1px calc(5px * var(--heat)) #ef8524,0 -2px calc(9px * var(--heat)) rgb(247 93 16 / 50%)}
@@ -657,9 +660,9 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
 .placement-review li.wrong{background:#43242b;color:#ffd1d7;border-color:#b65b69}
 
 .camp-icon,.camp-logs{display:inline-block;position:relative;width:1.45em;height:1.3em;vertical-align:middle}
-.camp-logs em{position:absolute;left:5%;top:62%;width:90%;height:24%;border-radius:999px;border:1px solid #764529;background:repeating-linear-gradient(0deg,#91603f 0 2px,#ba8761 3px 4px);transform:rotate(24deg)}
+.camp-logs em{position:absolute;left:10%;top:70%;width:80%;height:9%;min-height:1px;border-radius:65% 40%;background:linear-gradient(#b48960,#80573d);transform:rotate(19deg)}
 .camp-logs em+em{transform:rotate(-24deg)}
-.camp-logs em:after{content:"";position:absolute;right:0;top:0;width:18%;height:100%;border-radius:50%;background:#e2b47e;box-shadow:inset 0 0 0 1px #a76e47}
+.camp-logs em::after{content:"";position:absolute;left:60%;bottom:45%;width:30%;height:75%;background:#987151;transform:rotate(-34deg);transform-origin:left;border-radius:70%}
 .camp-icon .camp-fire{position:absolute;left:50%;bottom:20%;transform:translateX(-50%);font-size:.94em}
 .camp-badge{display:inline-flex;align-items:center;gap:.3em}
 .camp-party{box-sizing:border-box;width:min(400px,calc(100vw - 32px));padding:2rem;text-align:center;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden}

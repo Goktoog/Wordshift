@@ -19,7 +19,7 @@ export function leaderboard(){
    const list=await fetchBoard(scope,user.guest?$('guestCity').value:user.city,offset);if(!alive(t))return;
    for(const r of list){
     const row=document.createElement('button');row.type='button';row.className='board-row'+(r.user_id===user.id?' me':'');
-    row.innerHTML=`<span class="board-rank">#${Number(r.place)}</span>${avatar({name:r.name,avatar:r.avatar},true)}<span class="board-name">${styledName(r.name,{color:r.name_color,glow:r.name_glow,anim:r.name_anim})}${r.streak>0?` <small class="public-streak">🔥 ${Number(r.streak)} günlük seri</small>`:''}<small class="muted">${escape(r.city||'')}</small></span>${r.is_admin?adminBadge(r.badge_color):''}<span class="badge">${escape(r.level)}</span><strong>${Number(r.xp)} XP</strong>`;
+    row.innerHTML=`<span class="board-rank">#${Number(r.place)}</span>${avatar({name:r.name,avatar:r.avatar},true)}<span class="board-name">${styledName(r.name,{color:r.name_color,glow:r.name_glow,anim:r.name_anim})}${r.streak>0?` <small class="public-streak" aria-label="${Number(r.streak)} günlük seri">🔥 ${Number(r.streak)}</small>`:''}<small class="muted">${escape(r.city||'')}</small></span>${r.is_admin?adminBadge(r.badge_color):''}<span class="badge">${escape(r.level)}</span><strong>${Number(r.xp)} XP</strong>`;
     row.onclick=()=>go('user',{id:r.user_id});rows.append(row);
    }
    offset+=list.length;status.textContent=offset?'':'Henüz sıralamada kimse yok.';

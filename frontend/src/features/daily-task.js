@@ -5,7 +5,7 @@ import {offerReport} from './answer-reports.js';
 import {audioControl} from '../features/speech.js';
 import {paceText} from './pace.js';
 import {lessonFor,meaningQuiz} from './listening.js';
-import {begin} from './session.js';
+import {begin,matchesAnswer} from './session.js';
 import {tile} from '../ui/components.js';
 import {mountLetterTiles} from './letter-tiles.js';
 import {gameTiles} from '../games/catalog.js';
@@ -39,6 +39,7 @@ export function planFor(account,date=new Date(),extra=0){
  const signature=JSON.stringify([goals,account.targetLevel]);
  const old=account.dailyTask?.day===day?account.dailyTask:null;
  if((old?.version===4||(old?.version===3&&old.index===old.steps.length))&&old.minutes===minutes&&old.signature===signature&&!extra)return old;
+ if(old?.awaitingFinish)return old;
  const bonus=(old?.bonus||0)+extra;
  const prefix=old?.steps.slice(0,old.index)||[];
  const steps=[...prefix],seen=new Set(prefix.map(s=>JSON.stringify([s.source,s.id||s.key])));
@@ -180,6 +181,16 @@ export function bindDaily(refresh){
    document.body.append(dialog);
    dialog.addEventListener('close',()=>{dialog.remove();if(user===account&&page==='home')refresh()},{once:true});
    dialog.showModal();
+   function confirmFinish(){
+    if(!dialog.open||user!==account||!plan.awaitingFinish||plan.day!==dayNumber(new Date())){dialog.close();return}
+    delete plan.awaitingFinish;
+    plan.index=plan.steps.length;
+    dialog.close();finishDay(account);save();
+   }
+   function showFinish(){
+    dialog.innerHTML='<h2>Son tur tamamlandı</h2><button class="primary" data-next>Görevi bitir</button>';
+    dialog.querySelector('[data-next]').onclick=confirmFinish;
+   }
    function next(){
     if(user!==account||plan.day!==dayNumber(new Date())){dialog.close();return}
     let step,item;
@@ -191,7 +202,8 @@ export function bindDaily(refresh){
      }
      if(step.contrast&&!contrastFor(item))item=null;
      if(item)break;
-     plan.index++;if(plan.index===plan.steps.length&&plan.answered>0)finishDay(account);save();
+     if(plan.index===plan.steps.length-1&&plan.answered>0){plan.awaitingFinish=true;save();showFinish();return}
+     plan.index++;save();
     }
     if(!item){dialog.close();return}
     const sentence=step.kind==='sentence';
@@ -228,13 +240,15 @@ export function bindDaily(refresh){
       if(!ok&&!follow&&pair&&!plan.steps.some(s=>s.contrast&&s.source===step.source&&s.id===step.id)){
        plan.steps.splice(Math.min(plan.index+3,plan.steps.length),0,{source:step.source,id:step.id,key:step.key,kind:'practice',form:'choice',contrast:true});
       }
-      plan.answered=(plan.answered||0)+1;plan.index++;if(plan.index===plan.steps.length)finishDay(account);save();
+      plan.answered=(plan.answered||0)+1;
+      if(plan.index===plan.steps.length-1)plan.awaitingFinish=true;else plan.index++;
+      save();
       const result=panel.querySelector('[data-feedback]');
       result.className='round-result '+(ok?'correct':ok===null?'skipped':'incorrect');
       const label=ok?'✓ Doğru!':ok===null?'— Boş':'✕ Yanlış';
       result.innerHTML='<strong>'+label+'</strong><small>Doğru cevap</small><b>'+escape(lesson?lesson.focus+' → '+lesson.meaning:answer)+'</b>'+(lesson?'<p>'+escape(lesson.front)+'</p>':'');
-      controls.innerHTML='<button class="primary" data-next>'+ (plan.index===plan.steps.length?'Görevi bitir':'Sonraki tur →')+'</button>';
-      controls.firstChild.onclick=next;controls.firstChild.focus();
+      controls.innerHTML='<button class="primary" data-next>'+ (plan.awaitingFinish?'Görevi bitir':'Sonraki tur →')+'</button>';
+      controls.firstChild.onclick=plan.awaitingFinish?confirmFinish:next;controls.firstChild.focus();
       if(!ok&&pair)result.insertAdjacentHTML('beforeend','<p>'+escape(contrastText(follow?[pair[1],pair[0],pair[2]]:pair))+'</p>');
       if(!ok&&typed&&!sentence)offerReport(controls,item,typed);
 
@@ -249,7 +263,7 @@ export function bindDaily(refresh){
      }else if(sentence||step.form==='typed'){
       controls.innerHTML='<form><label>Yanıtın<input autocomplete="off" required></label><button class="primary">Kontrol et</button></form>';
       const input=controls.querySelector('input');
-      controls.querySelector('form').onsubmit=e=>{e.preventDefault();finish((sentence?[answer]:[answer,...meanings(answer),...(item.acceptedAnswers||[])]).some(v=>normalize(input.value)===normalize(v)),input.value)};input.focus();
+      controls.querySelector('form').onsubmit=e=>{e.preventDefault();finish(sentence||context?normalize(input.value)===normalize(answer):matchesAnswer(input.value,item,true),input.value)};input.focus();
      }else{
       const pool=starterSets.flatMap(s=>s.items);
       const choices=new Set([answer]);
@@ -305,7 +319,7 @@ export function bindDaily(refresh){
     },onNext:preview});
     dialog.querySelector('[data-skip]').onclick=choose;
    }
-   preview();
+   if(plan.awaitingFinish)showFinish();else preview();
   },message=>{if(start.isConnected){start.disabled=false;$('dailyError').textContent=message}});
  };
 }
