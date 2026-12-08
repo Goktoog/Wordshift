@@ -19,7 +19,7 @@ function reviewQuestion({level,number,word,options,correct,selected}){
   const label=state==='correct'?'✓ Doğru cevap':state==='wrong'?'✕ Senin işaretlediğin şık':'';
   return `<li class="${state}"><span>${escape(option)}</span>${label?`<strong>${label}</strong>`:''}</li>`;
  }).join('');
- return `<article><p class="eyebrow">${skipped?'Boş soru':'Yanlış soru'} · ${escape(level)} · Soru ${number}</p><h4>${escape(word)}</h4>${skipped?'<p class="muted">Bilmiyorum seçtin.</p>':''}<ul>${choices}</ul></article>`;
+ return `<article><p class="eyebrow">${skipped?'Boş soru':'Yanlış soru'} · ${escape(level)} · Soru ${number}</p><h4>${escape(word)}</h4>${skipped?'<p class="muted">Bu soruyu boş bıraktın.</p>':''}<ul>${choices}</ul></article>`;
 }
 function showPlacement(onDone,fromWelcome,exit) {
   const qs = buildPlacementQuestions(), active = levels.filter(l => qs[l]);
@@ -63,9 +63,26 @@ function showPlacement(onDone,fromWelcome,exit) {
     user.placement = { level, date: new Date().toISOString().slice(0, 10), scores: Object.fromEntries(Object.entries(results).map(([k, v]) => [k, v.filter(Boolean).length])) };
     user.level=level;user.evidenceLevel=level;
     save(); header();
-    const rows = Object.entries(results).map(([k, v]) => `<div class="row"><strong>${escape(k)}</strong><span>${v.filter(Boolean).length}/${PER_LEVEL}</span></div>`).join('');
-    body(`<h2>Tahmini seviyen: ${escape(user.level)}</h2><p class="muted">${before !== user.level ? `Seviyen ${escape(before)} → ${escape(user.level)} olarak güncellendi.` : 'Seviyen değişmedi.'}</p>${rows}<section class="placement-review"><h3>Yanlışların</h3>${missed.length?missed.map(reviewQuestion).join(''):'<p>Tüm soruları doğru yanıtladın.</p>'}</section><div class="actions"><button type="button" id="plDone" class="primary">Tamam</button></div>`);
-    $('plDone').onclick = () => { close(); toast('Seviyen güncellendi.'); onDone?.(); };
+    const rows=Object.entries(results).map(([name,answers])=>{
+      const correct=answers.filter(Boolean).length;
+      const blank=missed.filter(q=>q.level===name&&q.selected===null).length;
+      return `<div class="row"><strong>${escape(name)}</strong><span>${correct} doğru · ${answers.length-correct-blank} yanlış · ${blank} boş</span></div>`;
+    }).join('');
+    const eye='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="vertical-align:middle"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    function summary(){
+      body(`<h2 tabindex="-1" id="plHeading">Tahmini seviyen: ${escape(level)}</h2><p class="muted">${before!==level?`Seviyen ${escape(before)} → ${escape(level)} olarak güncellendi.`:'Seviyen değişmedi.'}</p><h3>İstatistiklerim</h3>${rows}${missed.length?'':'<p>Tüm soruları doğru yanıtladın.</p>'}<div class="actions section">${missed.length?`<button type="button" id="plReview">${eye} Yanlışlarını gör</button>`:''}<button type="button" class="primary" id="plDone">Tamam</button></div>`);
+      if(missed.length)$('plReview').onclick=()=>review(0);
+      $('plDone').onclick=()=>{close();toast('Seviyen güncellendi.');onDone?.()};
+      $('plHeading').focus();
+    }
+    function review(index){
+      const last=index===missed.length-1;
+      body(`<section class="placement-review"><h2 id="plHeading" tabindex="-1">Yanlışların ve boşların</h2><p class="muted">${index+1} / ${missed.length}</p>${reviewQuestion(missed[index])}</section><div class="actions"><button type="button" id="plBack">${index?'Önceki soru':'Özete dön'}</button><button type="button" class="primary" id="plNext">${last?'Sonuca dön':'Sonraki soru →'}</button></div>`);
+      $('plBack').onclick=()=>index?review(index-1):summary();
+      $('plNext').onclick=()=>last?summary():review(index+1);
+      $('plHeading').focus();
+    }
+    summary();
   };
   if(fromWelcome)run(0,0,{});else intro();
 }
