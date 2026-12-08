@@ -337,7 +337,7 @@ export function editGoal(refresh) {
     dialog.querySelector('.goal-error').textContent='Hedeflerin kaydedilemedi. Tekrar dene.';return;
    }
    if(offerPlacement){
-    dialog.innerHTML='<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">Seviye tespit sınavına girmek ister misin?</h2><p>Her seviyede 10 kelime sorusu var. Ulaştığın seviyeye göre yaklaşık 1–6 dakika sürer.</p></div></header><p class="muted">Dilersen daha sonra profilinden de sınava girebilirsin. '+(account.a1Path&&!account.a1Path.completed?'Yedi günlük başlangıç derslerin her durumda açık.':'')+'</p><footer class="goal-footer"><button data-later>Şimdilik geç</button><button class="primary" data-start>Sınava başla</button></footer>';
+    dialog.innerHTML='<div class="goal-head"><div><h2 id="goalTitle" tabindex="-1">Seviye tespit sınavına girmek ister misin?</h2><p>Her seviyede 10 kelime sorusu var. Ulaştığın seviyeye göre yaklaşık 1–6 dakika sürer.</p></div></div><p class="muted">Dilersen daha sonra profilinden de sınava girebilirsin. '+(account.a1Path&&!account.a1Path.completed?'Yedi günlük başlangıç derslerin her durumda açık.':'')+'</p><footer class="goal-footer"><button data-later>Şimdilik geç</button><button class="primary" data-start>Sınava başla</button></footer>';
     let start=false;
     const lesson=()=>{if(user===account){refresh?.();openPath(refresh)}};
     dialog.addEventListener('close',()=>{
