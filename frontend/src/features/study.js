@@ -1,3 +1,4 @@
+import {offerReport} from './answer-reports.js';
 import {audioControl} from '../features/speech.js';
 import { questionMedia, answerExplanation } from './starters.js';
 import { $, escape } from '../core/utils.js';
@@ -47,6 +48,7 @@ export function study(){
   if(button)button.classList.add(ok?'good':'bad');$('skip').disabled=true;
   $('answers').querySelectorAll('button,input').forEach(el=>el.disabled=true);
   $('answers').insertAdjacentHTML('beforeend',`<div class="feedback ${ok?'good':'bad'}">${ok?'✓ Doğru!':'✗ Doğru cevap: '+escape(x.back)}<p>${escape(answerExplanation(x))}</p></div><button class="primary" id="next">Sonraki</button>`);
+  if(!button&&!ok)offerReport($('answers'),x,value);
   $('next').onclick=next;
  });
 }

@@ -1,3 +1,4 @@
+import {openPath} from './a1-path.js';
 import { $, escape, levels } from '../core/utils.js';
 import { user, save } from '../core/state.js';
 import {paceText} from './pace.js';
@@ -320,6 +321,7 @@ export function editGoal(refresh) {
     step=step==='purpose'?(includeExams?'exam':'level'):step==='exam'?'level':'time';
     renderStep();return;
    }
+   const firstLesson=!hasGoalPreferences(account)&&account.level==="A1"&&!account.a1Path?.completed;
    const old=account.learningGoals,legacy=account.learningGoal;
    const previous=[account.targetLevel,account.dailyMinutes];
    account.targetLevel=target;account.dailyMinutes=minutes;
@@ -329,6 +331,9 @@ export function editGoal(refresh) {
     if(old===undefined)delete account.learningGoals;else account.learningGoals=old;
     if(legacy!==undefined)account.learningGoal=legacy;
     dialog.querySelector('.goal-error').textContent='Hedeflerin kaydedilemedi. Tekrar dene.';return;
+   }
+   if(firstLesson){
+    dialog.addEventListener('close',()=>{refresh?.();openPath(refresh)},{once:true});dialog.close();return;
    }
    dialog.innerHTML=`<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">Planın hazır</h2><p>${escape(account.level||'A1')} → ${escape(target)} · Her gün ${minutes} dakika</p></div></header>
     <p>${escape(paceText(account))}</p>

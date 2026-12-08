@@ -1,0 +1,58 @@
+import {user,save} from '../core/state.js';
+import {escape,shuffle} from '../core/utils.js';
+import {audioControl} from './speech.js';
+
+const lessons=[
+ ['Kafede ilk siparişin','coffee=kahve|tea=çay|water=su|please=lütfen','A coffee, please.','Müşteri ne sipariş etti?','Kahve|Çay|Su','🥛','Bardaktaki suyu kibarca sipariş et.','A water, please.','coffee','Bugün İngilizce bir içecek sipariş ettin.'],
+ ['Biriyle tanış','hello=merhaba|name=isim|my=benim|please=lütfen','Your name, please.','Karşındaki kişi neyi soruyor?','Adını|Yaşını|Adresini','👋','Adının Deniz olduğunu söyle.','My name is Deniz.','your','Bugün İngilizce kendini tanıttın.'],
+ ['Fiyatını sor','price=fiyat|much=çok|this=bu|tea=çay','The tea is two euros.','Çayın fiyatı ne kadar?','İki avro|Bir avro|Üç avro','🏷️','Elindeki ürünün fiyatını sor.','How much is this?','many','Bugün İngilizce fiyat sordun.'],
+ ['Saati söyle','time=saat|three=üç|five=beş|at=saatinde','The shop opens at five.','Dükkân saat kaçta açılıyor?','Beşte|Üçte|İkide','🕒','Saatin üç olduğunu söyle.',"It is three o'clock.",'at','Bugün İngilizce saat söyledin.'],
+ ['Yolunu bul','station=istasyon|left=sol|right=sağ|where=nerede','Turn left at the station.','İstasyonda ne yapmalısın?','Sola dönmeliyim|Sağa dönmeliyim|Beklemeliyim','🚉','İstasyonun yerini sor.','Where is the station?','when','Bugün İngilizce yol sordun.'],
+ ['Alışveriş yap','buy=satın almak|bread=ekmek|one=bir|please=lütfen','One bag, please.','Müşteri ne istiyor?','Bir poşet|Bir bilet|Bir çay','🥖','Bir somun ekmek iste.','One loaf of bread, please.','tea','Bugün İngilizce alışveriş yaptın.'],
+ ['Haftanın kısa tekrarı','water=su|station=istasyon|time=saat|price=fiyat','The train leaves at three.','Tren ne zaman kalkıyor?','Üçte|Beşte|Birde','🚉','İstasyonda bir şişe su iste.','A bottle of water, please.','bread','Bu hafta tanıştın, sipariş verdin, fiyat, saat ve yol sordun.']
+];
+const dayOf=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000};
+export function pathCard(a){
+ const p=a.a1Path||{};
+ if((a.level!=='A1'&&!p.completed)||p.completed>=7)return '';
+ const n=p.completed||0,locked=p.day===dayOf();
+ return '<section class="card section"><p class="eyebrow">A1 · İLK YEDİ GÜN</p><h2>'+ (n+1)+'. gün · '+lessons[n][0]+'</h2><p>'+ (locked?'Bir sonraki ders yarın açılır.': 'Yaklaşık 3 dakika · Kelimeleri tanı, dinle ve kendin söyle.')+'</p>'+ (locked?'':'<button class="primary" id="startA1">Derse başla →</button>')+'</section>';
+}
+export function openPath(refresh){
+ const a=user;if(!a||!pathCard(a)||a.a1Path?.day===dayOf())return;
+ const p=a.a1Path||={completed:0,stage:0};
+ const [title,vocab,line,q,answers,icon,instruction,phrase,distractor,outcome]=lessons[p.completed];
+ const dlg=document.createElement('dialog');dlg.className='goal-dialog';dlg.setAttribute('aria-label',title);document.body.append(dlg);
+ dlg.addEventListener('close',()=>{dlg.remove();if(user===a)refresh?.()},{once:true});
+ function render(){
+  dlg.innerHTML='<div class="top"><h2>'+title+'</h2><button aria-label="Kapat" data-close>×</button></div><p class="muted">Gün '+(p.completed+1)+' / 7 · Adım '+(p.stage+1)+' / 3</p><section></section>';
+  dlg.querySelector('[data-close]').onclick=()=>dlg.close();
+  const body=dlg.querySelector('section');
+  function advance(){p.stage++;save();render()}
+  if(p.stage===0){
+   body.innerHTML=vocab.split('|').map(pair=>{const [en,tr]=pair.split('=');return '<div class="row"><strong>'+en+'</strong><span>'+tr+'</span>'+audioControl(en)+'</div>'}).join('')+'<button class="primary" data-next>Dinlemeye geç</button>';
+   body.querySelector('[data-next]').onclick=advance;return;
+  }
+  if(p.stage===1){
+   body.innerHTML='<h3>'+q+'</h3>'+audioControl(line)+'<details><summary>Metni göster</summary>'+line+'</details><div class="actions"></div><p role="status"></p>';
+   const options=answers.split('|');
+   for(const value of shuffle(options)){const b=document.createElement('button');b.textContent=value;body.querySelector('.actions').append(b);b.onclick=()=>{
+    if(value===options[0])advance();else{b.disabled=true;body.querySelector('[role=status]').textContent='Bir daha dinle ve tekrar dene.'}
+   }}return;
+  }
+  const words=phrase.replace(/[.,?]/g,'').split(' '),chosen=[];
+  const picture=p.completed===0?'<span role="img" aria-label="Bir bardak su" style="display:inline-block;width:52px;height:62px;border:3px solid #87bed8;border-radius:4px 4px 13px 13px;background:linear-gradient(176deg,transparent 29%,#72d2f0 30%,#349cc9 90%);box-shadow:inset 5px 0 0 #ffffff45"></span>':'<span style="font-size:3rem" aria-hidden="true">'+icon+'</span>';
+  body.innerHTML=picture+'<h3>'+instruction+'</h3><p data-line aria-live="polite"></p><div class="actions" data-words></div><div class="actions"><button data-undo>Son kelimeyi al</button><button class="primary" data-check>Kontrol et</button></div><p role="status"></p>';
+  function sync(){body.querySelector('[data-line]').textContent=chosen.map(b=>b.textContent).join(' ')||'…';body.querySelector('[data-undo]').disabled=!chosen.length;body.querySelector('[data-check]').disabled=!chosen.length}
+  for(const w of shuffle([...words,distractor])){const b=document.createElement('button');b.textContent=w;body.querySelector('[data-words]').append(b);b.onclick=()=>{chosen.push(b);b.disabled=true;sync()}}
+  body.querySelector('[data-undo]').onclick=()=>{chosen.pop().disabled=false;sync()};
+  body.querySelector('[data-check]').onclick=()=>{
+   if(chosen.map(b=>b.textContent).join(' ').toLowerCase()!==words.join(' ').toLowerCase()){
+    body.querySelector('[role=status]').textContent='Bu sırayı tekrar dene. Örnek: '+phrase;chosen.splice(0).forEach(b=>b.disabled=false);sync();return;
+   }
+   p.completed++;p.stage=0;p.day=dayOf();save();
+   dlg.innerHTML='<h2>'+escape(outcome)+'</h2><p>'+phrase+'</p>'+audioControl(phrase)+'<button class="primary" data-finish>Tamam</button>';dlg.querySelector('[data-finish]').onclick=()=>dlg.close();
+  };sync();
+ }
+ render();dlg.showModal();
+}

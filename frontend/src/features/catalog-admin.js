@@ -1,3 +1,4 @@
+import {showReports} from './answer-reports.js';
 import {escape,levels,uid} from '../core/utils.js';
 import {sentences} from '../data/sentences.js';
 import {changeCatalog,addCatalogItem} from '../services/catalog.js';
@@ -7,6 +8,8 @@ export function archiveControls(host,set,typeNames,refresh,redraw,initialSection
  const cefr=levels.includes(set.name);
  host.innerHTML=(cefr?'<label>Arşiv bölümü<select data-section><option value="set">Set içeriği</option><option value="sentences">Cümle Düellosu · '+escape(set.name)+'</option></select></label>':'')+
   '<button type="button" class="primary" data-add>＋ İçerik ekle</button><button type="button" class="danger" data-delete-set>Seti sil</button>';
+ const reports=document.createElement('details');reports.innerHTML='<summary>Bu setteki yanıt önerileri</summary><div></div>';host.append(reports);
+ reports.ontoggle=()=>{if(reports.open)showReports(reports.lastChild,set.id)};
  const section=host.querySelector('select'),add=host.querySelector('[data-add]'),delSet=host.querySelector('[data-delete-set]');
  if(section)section.value=initialSection==='sentences'?'sentences':'set';
  const isSentence=()=>section?.value==='sentences';
@@ -40,6 +43,7 @@ export function archiveControls(host,set,typeNames,refresh,redraw,initialSection
   if(senseOf)field.front.value=senseOf.front;
   const addSense=dlg.querySelector('[data-new-sense]');
   if(addSense)addSense.onclick=()=>{dlg.close();edit(null,item)};
+  if(item?.type==='word'&&!sentence){const reports=document.createElement('details');reports.innerHTML='<summary>Bu kelime için yanıt önerileri</summary><div></div>';dlg.append(reports);reports.ontoggle=()=>{if(reports.open)showReports(reports.lastChild,key,id)}}
   dlg.showModal();(senseOf?field.back:field.front).focus();
   dlg.oncancel=e=>{if(busy)e.preventDefault()};
   dlg.querySelector('[data-cancel]').onclick=()=>dlg.close();

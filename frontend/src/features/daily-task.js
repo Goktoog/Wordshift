@@ -1,3 +1,5 @@
+import {contrastFor,contrastText} from '../data/contrast-pairs.js';
+import {offerReport} from './answer-reports.js';
 import {audioControl} from '../features/speech.js';
 import {paceText} from './pace.js';
 import {lessonFor,meaningQuiz} from './listening.js';
@@ -185,6 +187,7 @@ export function bindDaily(refresh){
       const entry=account.mistakes?.[step.key]||account.wordRecalls?.[step.key];
       if(!entry||reviewDue(entry)>Date.now())item=null;
      }
+     if(step.contrast&&!contrastFor(item))item=null;
      if(item)break;
      plan.index++;if(plan.index===plan.steps.length&&plan.answered>0)finishDay(account);save();
     }
@@ -192,9 +195,11 @@ export function bindDaily(refresh){
     const sentence=step.kind==='sentence';
     const words=sentence?item.back.trim().split(/\s+/):[];
     const slot=sentence?words.reduce((best,w,i)=>w.length>words[best].length?i:best,0):0;
-    const context=step.form==='blank'&&!sentence&&contextPrompt(item,account.learningGoals?.includes('yokdil-fen'));
+    const pair=contrastFor(item);
+    const follow=step.contrast&&pair;
+    const context=follow?pair[1][2].replace(new RegExp('\\b'+pair[1][0]+'\\b','i'),'____'):step.form==='blank'&&!sentence&&contextPrompt(item,account.learningGoals?.includes('yokdil-fen'));
     const letters=step.form==='letters'&&letterWord(item);
-    const answer=sentence?words[slot]:context?item.front:letters||item.back;
+    const answer=sentence?words[slot]:context?(follow?pair[1][0]:item.front):letters||item.back;
     const prompt=context||(sentence?words.map((w,i)=>i===slot?'____':w).join(' '):item.front);
     const title=sentence||context?'Boşluğu tamamla':letters?'Harflerden Türkçe anlamı bul':step.form==='typed'?'Türkçe karşılığını yaz':'Türkçe anlamını seç';
     dialog.innerHTML=`<div class="top"><span class="badge">Tur ${plan.index+1} / ${plan.steps.length}</span><button data-stop>Ara ver</button></div>
@@ -208,18 +213,26 @@ export function bindDaily(refresh){
      const spoken=(context||(sentence&&!lesson))?prompt.replace(/_+/g,' ... '):sentence?item.back:item.front;
      controls.insertAdjacentHTML('beforebegin',audioControl(spoken));
      let scored=false;
-     function finish(ok){
+     function finish(ok,typed=''){
       if(scored)return;
       if(user!==account||plan.day!==dayNumber(new Date())){dialog.close();return}
       scored=true;
       const set=starterSets.find(s=>s.id===step.source);
+      if(!follow){
       if(set)updateProgress(account,set,item,ok);
       noteMistake(account,item,ok,true,step.source);
       if(!sentence)logAnswer(account,item,ok);
+      }
+      if(!ok&&!follow&&pair&&!plan.steps.some(s=>s.contrast&&s.source===step.source&&s.id===step.id)){
+       plan.steps.splice(Math.min(plan.index+3,plan.steps.length),0,{source:step.source,id:step.id,key:step.key,kind:'practice',form:'choice',contrast:true});
+      }
       plan.answered=(plan.answered||0)+1;plan.index++;if(plan.index===plan.steps.length)finishDay(account);save();
       panel.querySelector('[data-feedback]').textContent=(ok?'Doğru! ':'Doğru yanıt · ')+answer;
       controls.innerHTML='<button class="primary" data-next>'+ (plan.index===plan.steps.length?'Görevi bitir':'Sonraki tur →')+'</button>';
       controls.firstChild.onclick=next;controls.firstChild.focus();
+      if(!ok&&pair)panel.querySelector('[data-feedback]').textContent+=' · '+contrastText(follow?[pair[1],pair[0],pair[2]]:pair);
+      if(!ok&&typed&&!sentence)offerReport(controls,item,typed);
+
      }
      if(lesson){
       panel.querySelector('h2').textContent=item.back;
@@ -233,11 +246,12 @@ export function bindDaily(refresh){
      }else if(sentence||step.form==='typed'){
       controls.innerHTML='<form><label>Yanıtın<input autocomplete="off" required></label><button class="primary">Kontrol et</button></form>';
       const input=controls.querySelector('input');
-      controls.querySelector('form').onsubmit=e=>{e.preventDefault();finish((sentence?[answer]:[answer,...meanings(answer)]).some(v=>normalize(input.value)===normalize(v)))};input.focus();
+      controls.querySelector('form').onsubmit=e=>{e.preventDefault();finish((sentence?[answer]:[answer,...meanings(answer),...(item.acceptedAnswers||[])]).some(v=>normalize(input.value)===normalize(v)),input.value)};input.focus();
      }else{
       const pool=starterSets.flatMap(s=>s.items);
       const choices=new Set([answer]);
-      for(const other of shuffle(pool)){
+      if(follow)choices.add(pair[0][0]);
+      for(const other of follow?[]:shuffle(pool)){
        if(other.type==='word'&&other.front!==item.front&&!meanings(other.back).some(v=>meanings(item.back).map(normalize).includes(normalize(v))))choices.add(context?other.front:other.back);
        if(choices.size===4)break;
       }

@@ -122,4 +122,4 @@ export function finish(){
  if($('reviewAgain'))$('reviewAgain').onclick=()=>begin('learn',set,s.difficulty,true,{origin:s.settings?.origin});
 }
 
-export function matchesAnswer(value,item,typed=false){if(equal(value,item.back))return true;return typed&&item.type==='word'&&item.back.split(/[,;]/).some(s=>equal(value,s));}
+export function matchesAnswer(value,item,typed=false){if(equal(value,item.back))return true;return typed&&item.type==='word'&&[...item.back.split(/[,;]/),...(item.acceptedAnswers||[])].some(s=>equal(value,s));}
