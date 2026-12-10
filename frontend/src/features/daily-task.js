@@ -1,3 +1,4 @@
+import {focusedRound} from './daily-focus.js';
 import {answerSound} from '../ui/feedback.js';
 import {mountCard} from './flashcards.js';
 import {contrastFor,contrastText} from '../data/contrast-pairs.js';
@@ -36,10 +37,12 @@ const seconds={review:22,new:40,practice:22,sentence:42};
 export function planFor(account,date=new Date(),extra=0){
  const day=dayNumber(date), minutes=account.dailyMinutes||10;
  const goals=account.learningGoals||[account.learningGoal];
- const signature=JSON.stringify([goals,account.targetLevel]);
+ const signature=JSON.stringify([goals,account.targetLevel,account.level]);
  const old=account.dailyTask?.day===day?account.dailyTask:null;
+ if(old&&!extra&&old.index===old.steps.length&&old.minutes===minutes&&[signature,JSON.stringify([goals,account.targetLevel])].includes(old.signature))return old;
  if((old?.version===4||(old?.version===3&&old.index===old.steps.length))&&old.minutes===minutes&&old.signature===signature&&!extra)return old;
  if(old?.awaitingFinish)return old;
+ if(!extra&&old?.version===4&&old.index>0&&old.minutes===minutes&&old.signature===JSON.stringify([goals,account.targetLevel]))return old;
  const bonus=(old?.bonus||0)+extra;
  const prefix=old?.steps.slice(0,old.index)||[];
  const steps=[...prefix],seen=new Set(prefix.map(s=>JSON.stringify([s.source,s.id||s.key])));
@@ -48,10 +51,10 @@ export function planFor(account,date=new Date(),extra=0){
  if(old&&!old.version&&old.index===old.steps.length)budget=Math.min(budget,(minutes+bonus-old.minutes)*60);
  const credit=old?.credit??(old&&!old.version&&old.index===old.steps.length?Math.max(0,old.minutes*60-prefix.reduce((sum,s)=>sum+seconds[s.kind],0)):0);
  if(old?.version>=3)budget-=credit;
- const plan={version:4,day,signature,minutes,bonus,credit,steps,index:prefix.length};
+ const plan={version:4,focus:old?.focus||'mixed',answered:old?.answered||0,day,signature,minutes,bonus,credit,steps,index:prefix.length};
  if(budget<seconds.review)return plan;
  const goal=goals[day%goals.length];
- const rank=Math.min(Math.max(0,levels.indexOf(account.level)),Math.max(0,levels.indexOf(account.targetLevel||account.level)));
+ const rank=Math.max(0,levels.indexOf(account.level));
  const level=levels[rank],standard=starterSets.find(s=>s.name===level);
  const exam=starterSets.find(s=>s.id==='starter-'+String(goal).replace('-fen',''));
  function add(item,kind,key,stage){
@@ -69,10 +72,16 @@ export function planFor(account,date=new Date(),extra=0){
   if(e.item.type==='word'&&archiveOf(e.item)!=='sentence-duel')add(e.item,'review',e.key,e.stage??e.good??0);
  }
  const sentenceCount=Math.max(1,Math.floor(start/240));
- const pool=rotated(sentences.filter(i=>i.level===level),day);
- const example=rotated(sentences.filter(lessonFor),day).find(i=>!seen.has(JSON.stringify(['sentence-duel',i.id])));
+ const focus={travel:/airport|flight|ticket|hotel|journey|train|bus|station|map|road/i,work:/office|work|business|meeting|career|desk/i,social:/friend|talk|chat|meet|party|family/i,'yokdil-fen':/research|energy|species|cell|experiment|reaction|water|heat|plant/i,yds:/author|text|book|read|reason/i,yokdil:/research|study|result|sample/i}[goal];
+ const topic=goal==='yokdil'?'yokdil-fen':goal==='other'||!goal?'daily':goal;
+ function relevance(item){
+  const lesson=lessonFor(item);
+  if(lesson?.goal===topic)return 3;
+  if(focus?.test(item.back))return 2;
+  return lesson?1:0;
+ }
+ const pool=rotated(sentences.filter(i=>i.level===level),day).sort((a,b)=>relevance(b)-relevance(a));
  const before=steps.length;
- if(example)add(example,'sentence');
  for(const item of pool){
   if(steps.length-before>=sentenceCount)break;
   add(item,'sentence');
@@ -84,11 +93,10 @@ export function planFor(account,date=new Date(),extra=0){
   if(pending[item.id]&&!pending[item.id].known&&pending[item.id].day<day&&!account.mistakes?.[mistakeKey(item)])add(item,'practice');
  }
  const newStart=steps.length;
- const focus={travel:/airport|flight|ticket|hotel|journey/i,work:/office|work|business|meeting|career/i,social:/friend|talk|chat|meet|party/i,'yokdil-fen':/research|energy|species|cell|experiment|reaction/i}[goal];
  const blocked=new Set(mistakeEntries(account).map(e=>JSON.stringify([archiveOf(e.item),e.item.id||e.key])));
- const sources=[...new Set([exam,standard,...starterSets.filter(s=>levels.includes(s.name)&&levels.indexOf(s.name)<=levels.indexOf(account.targetLevel||level)).reverse()])].filter(Boolean);
+ const sources=[...new Set([exam,standard])].filter(Boolean);
  for(const set of sources){
-  const candidates=rotated(set.items.filter(i=>i.type==='word'),day);
+  const candidates=rotated(set.items.filter(i=>i.type==='word'&&i.level===level),day);
   if(focus)candidates.sort((a,b)=>Number(focus.test(b.front))-Number(focus.test(a.front)));
   for(const item of candidates){
    if(budget<seconds.new+seconds.practice)break;
@@ -109,7 +117,7 @@ export function planFor(account,date=new Date(),extra=0){
  if(budget>=seconds.practice)for(const set of sources){
   for(const item of rotated(set.items,day)){
    if(budget<seconds.practice)break;
-   if(item.type==='word'&&itemProgress(account,set,item).attempts&&!blocked.has(JSON.stringify([set.id,item.id])))add(item,'practice');
+   if(item.level===level&&item.type==='word'&&itemProgress(account,set,item).attempts&&!blocked.has(JSON.stringify([set.id,item.id])))add(item,'practice');
   }
   if(budget<seconds.practice)break;
  }
@@ -118,7 +126,7 @@ export function planFor(account,date=new Date(),extra=0){
 export function dailyCard(account){
  const plan=planFor(account);
  const rows=[];
- for(const [kind,title] of [['review','Zamanı gelen tekrarlar'],['new','Yeni kelimeler'],['practice','Pekiştirme'],['sentence','Cümle tamamlama']]){
+ for(const [kind,title] of [['review','Zamanı gelen tekrarlar'],['new','Yeni kelimeler'],['practice','Pekiştirme'],['sentence','Cümle çalışması']]){
   const entries=plan.steps.filter(s=>s.kind===kind&&resolve(account,s));
   if(!entries.length)continue;
   const text=kind==='review'?'Oyun ve çalışmalarda karşılaştığın, tekrar zamanı gelen kelimeler.':kind==='new'?([...new Set(entries.map(e=>starterSets.find(s=>s.id===e.source)?.name||'Hazır'))].join(', '))+' arşivinden henüz çalışmadığın kelimeler.':kind==='practice'?'Tanıştığın kelimeleri ipucunu açmadan yeniden çöz.':'Seviyene uygun cümlelerde eksik kelimeyi bul.';
@@ -227,7 +235,7 @@ export function bindDaily(refresh){
      panel.innerHTML='<p class="muted">'+(lesson?'Dinle ve anlamını bul':title)+'</p><div class="spoken-line"><h2>'+escape(shown)+'</h2>'+audioControl(spoken)+'</div><div data-feedback role="status"></div><div data-controls></div>';
      const controls=panel.querySelector('[data-controls]');
      let scored=false;
-     function finish(ok,typed=''){
+     function finish(ok,typed='',expected){
       if(scored)return;
       if(user!==account||plan.day!==dayNumber(new Date())){dialog.close();return}
       scored=true;answerSound(ok);
@@ -246,12 +254,15 @@ export function bindDaily(refresh){
       const result=panel.querySelector('[data-feedback]');
       result.className='round-result '+(ok?'correct':ok===null?'skipped':'incorrect');
       const label=ok?'✓ Doğru!':ok===null?'— Boş':'✕ Yanlış';
-      result.innerHTML='<strong>'+label+'</strong><small>Doğru cevap</small><b>'+escape(lesson?lesson.focus+' → '+lesson.meaning:answer)+'</b>'+(lesson?'<p>'+escape(lesson.front)+'</p>':'');
+      result.innerHTML='<strong>'+label+'</strong><small>Doğru cevap</small><b>'+escape(expected??(lesson?lesson.focus+' → '+lesson.meaning:answer))+'</b>'+(lesson?'<p>'+escape(lesson.front)+'</p>':'');
       controls.innerHTML='<button class="primary" data-next>'+ (plan.awaitingFinish?'Görevi bitir':'Sonraki tur →')+'</button>';
       controls.firstChild.onclick=plan.awaitingFinish?confirmFinish:next;controls.firstChild.focus();
       if(!ok&&pair)result.insertAdjacentHTML('beforeend','<p>'+escape(contrastText(follow?[pair[1],pair[0],pair[2]]:pair))+'</p>');
       if(!ok&&typed&&!sentence)offerReport(controls,item,typed);
 
+     }
+     if(!follow&&(plan.focus==='listen'||plan.focus==='write')){
+      focusedRound(panel,item,sentence,lesson,plan.focus,finish);return;
      }
      if(lesson){
       meaningQuiz(controls,lesson,ok=>finish(ok));
@@ -291,8 +302,17 @@ export function bindDaily(refresh){
    function choose(){
     plan.previewDone=true;save();
     dialog.classList.add('mission-picker');
-    dialog.innerHTML='<div class="top"><h2>Bugünkü kelimelerle çalış</h2><button data-close aria-label="Kapat">×</button></div><div class="daily-mixed"><p>Türkçe anlamı seç veya yaz, harfleri sırala ve cümleleri tamamla.</p><button class="primary" data-mix>Günlük kelime egzersizlerine başla</button></div><div class="mode-or">YA DA</div><div class="mission-columns"><section><h3>Çalışma modu seç</h3><div class="daily-modes" data-study></div></section><section><h3>Oyun modu seç</h3><div class="daily-modes" data-games></div></section></div>';
+    dialog.innerHTML='<div class="top"><h2>Bugünkü kelimelerle çalış</h2><button data-close aria-label="Kapat">×</button></div><div class="daily-mixed"><div class="actions" role="group" aria-label="Çalışma türü"><button data-focus="mixed">Karışık</button><button data-focus="listen">Dinleme</button><button data-focus="write">Yazma</button></div><button class="primary" data-mix>Günlük kelime egzersizlerine başla</button></div><div class="mode-or">YA DA</div><div class="mission-columns"><section><h3>Çalışma modu seç</h3><div class="daily-modes" data-study></div></section><section><h3>Oyun modu seç</h3><div class="daily-modes" data-games></div></section></div>';
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+    const preferences=dialog.querySelectorAll('[data-focus]');
+    function markPreference(){
+     for(const button of preferences){
+      const active=button.dataset.focus===(plan.focus||'mixed');
+      button.setAttribute('aria-pressed',String(active));button.classList.toggle('primary',active);
+     }
+    }
+    markPreference();
+    for(const button of preferences)button.onclick=()=>{plan.focus=button.dataset.focus;markPreference();save()};
     dialog.querySelector('[data-mix]').onclick=()=>{dialog.classList.remove('mission-picker');next()};
     dialog.querySelector('[data-study]').innerHTML=tile('✎','Öğren','Kelime anlamlarını pekiştir','learn')+tile('◎','Test','Yanıtlarını kontrol et','test')+tile('⏱','Sınav','Süreli soruları çöz','exam');
     dialog.querySelector('[data-games]').innerHTML=gameTiles();
