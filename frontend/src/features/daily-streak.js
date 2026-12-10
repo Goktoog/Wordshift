@@ -1,3 +1,5 @@
+import {showLostFire} from '../ui/lost-fire.js';
+import {save} from '../core/state.js';
 import {celebrateFire,fireIcon} from '../ui/campfire.js';
 // A local calendar day stays one day wide across daylight-saving changes.
 const dayOf=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
@@ -49,7 +51,23 @@ export function streakCard(user,date=new Date()){
 }
 
 const messages={en:'The longer your streak, the cooler this gets, buddy.',tr:'Serin uzadıkça burası daha havalı olacak, dostum.'};
-export function bindStreak(){
+export function lostStreak(account,date=new Date()){
+ const today=dayOf(date);
+ if(completed(account,today)||completed(account,today-1))return null;
+ const dates=Object.keys(account.studyDays||{}).map(Number);
+ if(account.dailyTask)dates.push(account.dailyTask.day);
+ const last=dates.reduce((best,d)=>d<today-1&&d>best&&completed(account,d)?d:best,-1);
+ if(last<0||account.lastShownStreakLoss>=last)return null;
+ let count=1;
+ while(completed(account,last-count))count++;
+ return {last,count};
+}
+export function bindStreak(account){
+ const lost=account&&lostStreak(account);
+ if(lost&&!document.querySelector('dialog[open]')){
+  showLostFire(lost.count);
+  account.lastShownStreakLoss=lost.last;save();
+ }
  const flip=document.querySelector('[data-streak-flip]');if(!flip)return;
  flip.onclick=()=>{
   const line=flip.previousElementSibling;

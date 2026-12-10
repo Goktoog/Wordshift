@@ -696,3 +696,30 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
  :root[data-motion=full] .camp-scene .camp-logs::after{animation:camp-kindling .7s .38s both}
 }
 @keyframes camp-kindling{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1)}}
+
+.rewind-card{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.rewind-card h2,.rewind-card p{margin:.3rem 0}
+.rewind-dialog{max-height:85dvh;overflow:auto}
+.rewind-dialog li{padding:.45rem 0;overflow-wrap:anywhere}
+.rewind-dialog li small{color:var(--muted)}
+.rewind-options{display:grid;gap:.5rem;margin-bottom:.7rem}
+.lost-camp .actions{justify-content:center}
+.loss-stage{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:400/230;border-radius:14px}
+.loss-landscape,.loss-profile,.loss-face,.loss-gusts{position:absolute;inset:0;width:100%;height:100%}
+.loss-face{opacity:0;transform-origin:34% 41%}
+.loss-glow{position:absolute;left:54%;top:45%;width:33%;height:48%;background:radial-gradient(ellipse,#ffa55370,transparent 70%)}
+.loss-flame{position:absolute;left:64%;bottom:15.5%;width:13%;height:26%;display:grid;place-items:end center;font:clamp(27px,10vw,48px)/1 sans-serif;transform-origin:center bottom}
+.loss-gusts i{position:absolute;left:5%;width:36%;height:5%;border-top:2px solid #dcf7ff;border-radius:50%;opacity:0}
+.loss-gusts i:nth-child(1){top:51%;--delay:1.05s}.loss-gusts i:nth-child(2){top:60%;--delay:1.7s}.loss-gusts i:nth-child(3){top:69%;--delay:2.35s}
+.playing .loss-gusts i{animation:loss-wind .71s var(--delay) ease-out both}
+.playing .loss-flame,.playing .loss-glow{animation:loss-extinguish 3.2s both}
+.playing .loss-face{animation:loss-turn .48s 3.1s both}
+.lost-camp.playing h2,.lost-camp.playing p{animation:loss-caption .4s 3.3s both}
+@keyframes loss-wind{0%{opacity:0;transform:translateX(-30%)}28%{opacity:.84}100%{opacity:0;transform:translateX(250%) skewX(-16deg)}}
+@keyframes loss-extinguish{0%,32%{opacity:1;transform:scale(1)}48%{transform:skewX(12deg) scale(.85)}64%{transform:skewX(-5deg) scale(.93)}78%{opacity:.8;transform:skewX(21deg) scale(.7)}100%{opacity:0;transform:skewX(29deg) scale(.15)}}
+@keyframes loss-turn{from{opacity:0;transform:translateX(1.5%) scaleX(.9)}to{opacity:1;transform:none}}
+@keyframes loss-caption{from{opacity:0}to{opacity:1}}
+.lost-camp.still *{animation:none!important}.still .loss-flame,.still .loss-glow{opacity:0}.still .loss-face{opacity:1}
+
+.loss-profile{transform-origin:34% 41%}.playing .loss-profile{animation:loss-turn-away .48s 3.1s both}.still .loss-profile{opacity:0}
+@keyframes loss-turn-away{to{opacity:0;transform:translateX(-1%) scaleX(.85)}}

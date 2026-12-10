@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 230">
+<defs>
+ <linearGradient id="sky" x2=".2" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#171c39"/><stop offset="1" stop-color="#4a4158"/></linearGradient>
+ <linearGradient id="coat" x2="1" y2="1"><stop stop-color="#ffbb64"/><stop offset=".55" stop-color="#ef8741"/><stop offset="1" stop-color="#b65530"/></linearGradient>
+ <linearGradient id="fur" x2=".9" y2="1"><stop stop-color="#fff3d9"/><stop offset="1" stop-color="#ddc2aa"/></linearGradient>
+</defs>
+<rect width="400" height="230" rx="18" fill="url(#sky)"/>
+<g fill="#e4d8ba"><circle cx="35" cy="35" r="1.1"/><circle cx="107" cy="31" r="1.5"/><circle cx="280" cy="19" r="1"/><circle cx="327" cy="56" r="1.5"/><circle cx="226" cy="63" r="1"/></g>
+<path d="M348 24a15 15 0 1 0 16 18 15 15 0 0 1-16-18" fill="#f8dbab"/>
+<path d="m0 132 76-54 61 43 58-54 70 54 50-35 85 40v104H0" fill="#38364e"/>
+<path d="M0 151q52-25 99-12t106-3 102-8 93-8v110H0" fill="#292e3a"/>
+<g fill="#212833"><path d="m14 70-14 44h8l-13 29h36l-12-29h6zM374 69l-13 43h6l-11 29h33l-12-29h8zM344 99l-12 37h7l-8 18h28l-9-18h6z"/></g>
+<path d="M0 179q108-36 221-13t179-9v73H0" fill="#282630"/>
+<ellipse cx="172" cy="201" rx="106" ry="9" fill="#201f26"/><ellipse cx="285" cy="202" rx="48" ry="6" fill="#201f26"/>
+<g stroke-linejoin="round" stroke-linecap="round"><path d="m64 170 78-7 13 26-81 12q-16-4-10-31" fill="#775441" stroke="#453735" stroke-width="3"/><path d="m78 179 51-5m-38 15 40-5" stroke="#a07451" stroke-width="3"/><ellipse cx="72" cy="185" rx="9" ry="15" fill="#c7996a"/><ellipse cx="72" cy="185" rx="5" ry="10" fill="none" stroke="#916444" stroke-width="2"/>
+<!-- Bare paws below the trousers -->
+<path d="M113 147q20-10 43 3l19 27-14 10-20-21-20 2q-12-1-8-21" fill="#424c64" stroke="#303443" stroke-width="3"/>
+<path d="m107 146 24 1q14 1 18 13l7 26-18 5-10-25-19-1" fill="#5c657b" stroke="#393d50" stroke-width="3"/>
+<path d="M138 183q9-5 16-3l6 6q14-1 15 6 0 7-24 7-13 0-13-6zm22-10 11-6 8 6q15-1 15 7 0 5-21 7z" fill="url(#fur)" stroke="#715d5b" stroke-width="2"/>
+<path d="m164 191 2 5m5-7 2 4m12-16 2 5" stroke="#ba9c91" stroke-width="2"/>
+<circle cx="102" cy="141" r="12" fill="#f4e2cb"/>
+<path d="M120 100q18-8 29 9l5 37-8 11-39-4q-5-18 2-37z" fill="url(#coat)" stroke="#633e36" stroke-width="3"/>
+<path d="m134 108 9 43m-30-11 10 1m-14 9 34 4" stroke="#a45233" stroke-width="2"/>
+<!-- Profile, open ears and muzzle -->
+<path d="M122 83q-18-30-15-53 2-9 9-3 13 12 18 51m-2 0q-2-30 9-51 7-12 11-4 6 17-8 58" fill="url(#fur)" stroke="#795f60" stroke-width="2.7"/>
+<path d="M124 72q-11-22-12-37m26 36q2-25 10-42" fill="none" stroke="#d89292" stroke-width="5"/>
+<path d="m120 105 15 5 10-6 6 7-14 7-20-7" fill="#e39a54"/>
+<!-- Twig and toasted marshmallow -->
+<path d="m157 137 116-20 9-6" fill="none" stroke="#493833" stroke-width="4"/><path d="m159 136 122-20" stroke="#c0996a" stroke-width="2"/>
+<path d="M124 119q7-5 13 4l10 7 15-4 4 10-22 6q-11-2-20-15z" fill="url(#coat)" stroke="#87553d" stroke-width="2"/>
+<ellipse cx="166" cy="131" rx="8" ry="6" transform="rotate(-16 166 131)" fill="url(#fur)"/>
+<g transform="rotate(-12 282 115)"><rect x="271" y="106" width="22" height="18" rx="6" fill="#f4d6ab" stroke="#a87e61" stroke-width="2"/><ellipse cx="281" cy="109" rx="8" ry="2.5" fill="#fff2dc"/><path d="m276 121 4 1m3-2 2 1" stroke="#b77b50" stroke-width="2"/></g>
+<g fill="#986543" stroke="#583e37" stroke-width="2"><path d="m258 196 44-12 5 5-44 14z"/><path d="m263 185 47 11-2 6-47-12z"/></g>
+</g></svg>

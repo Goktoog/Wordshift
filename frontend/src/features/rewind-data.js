@@ -1,0 +1,67 @@
+import {archiveItem,reviewItem} from '../data/catalog-identity.js';
+import {shuffle} from '../core/utils.js';
+
+export const calendarDay=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
+const monday=day=>day-(new Date(day*86400000).getUTCDay()+6)%7;
+
+// Only aggregates for recent weeks are kept in the learner's existing workspace.
+export function trackWeek(user,item,source,key,ok,date=new Date()){
+ if((item.type||'word')!=='word'||source==='sentence-duel')return;
+ const day=calendarDay(date),week=monday(day),weeks=user.rewindWeeks||={};
+ for(const old of Object.keys(weeks))if(Number(old)<week-14)delete weeks[old];
+ if(source&&ok===true)return; // Dated archive recalls already live in recallDates.
+ const rows=weeks[week]||={},entry=rows[key]||={id:item.id,source};
+ if(!source&&item.id&&!entry.ownerSet){const set=user.sets?.find(s=>s.items?.some(i=>i.id===item.id));if(set)entry.ownerSet=set.id}
+ if(!source&&!entry.ownerSet)entry.item={id:item.id,type:'word',front:item.front,back:item.back,acceptedAnswers:item.acceptedAnswers,extra:item.extra,level:item.level};
+ if(ok!==true){entry.misses=(entry.misses||0)+1;return}
+ if(!source&&!entry.learned){
+  const earlier=[weeks[week-7]?.[key],weeks[week-14]?.[key]];
+  if(!earlier.some(r=>r?.learned)&&(entry.first<day||earlier.some(r=>r?.first!=null)))entry.learned=day;
+ }
+ entry.first??=day;
+}
+
+export function buildWeek(user,date=new Date()){
+ const day=calendarDay(date),start=monday(day)-(new Date(day*86400000).getUTCDay()===0?0:7);
+ const learned=new Map(),misses=[];
+ for(const [source,group] of Object.entries(user.recallDates||{})){
+  for(const [id,dates] of Object.entries(group)){
+   if(!dates[1]||dates[1]<start||dates[1]>start+6)continue;
+   const item=archiveItem(source,id);
+   if(item)learned.set('a:'+JSON.stringify([source,id]),item);
+  }
+ }
+ for(const [key,row] of Object.entries(user.rewindWeeks?.[start]||{})){
+  const item=row.source?archiveItem(row.source,row.id):row.ownerSet?user.sets?.find(s=>s.id===row.ownerSet)?.items.find(i=>i.id===row.id):row.item&&reviewItem(row.item);
+  if(!item)continue;
+  if(row.learned)learned.set(key,item);
+  if(row.misses)misses.push({key,item,count:row.misses});
+ }
+ misses.sort((a,b)=>b.count-a.count||a.item.front.localeCompare(b.item.front));
+ const hardest=misses.slice(0,10),all=new Map(learned);
+ for(const {key,item} of hardest)all.set(key,item);
+ return {start,learned:[...learned.values()],hardest,misses,deck:shuffle([...all.values()])};
+}
+
+const normalize=s=>s.trim().normalize('NFC').toLocaleLowerCase('tr');
+function senses(item){
+ return [item.back,...(item.acceptedAnswers||[])].flatMap(s=>s.split(/[,;/]/)).map(normalize).filter(Boolean);
+}
+export function rewindOptions(item,week,fallback){
+ const answers=[item.back],used=new Set(senses(item));
+ const front=normalize(item.front);
+ for(const other of fallback){
+  if(normalize(other.front)===front)for(const sense of senses(other))used.add(sense);
+ }
+ function add(pool){
+  for(const other of pool){
+   if(answers.length===4)return;
+   const meanings=senses(other);
+   if(!meanings.length||normalize(other.front)===front||meanings.some(x=>used.has(x)))continue;
+   answers.push(other.back);for(const sense of meanings)used.add(sense);
+  }
+ }
+ add(week.misses.map(r=>r.item));add(shuffle(week.learned));
+ if(answers.length<4)add(shuffle(fallback.filter(i=>i.type==='word')));
+ return shuffle(answers);
+}

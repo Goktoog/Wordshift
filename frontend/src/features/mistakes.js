@@ -1,3 +1,4 @@
+import {trackWeek} from './rewind-data.js';
 import {trackRecall} from './pace.js';
 // Yanlış bildiğim içerikler: her modda yanlış, boş veya "bilmiyorum" denen kelime/soru otomatik eklenir.
 // Bir içerik MASTER_AFTER kez doğru bilinince listeden çıkar. Saf veri işlemleri: DOM veya ağ kullanmaz.
@@ -21,6 +22,7 @@ export function noteMistake(user, x, ok, countGood = true,source=archiveOf(x)) {
   if (!user || !x || typeof x.front !== 'string' || !x.front || typeof x.back !== 'string') return null;
   if(countGood)trackRecall(user,x,source,ok);
   const list = user.mistakes ||= {}, key = mistakeKey(x,source);
+  if(countGood)trackWeek(user,x,source,key,ok);
   const legacy='i:'+x.id;
   if(source&&list[legacy]&&archiveOf(list[legacy].item)===source&&!list[key]){
     list[key]=list[legacy];list[key].item.archiveId=source;delete list[legacy];
