@@ -19,10 +19,16 @@ function snapshot(x,source) {
 // ok: true doğru, false yanlış, null boş/bilmiyorum. countGood=false: doğru cevap sayılmaz (kartlar gibi).
 // Dönüş: 'added' | 'updated' | 'good' | 'mastered' | null
 export function noteMistake(user, x, ok, countGood = true,source=archiveOf(x)) {
+  return recordOutcome(user,x,ok,countGood,source,true);
+}
+export function noteRewindAnswer(user,x,ok){
+  return recordOutcome(user,x,ok,true,archiveOf(x),false);
+}
+function recordOutcome(user,x,ok,countGood,source,includeInReport){
   if (!user || !x || typeof x.front !== 'string' || !x.front || typeof x.back !== 'string') return null;
-  if(countGood)trackRecall(user,x,source,ok);
+  if(countGood&&includeInReport)trackRecall(user,x,source,ok);
   const list = user.mistakes ||= {}, key = mistakeKey(x,source);
-  if(countGood)trackWeek(user,x,source,key,ok);
+  if(countGood&&includeInReport)trackWeek(user,x,source,key,ok);
   const legacy='i:'+x.id;
   if(source&&list[legacy]&&archiveOf(list[legacy].item)===source&&!list[key]){
     list[key]=list[legacy];list[key].item.archiveId=source;delete list[legacy];

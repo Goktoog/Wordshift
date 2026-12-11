@@ -40,7 +40,7 @@ export function buildWeek(user,date=new Date()){
  misses.sort((a,b)=>b.count-a.count||a.item.front.localeCompare(b.item.front));
  const hardest=misses.slice(0,10),all=new Map(learned);
  for(const {key,item} of hardest)all.set(key,item);
- return {start,learned:[...learned.values()],hardest,misses,deck:shuffle([...all.values()])};
+ return {start,learnedKeys:[...learned.keys()],learned:[...learned.values()],hardest,misses,deck:shuffle([...all.values()])};
 }
 
 const normalize=s=>s.trim().normalize('NFC').toLocaleLowerCase('tr');

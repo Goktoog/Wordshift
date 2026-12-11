@@ -723,3 +723,37 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
 
 .loss-profile{transform-origin:34% 41%}.playing .loss-profile{animation:loss-turn-away .48s 3.1s both}.still .loss-profile{opacity:0}
 @keyframes loss-turn-away{to{opacity:0;transform:translateX(-1%) scaleX(.85)}}
+
+.mission-picker .daily-mixed{display:grid;grid-template-columns:minmax(0,1fr);row-gap:16px}
+.daily-mixed > .actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.daily-mixed > [data-mix]{justify-self:start;max-width:100%;white-space:normal;margin:0}
+@media(max-width:520px){.daily-mixed > [data-mix]{justify-self:stretch}}
+.loss-rabbit,.loss-rabbit-body{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.loss-rabbit{transform-origin:34% 67%}
+@media(prefers-reduced-motion:no-preference){
+ .lost-camp.playing:not(.still) .loss-rabbit{animation:rabbit-breathe 3.4s ease-in-out infinite}
+ :root[data-motion=reduced] .loss-rabbit{--breath-height:1.008;--breath-tilt:-.25deg}
+}
+@keyframes rabbit-breathe{
+ 0%,100%{transform:none}
+ 47%{transform:rotate(var(--breath-tilt,-.65deg)) scaleY(var(--breath-height,1.018))}
+}
+
+.rewind-card{border-inline-start:4px solid var(--accent)}
+.rewind-card .rw-symbol{display:grid;place-items:center;width:3rem;height:3rem;border-radius:14px;background:var(--soft);color:var(--accent);letter-spacing:-.18em;font-size:1.25rem;padding-inline-end:.18em}
+.rewind-card>div{flex:1 1 200px}
+.rewind-dialog .rw-hero{border:1px solid var(--line);border-radius:18px;padding:clamp(16px,4vw,26px);background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 11%,var(--panel)),var(--panel) 85%);margin-block:16px}
+.rw-hero h2{margin:0;font-size:clamp(1.45rem,5vw,2.2rem);letter-spacing:-.035em}
+.rw-numbers{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-block:20px}
+.rw-numbers>div{display:grid;align-content:start;gap:6px}
+.rw-numbers>div+div{border-inline-start:1px solid var(--line);padding-inline-start:1rem}
+.rw-numbers b{font-size:clamp(2rem,8vw,3.1rem);line-height:1;font-variant-numeric:tabular-nums;color:var(--accent)}
+.rw-numbers span,.rw-list li span,.rw-list p{color:var(--muted)}
+.rw-hero button{width:100%;display:flex;justify-content:space-between;align-items:center}
+.rw-list{border-bottom:1px solid var(--line);padding-block:8px}
+.rw-list summary{cursor:pointer;font-weight:750;padding-block:8px}
+.rw-list ul{list-style:none;padding:0;margin:.25rem 0}
+.rewind-dialog .rw-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:9px 2px}
+.rw-list li div{display:grid;min-width:0}
+.rw-list li small{text-align:end;flex-shrink:0}
+.rewind-dialog progress{display:block;width:100%;height:5px;accent-color:var(--accent);margin-bottom:1.25rem}
