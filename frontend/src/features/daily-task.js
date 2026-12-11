@@ -1,3 +1,4 @@
+import {trackWeek} from './rewind-data.js';
 import {focusedRound} from './daily-focus.js';
 import {answerSound} from '../ui/feedback.js';
 import {mountCard} from './flashcards.js';
@@ -334,6 +335,7 @@ export function bindDaily(refresh){
     mountCard(dialog.querySelector('[data-card]'),item,{mode:'daily',onGrade(ok){
      answerSound(ok?true:null);
      const key=mistakeKey(item);
+     trackWeek(account,item,archiveOf(item),key,undefined);
      if(!ok&&!account.mistakes?.[key]&&!account.wordRecalls?.[key])noteMistake(account,item,false,false);
      plan.cardIndex=pos+1;save();
     },onNext:preview});

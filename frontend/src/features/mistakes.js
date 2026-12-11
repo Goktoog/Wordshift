@@ -28,7 +28,7 @@ function recordOutcome(user,x,ok,countGood,source,includeInReport){
   if (!user || !x || typeof x.front !== 'string' || !x.front || typeof x.back !== 'string') return null;
   if(countGood&&includeInReport)trackRecall(user,x,source,ok);
   const list = user.mistakes ||= {}, key = mistakeKey(x,source);
-  if(countGood&&includeInReport)trackWeek(user,x,source,key,ok);
+  if(includeInReport)trackWeek(user,x,source,key,countGood?ok:undefined);
   const legacy='i:'+x.id;
   if(source&&list[legacy]&&archiveOf(list[legacy].item)===source&&!list[key]){
     list[key]=list[legacy];list[key].item.archiveId=source;delete list[legacy];

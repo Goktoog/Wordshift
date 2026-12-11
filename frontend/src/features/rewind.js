@@ -11,13 +11,26 @@ import {noteRewindAnswer} from './mistakes.js';
 import {countWord} from './daily-streak.js';
 import {answerSound} from '../ui/feedback.js';
 
+const previewSeen=new WeakMap();
+const earlyPreview=()=>new URLSearchParams(window.location.search).get('rewind')==='dene';
+function displayedWeek(account){
+ const preview=earlyPreview();
+ const week=buildWeek(account,new Date(),preview);
+ if(!preview)return week;
+ week.preview=true;
+ if(week.studied.length)return week;
+ const items=starterSets.find(set=>set.name===(account.level||'A1'))?.items.filter(item=>item.type==='word').slice(0,12)||[];
+ week.example=true;week.studied=items;week.correct=items.slice(0,8);week.learned=items.slice(0,4);
+ week.misses=items.slice(8).map(item=>({item,count:1,wrong:1,blank:0}));week.hardest=week.misses;
+ return week;
+}
 export function rewindCard(account){
- const week=buildWeek(account);
+ const week=displayedWeek(account);
  if(!week.studied.length)return '';
- const seen=account.rewindSeen?.start===week.start;
- const title=seen?'Haftalık özetin':'Haftalık Özetin Hazır';
+ const seen=(week.preview?previewSeen.get(account):account.rewindSeen?.start)===week.start;
+ const title=week.preview?'Haftalık özetini dene':seen?'Haftalık özetin':'Haftalık Özetin Hazır';
  const action=seen?'<span data-replay-arrow aria-hidden="true" style="display:inline-block">↻</span> Tekrar oynat':'Özetimi gör';
- return '<section class="card section rewind-card"><span class="rw-symbol" aria-hidden="true"><i>◀</i><i>◀</i></span><div><small class="eyebrow">WORDSHIFT REWIND</small><h2>'+title+'</h2><p>'+week.studied.length+' farklı kelime çalıştın.</p></div><button id="openRewind"'+(seen?'':' class="primary"')+'>'+action+'</button></section>';
+ return '<section class="card section rewind-card"><span class="rw-symbol" aria-hidden="true"><i>◀</i><i>◀</i></span><div><small class="eyebrow">WORDSHIFT REWIND</small><h2>'+title+'</h2><p>'+(week.example?'Örnek veriler · ':'')+week.studied.length+' farklı kelime.</p></div><button id="openRewind"'+(seen?'':' class="primary"')+'>'+action+'</button></section>';
 }
 export function bindRewind(){
  const button=document.getElementById('openRewind');if(!button)return;
@@ -34,7 +47,7 @@ export function bindRewind(){
    }
    if(!button.isConnected||user!==account||page!=='home')return;
    await refreshBeforeStudy(()=>{
-    if(button.isConnected&&user===account&&page==='home'&&!document.querySelector('.rewind-dialog'))openWeek(account,buildWeek(account));
+    if(button.isConnected&&user===account&&page==='home'&&!document.querySelector('.rewind-dialog'))openWeek(account,displayedWeek(account));
    },message=>{button.title=message});
   }finally{button.disabled=false}
 
@@ -67,7 +80,7 @@ function openWeek(account,week){
   bindRewind();document.getElementById('openRewind')?.focus();
  },{once:true});
  const date=n=>new Intl.DateTimeFormat('tr',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(n*86400000));
- const title='<div class="top"><small class="eyebrow">WORDSHIFT REWIND · '+date(week.start)+' – '+date(week.start+6)+'</small><div class="rs-tools"><button data-music type="button"></button><button data-close aria-label="Kapat">×</button></div></div>';
+ const title='<div class="top"><small class="eyebrow">WORDSHIFT REWIND · '+(week.preview?(week.example?'ÖRNEK VERİ · ':'ÖNİZLEME · '):'')+date(week.start)+' – '+date(week.start+6)+'</small><div class="rs-tools"><button data-music type="button"></button><button data-close aria-label="Kapat">×</button></div></div>';
  function screen(body){
   dlg.innerHTML=title+body;paintMusic();
   const toggle=dlg.querySelector('[data-music]');toggle.disabled=!soundEnabled;toggle.onclick=()=>{musicOn=!musicOn;paintMusic();syncMusic()};
@@ -85,7 +98,7 @@ function openWeek(account,week){
   const host=dlg.querySelector('.rewind-options');let scored=false;
   function grade(ok){
    if(scored||!dlg.open||user!==account)return;
-   scored=true;answerSound(ok);noteRewindAnswer(account,item,ok);countWord(account);save();
+   scored=true;answerSound(ok);if(!week.preview){noteRewindAnswer(account,item,ok);countWord(account);save()}
    for(const b of host.children){b.disabled=true;if(b.textContent===item.back)b.classList.add('good')}
    dlg.querySelector('[data-skip]').hidden=true;
    dlg.querySelector('[role=status]').innerHTML='<div class="round-result '+(ok?'correct':ok===null?'skipped':'incorrect')+'"><strong>'+(ok?'✓ Doğru!':ok===null?'— Boş bıraktın':'✕ Yanlış')+'</strong><b>'+escape(item.back)+'</b></div><button class="primary">Devam et</button>';
@@ -98,7 +111,8 @@ function openWeek(account,week){
   dlg.querySelector('[data-skip]').onclick=()=>grade(null);
  }
  dlg.showModal();showStory(0);syncMusic();
- if(account.rewindSeen?.start!==week.start){
+ if(week.preview)previewSeen.set(account,week.start);
+ else if(account.rewindSeen?.start!==week.start){
   account.rewindSeen={start:week.start};
   save();
  }
