@@ -1,3 +1,6 @@
+import {myRank} from '../services/social.js';
+import {soundEnabled} from './settings.js';
+import {mountStory} from './rewind-story.js';
 import {buildWeek,rewindOptions} from './rewind-data.js';
 import {escape,shuffle} from '../core/utils.js';
 import {user,save,page} from '../core/state.js';
@@ -10,11 +13,11 @@ import {answerSound} from '../ui/feedback.js';
 
 export function rewindCard(account){
  const week=buildWeek(account);
- if(!week.deck.length)return '';
+ if(!week.studied.length)return '';
  const seen=account.rewindSeen?.start===week.start;
  const title=seen?'Haftalık özetin':'Haftalık Özetin Hazır';
  const action=seen?'<span data-replay-arrow aria-hidden="true" style="display:inline-block">↻</span> Tekrar oynat':'Özetimi gör';
- return '<section class="card section rewind-card"><span class="rw-symbol" aria-hidden="true">◀◀</span><div><small class="eyebrow">WORDSHIFT REWIND</small><h2>'+title+'</h2><p>'+week.learned.length+' kelimeyi farklı günlerde hatırladın.</p></div><button id="openRewind"'+(seen?'':' class="primary"')+'>'+action+'</button></section>';
+ return '<section class="card section rewind-card"><span class="rw-symbol" aria-hidden="true"><i>◀</i><i>◀</i></span><div><small class="eyebrow">WORDSHIFT REWIND</small><h2>'+title+'</h2><p>'+week.studied.length+' farklı kelime çalıştın.</p></div><button id="openRewind"'+(seen?'':' class="primary"')+'>'+action+'</button></section>';
 }
 export function bindRewind(){
  const button=document.getElementById('openRewind');if(!button)return;
@@ -40,7 +43,23 @@ export function bindRewind(){
 function openWeek(account,week){
  const dlg=document.createElement('dialog');dlg.className='goal-dialog rewind-dialog';
  dlg.setAttribute('aria-label','WordShift Rewind');document.body.append(dlg);
+ const music=new Audio(new URL('../../assets/sounds/weekly-rewind-lofi.mp3',import.meta.url).href);
+ music.loop=true;music.volume=.23;
+ let musicOn=soundEnabled;
+ function paintMusic(){
+  const b=dlg.querySelector('[data-music]');if(!b)return;
+  const waves=musicOn?'<path d="M14.5 8.5a5 5 0 0 1 0 7m2.8-10a9 9 0 0 1 0 13"/>':'<path d="m16 10 5 5m0-5-5 5"/>';
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h4l5-4v14l-5-4H3z"/>'+waves+'</svg>';
+  b.setAttribute('aria-label','Arka plan müziği');b.setAttribute('aria-pressed',String(musicOn));
+  b.title=musicOn?'Müziği kapat':'Müziği aç';
+ }
+ function syncMusic(){
+  if(!musicOn||document.hidden||!dlg.open){music.pause();return}
+  music.play()?.catch(()=>{if(dlg.open&&!document.hidden&&music.paused){musicOn=false;paintMusic()}});
+ }
+ document.addEventListener('visibilitychange',syncMusic);
  dlg.addEventListener('close',()=>{
+  document.removeEventListener('visibilitychange',syncMusic);music.pause();
   dlg.remove();
   const button=document.getElementById('openRewind');
   if(user!==account||page!=='home'||!button)return;
@@ -48,28 +67,18 @@ function openWeek(account,week){
   bindRewind();document.getElementById('openRewind')?.focus();
  },{once:true});
  const date=n=>new Intl.DateTimeFormat('tr',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(n*86400000));
- const title='<div class="top"><small class="eyebrow">WORDSHIFT REWIND · '+date(week.start)+' – '+date(week.start+6)+'</small><button data-close aria-label="Kapat">×</button></div>';
+ const title='<div class="top"><small class="eyebrow">WORDSHIFT REWIND · '+date(week.start)+' – '+date(week.start+6)+'</small><div class="rs-tools"><button data-music type="button"></button><button data-close aria-label="Kapat">×</button></div></div>';
  function screen(body){
-  dlg.innerHTML=title+body;dlg.querySelector('[data-close]').onclick=()=>dlg.close();
+  dlg.innerHTML=title+body;paintMusic();
+  const toggle=dlg.querySelector('[data-music]');toggle.disabled=!soundEnabled;toggle.onclick=()=>{musicOn=!musicOn;paintMusic();syncMusic()};
+  dlg.querySelector('[data-close]').onclick=()=>dlg.close();
  }
- function row(item,detail=''){
-  return '<li><div><strong lang="en">'+escape(item.front)+'</strong><span>'+escape(item.back)+'</span></div>'+(detail?'<small>'+detail+'</small>':'')+'</li>';
- }
- function summary(){
-  const list=(name,items,empty)=>'<details class="rw-list" open><summary>'+name+'</summary>'+(items.length?'<ul>'+items.join('')+'</ul>':'<p>'+empty+'</p>')+'</details>';
-  const learned=week.learned.map(i=>row(i));
-  const hardest=week.hardest.map(r=>row(r.item,r.count+' yanlış veya boş'));
-  screen('<section class="rw-hero"><h2>Haftanın kelimeleri</h2><div class="rw-numbers"><div><b>'+learned.length+'</b><span>Farklı günlerde hatırladığın</span></div><div><b>'+week.misses.length+'</b><span>Zorlandığın kelime</span></div></div>'+
-   (week.deck.length?'<button class="primary" data-play>Haftayı yeniden oyna <span aria-hidden="true">↗</span></button>':'')+'</section>'+
-   list('Bu hafta öğrendiklerin',learned,'Bu hafta farklı günlerde hatırladığın kelime kaydı yok.')+
-   list('En çok zorlandıkların',hardest,'Bu hafta kayıtlı yanlış veya boş yanıtın yok.'));
-  const play=dlg.querySelector('[data-play]');if(play)play.onclick=()=>{week.deck=shuffle(week.deck);round(0,0)};
- }
+ const showStory=mountStory(dlg,week,screen,items=>{week.deck=items;round(0,0)},async()=>account.guest?null:myRank('global',''));
  function round(index,correct){
   if(user!==account){dlg.close();return}
   if(index>=week.deck.length){
-   screen('<h2>Haftayı tamamladın</h2><p>'+week.deck.length+' kelimeden '+correct+' doğru.</p><button class="primary" data-summary>Özete dön</button>');
-   dlg.querySelector('[data-summary]').onclick=summary;return;
+   screen('<h2>Haftayı tamamladın</h2><p>'+week.deck.length+' kelimeden '+correct+' doğru.</p><button class="primary" data-summary>Bitir</button>');
+   dlg.querySelector('[data-summary]').onclick=()=>dlg.close();return;
   }
   const item=week.deck[index],pool=starterSets.find(s=>s.name===(item.level||account.level))?.items||[];
   screen('<p class="muted">Kelime '+(index+1)+' / '+week.deck.length+'</p><progress aria-label="Tamamlanan kelimeler" value="'+index+'" max="'+week.deck.length+'"></progress><div class="spoken-line"><h2>'+escape(item.front)+'</h2>'+audioControl(item.front)+'</div><p>Türkçe karşılığını seç.</p><div class="rewind-options"></div><button data-skip>Bilmiyorum</button><div role="status"></div>');
@@ -88,7 +97,7 @@ function openWeek(account,week){
   }
   dlg.querySelector('[data-skip]').onclick=()=>grade(null);
  }
- summary();dlg.showModal();
+ dlg.showModal();showStory(0);syncMusic();
  if(account.rewindSeen?.start!==week.start){
   account.rewindSeen={start:week.start};
   save();
