@@ -112,15 +112,17 @@ function openWeek(account,week,quizOnly){
    dlg.querySelector('[data-summary]').onclick=()=>dlg.close();return;
   }
   const item=week.deck[index],pool=starterSets.find(s=>s.name===(item.level||account.level))?.items||[];
-  screen('<p class="muted">Haftalık test · Soru '+(index+1)+' / '+week.deck.length+'</p><progress aria-label="Tamamlanan kelimeler" value="'+index+'" max="'+week.deck.length+'"></progress><div class="spoken-line"><h2>'+escape(item.front)+'</h2>'+audioControl(item.front)+'</div><p>Türkçe karşılığını seç.</p><div class="rewind-options"></div><button data-skip>Bilmiyorum</button><div role="status"></div>');
+  screen('<p class="muted">Haftalık test · Soru '+(index+1)+' / '+week.deck.length+'</p><progress aria-label="Tamamlanan kelimeler" value="'+index+'" max="'+week.deck.length+'"></progress><div class="spoken-line"><h2>'+escape(item.front)+'</h2>'+audioControl(item.front)+'</div><p>Türkçe karşılığını seç.</p><div class="rewind-options"></div><button data-skip>Bilmiyorum</button><div data-quiz-result role="status"></div><button type="button" class="primary" data-next-question hidden>Devam et</button>');
   const host=dlg.querySelector('.rewind-options');let scored=false;
   function grade(ok){
    if(scored||!dlg.open||user!==account)return;
    scored=true;answerSound(ok);if(!week.preview){noteRewindAnswer(account,item,ok);countWord(account);save()}
    for(const b of host.children){b.disabled=true;if(b.textContent===item.back)b.classList.add('good')}
    dlg.querySelector('[data-skip]').hidden=true;
-   dlg.querySelector('[role=status]').innerHTML='<div class="round-result '+(ok?'correct':ok===null?'skipped':'incorrect')+'"><strong>'+(ok?'✓ Doğru!':ok===null?'— Boş bıraktın':'✕ Yanlış')+'</strong><b>'+escape(item.back)+'</b></div><button class="primary">Devam et</button>';
-   dlg.querySelector('[role=status] button').onclick=()=>round(index+1,correct+Number(ok===true));
+   dlg.querySelector('[data-quiz-result]').innerHTML='<div class="round-result '+(ok?'correct':ok===null?'skipped':'incorrect')+'"><strong>'+(ok?'✓ Doğru!':ok===null?'— Boş bıraktın':'✕ Yanlış')+'</strong><small>Doğru cevap</small><b>'+escape(item.back)+'</b></div>';
+   const next=dlg.querySelector('[data-next-question]');
+   next.hidden=false;
+   next.onclick=()=>round(index+1,correct+Number(ok===true));
   }
   for(const option of rewindOptions(item,week,pool)){
    const b=document.createElement('button');b.textContent=option;host.append(b);
