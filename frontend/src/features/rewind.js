@@ -104,7 +104,13 @@ function openWeek(account,week,quizOnly){
   if(week.preview)previewSort.set(account,record);
   else {account.rewindSort=record;save()}
  }
- const showStory=mountStory(dlg,week,screen,items=>{week.deck=items;round(0,0)},async()=>account.guest?null:myRank('global',''),assigned,rememberSort);
+ const showStory=mountStory(dlg,week,screen,startQuiz,async()=>account.guest?null:myRank('global',''),assigned,rememberSort);
+ function startQuiz(items){
+  musicOn=false;
+  music.pause();
+  week.deck=items;
+  round(0,0);
+ }
  function round(index,correct){
   if(user!==account){dlg.close();return}
   if(index>=week.deck.length){
@@ -131,7 +137,7 @@ function openWeek(account,week,quizOnly){
   dlg.querySelector('[data-skip]').onclick=()=>grade(null);
  }
  dlg.showModal();
- if(quizOnly){week.deck=weeklyQuiz(week,assigned);round(0,0);return}
+ if(quizOnly){startQuiz(weeklyQuiz(week,assigned));return}
  showStory(0);syncMusic();
  if(week.preview)previewSeen.set(account,week.start);
  else if(account.rewindSeen?.start!==week.start){
