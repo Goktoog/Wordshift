@@ -1,4 +1,5 @@
-import {escape,shuffle} from '../core/utils.js';
+import {weeklyQuiz} from './rewind-data.js';
+import {escape} from '../core/utils.js';
 
 const pages=['Haftan','Unvanın','Kartların','Doğruların','Kalıcı tekrar','Zorlandıkların','Sıralaman','Tekrar'];
 const titles=[
@@ -31,7 +32,7 @@ function flyingWords(host,words){
  }
 }
 
-export function mountStory(dlg,week,screen,startQuiz,getRank){
+export function mountStory(dlg,week,screen,startQuiz,getRank,previousChoices=new Map(),rememberSort=()=>{}){
  const sayings=[
   'Büyük değişiklikler küçük alışkanlıklara dayanır.',
   'Bugün öğrendiğin bir kelime, yarın kuracağın cümlenin başlangıcı olabilir.',
@@ -47,15 +48,7 @@ export function mountStory(dlg,week,screen,startQuiz,getRank){
  const assigned=new Map(),flipped=new Set(),miss=new Map(week.misses.map(row=>[row.item,row]));
  let step=0,batch=0,selected=null,selectedButton=null;
  const collections=[null,null,week.studied,week.correct,week.learned,week.misses.map(r=>r.item)];
- function quizItems(){
-  const picked=[...assigned].filter(([,v])=>v==='again').map(([item])=>item);
-  const available=week.studied.filter(i=>assigned.get(i)!=='known');
-  const base=new Set([...picked,...week.hardest.map(r=>r.item).filter(i=>assigned.get(i)!=='known')]);
-  const familiar=week.correct.filter(i=>assigned.get(i)!=='known'&&!base.has(i));
-  for(const item of shuffle(familiar).slice(0,3))base.add(item);
-  for(const item of shuffle(available))if(base.size<9)base.add(item);
-  return [...base];
- }
+ let deck=[];
  function draw(next=step,offset=0){
   const story=dlg.querySelector('.rs-story');
   const sameSection=story && next===step && next>=2 && next<=5;
@@ -87,8 +80,8 @@ export function mountStory(dlg,week,screen,startQuiz,getRank){
    }
   }
   if(step===7){
-   const n=quizItems().length;
-   body='<div class="rs-ending"><span aria-hidden="true">↻</span><h2>Bir tur daha?</h2><p>'+(n?'Tekrar seçtiğin kelimeler ve haftanın zorlandığın soruları öncelikli. Senin için '+n+' kelimelik karışık bir test hazır.':'Bütün kartları biliyorum diye ayırdın. İstersen bu haftanın kelimeleriyle yeniden oyna.')+'</p><button class="primary" data-quiz>Haftayı yeniden oyna →</button></div>';
+   deck=weeklyQuiz(week,previousChoices);
+   body='<div class="rs-ending"><span aria-hidden="true">↻</span><h2>Haftalık kelime testin hazır</h2><p>Bu haftanın kelimelerinden '+deck.length+' soru. Yanlışların, boşların ve “Bilmiyorum” diye ayırdıkların öncelikli.</p><button class="primary" data-quiz>Haftalık testi çöz →</button></div>';
   }
   if(step===6)body='<section class="rs-finale"><p>Bir haftayı daha kapattık.</p><h2>Global XP sıralaman</h2><div data-rank role="status">Sıralama alınıyor…</div><p>Çalıştıkça XP kazanıp sıralamada yükselebilirsin.</p><div class="rs-speed"><strong><i>“'+escape(saying)+'”</i></strong><p>Her gün yalnızca birkaç dakikanı ayırarak daha iyi olabilirsin.</p></div><p>Haftaya tekrar görüşmek üzere!</p></section>';
   if(!story)screen('<div class="rs-story"><div class="rs-trail"></div><div class="rs-page"></div><div class="rs-nav"></div></div>');
@@ -106,12 +99,12 @@ export function mountStory(dlg,week,screen,startQuiz,getRank){
    trail.setAttribute('aria-label','Adım '+(step+1)+' / '+pages.length);
    trail.innerHTML=pages.map((_,i)=>'<i class="'+(i<=step?'lit':'')+'"></i>').join('');
    root.querySelector('.rs-page').innerHTML='<p class="rs-kicker">'+pages[step]+' · '+(step+1)+' / '+pages.length+'</p>'+body;
-   root.querySelector('.rs-nav').innerHTML=(step?'<button data-back>← Geri</button>':'<span></span>')+(step<pages.length-1?'<button class="primary" data-forward>Devam et →</button>':'<button class="primary" data-done>Bitir</button>');
+   root.querySelector('.rs-nav').innerHTML=(step?'<button data-back>← Geri</button>':'<span></span>')+(step<pages.length-1?'<button class="primary" data-forward>Devam et →</button>':'<button data-done>Bitir</button>');
   }
   const q=sel=>dlg.querySelector(sel),bind=(sel,fn)=>{const button=q(sel);if(button)button.onclick=fn};
   bind('[data-forward]',()=>draw(step+1));bind('[data-back]',()=>draw(step-1));bind('[data-done]',()=>dlg.close());
   bind('[data-prevbatch]',()=>draw(step,batch-1));bind('[data-nextbatch]',()=>draw(step,batch+1));
-  bind('[data-quiz]',()=>{const pool=quizItems();startQuiz(shuffle(pool.length?pool:week.studied))});
+  bind('[data-quiz]',()=>startQuiz(deck));
   if(step===0)flyingWords(q('.rs-flights'),week.studied);
   if(step===6){
    const target=q('[data-rank]');
@@ -122,7 +115,7 @@ export function mountStory(dlg,week,screen,startQuiz,getRank){
   }
   function mark(item,side){
    if(!sorting||!item)return;
-   assigned.set(item,side);
+   assigned.set(item,side);previousChoices.set(item,side);rememberSort(item,side);
    if(chunk.some(word=>!assigned.has(word)))return
    const remaining=items.findIndex(word=>!assigned.has(word));
    if(remaining<0){draw(step+1);return}

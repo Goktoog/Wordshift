@@ -57,6 +57,18 @@ const normalize=s=>s.trim().normalize('NFC').toLocaleLowerCase('tr');
 function senses(item){
  return [item.back,...(item.acceptedAnswers||[])].flatMap(s=>s.split(/[,;/]/)).map(normalize).filter(Boolean);
 }
+export function weeklyQuiz(week,assigned=new Map()){
+ const review=[...assigned].filter(([,side])=>side==='again').map(([item])=>item);
+ const eligible=item=>assigned.get(item)!=='known';
+ const deck=new Set([...review,...week.hardest.filter(row=>eligible(row.item)).map(row=>row.item)]);
+ const familiar=shuffle([...new Set([...week.learned,...week.correct])].filter(item=>eligible(item)&&!deck.has(item)));
+ for(const item of familiar.slice(0,Math.max(3,Math.ceil(deck.size/2))))deck.add(item);
+ for(const item of shuffle(week.studied.filter(eligible))){
+  if(deck.size>=10)break;
+  deck.add(item);
+ }
+ return shuffle(deck.size?[...deck]:week.studied.slice());
+}
 export function rewindOptions(item,week,fallback){
  const answers=[item.back],used=new Set(senses(item));
  const front=normalize(item.front);
@@ -71,7 +83,8 @@ export function rewindOptions(item,week,fallback){
    answers.push(other.back);for(const sense of meanings)used.add(sense);
   }
  }
- add(week.misses.map(r=>r.item));add(shuffle(week.learned));
+ add(shuffle(week.hardest.map(r=>r.item)));add(shuffle(week.misses.map(r=>r.item)));
+ add(shuffle(week.studied));
  if(answers.length<4)add(shuffle(fallback.filter(i=>i.type==='word')));
  return shuffle(answers);
 }

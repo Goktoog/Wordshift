@@ -1,8 +1,9 @@
 import {myRank} from '../services/social.js';
 import {soundEnabled} from './settings.js';
 import {mountStory} from './rewind-story.js';
-import {buildWeek,rewindOptions} from './rewind-data.js';
-import {escape,shuffle} from '../core/utils.js';
+import {buildWeek,rewindOptions,weeklyQuiz} from './rewind-data.js';
+import {archiveOf} from '../data/catalog-identity.js';
+import {escape} from '../core/utils.js';
 import {user,save,page} from '../core/state.js';
 import {starterSets} from '../data/starter-sets.js';
 import {refreshBeforeStudy} from '../services/catalog.js';
@@ -11,7 +12,7 @@ import {noteRewindAnswer} from './mistakes.js';
 import {countWord} from './daily-streak.js';
 import {answerSound} from '../ui/feedback.js';
 
-const previewSeen=new WeakMap();
+const previewSeen=new WeakMap(),previewSort=new WeakMap();
 const earlyPreview=()=>new URLSearchParams(window.location.search).get('rewind')==='dene';
 function displayedWeek(account){
  const preview=earlyPreview();
@@ -30,10 +31,13 @@ export function rewindCard(account){
  const seen=(week.preview?previewSeen.get(account):account.rewindSeen?.start)===week.start;
  const title=week.preview?'Haftalık özetini dene':seen?'Haftalık özetin':'Haftalık Özetin Hazır';
  const action=seen?'<span data-replay-arrow aria-hidden="true" style="display:inline-block">↻</span> Tekrar oynat':'Özetimi gör';
- return '<section class="card section rewind-card"><span class="rw-symbol" aria-hidden="true"><i>◀</i><i>◀</i></span><div><small class="eyebrow">WORDSHIFT REWIND</small><h2>'+title+'</h2><p>'+(week.example?'Örnek veriler · ':'')+week.studied.length+' farklı kelime.</p></div><button id="openRewind"'+(seen?'':' class="primary"')+'>'+action+'</button></section>';
+ return '<section class="card section rewind-card"><span class="rw-symbol" aria-hidden="true"><i>◀</i><i>◀</i></span><div><small class="eyebrow">WORDSHIFT REWIND</small><h2>'+title+'</h2><p>'+(week.example?'Örnek veriler · ':'')+week.studied.length+' farklı kelime.</p></div><button id="openRewind"'+(seen?'':' class="primary"')+'>'+action+'</button><button id="openWeeklyQuiz">Haftalık testi çöz</button></section>';
 }
 export function bindRewind(){
- const button=document.getElementById('openRewind');if(!button)return;
+ for(const id of ['openRewind','openWeeklyQuiz'])bindAction(id);
+}
+function bindAction(id){
+ const button=document.getElementById(id);if(!button)return;
  const account=user;
  button.onclick=async ()=>{
   if(button.disabled)return;
@@ -47,13 +51,13 @@ export function bindRewind(){
    }
    if(!button.isConnected||user!==account||page!=='home')return;
    await refreshBeforeStudy(()=>{
-    if(button.isConnected&&user===account&&page==='home'&&!document.querySelector('.rewind-dialog'))openWeek(account,displayedWeek(account));
+    if(button.isConnected&&user===account&&page==='home'&&!document.querySelector('.rewind-dialog'))openWeek(account,displayedWeek(account),id==='openWeeklyQuiz');
    },message=>{button.title=message});
   }finally{button.disabled=false}
 
  };
 }
-function openWeek(account,week){
+function openWeek(account,week,quizOnly){
  const dlg=document.createElement('dialog');dlg.className='goal-dialog rewind-dialog';
  dlg.setAttribute('aria-label','WordShift Rewind');document.body.append(dlg);
  const music=new Audio(new URL('../../assets/sounds/weekly-rewind-lofi.mp3',import.meta.url).href);
@@ -77,7 +81,7 @@ function openWeek(account,week){
   const button=document.getElementById('openRewind');
   if(user!==account||page!=='home'||!button)return;
   button.closest('.rewind-card').outerHTML=rewindCard(account);
-  bindRewind();document.getElementById('openRewind')?.focus();
+  bindRewind();document.getElementById(quizOnly?'openWeeklyQuiz':'openRewind')?.focus();
  },{once:true});
  const date=n=>new Intl.DateTimeFormat('tr',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(n*86400000));
  const title='<div class="top"><small class="eyebrow">WORDSHIFT REWIND · '+(week.preview?(week.example?'ÖRNEK VERİ · ':'ÖNİZLEME · '):'')+date(week.start)+' – '+date(week.start+6)+'</small><div class="rs-tools"><button data-music type="button"></button><button data-close aria-label="Kapat">×</button></div></div>';
@@ -86,15 +90,29 @@ function openWeek(account,week){
   const toggle=dlg.querySelector('[data-music]');toggle.disabled=!soundEnabled;toggle.onclick=()=>{musicOn=!musicOn;paintMusic();syncMusic()};
   dlg.querySelector('[data-close]').onclick=()=>dlg.close();
  }
- const showStory=mountStory(dlg,week,screen,items=>{week.deck=items;round(0,0)},async()=>account.guest?null:myRank('global',''));
+ const sortKey=item=>JSON.stringify([archiveOf(item),item.id||item.front,item.id?null:item.back]);
+ const stored=week.preview?previewSort.get(account):account.rewindSort;
+ const choices=stored?.start===week.start?{...stored.choices}:{};
+ const assigned=new Map();
+ for(const item of week.studied){
+  const side=choices[sortKey(item)];
+  if(side==='again'||side==='known')assigned.set(item,side);
+ }
+ function rememberSort(item,side){
+  choices[sortKey(item)]=side;
+  const record={start:week.start,choices};
+  if(week.preview)previewSort.set(account,record);
+  else {account.rewindSort=record;save()}
+ }
+ const showStory=mountStory(dlg,week,screen,items=>{week.deck=items;round(0,0)},async()=>account.guest?null:myRank('global',''),assigned,rememberSort);
  function round(index,correct){
   if(user!==account){dlg.close();return}
   if(index>=week.deck.length){
-   screen('<h2>Haftayı tamamladın</h2><p>'+week.deck.length+' kelimeden '+correct+' doğru.</p><button class="primary" data-summary>Bitir</button>');
+   screen('<h2>Haftalık testi tamamladın</h2><p>'+week.deck.length+' kelimeden '+correct+' doğru.</p><button class="primary" data-summary>Bitir</button>');
    dlg.querySelector('[data-summary]').onclick=()=>dlg.close();return;
   }
   const item=week.deck[index],pool=starterSets.find(s=>s.name===(item.level||account.level))?.items||[];
-  screen('<p class="muted">Kelime '+(index+1)+' / '+week.deck.length+'</p><progress aria-label="Tamamlanan kelimeler" value="'+index+'" max="'+week.deck.length+'"></progress><div class="spoken-line"><h2>'+escape(item.front)+'</h2>'+audioControl(item.front)+'</div><p>Türkçe karşılığını seç.</p><div class="rewind-options"></div><button data-skip>Bilmiyorum</button><div role="status"></div>');
+  screen('<p class="muted">Haftalık test · Soru '+(index+1)+' / '+week.deck.length+'</p><progress aria-label="Tamamlanan kelimeler" value="'+index+'" max="'+week.deck.length+'"></progress><div class="spoken-line"><h2>'+escape(item.front)+'</h2>'+audioControl(item.front)+'</div><p>Türkçe karşılığını seç.</p><div class="rewind-options"></div><button data-skip>Bilmiyorum</button><div role="status"></div>');
   const host=dlg.querySelector('.rewind-options');let scored=false;
   function grade(ok){
    if(scored||!dlg.open||user!==account)return;
@@ -110,7 +128,9 @@ function openWeek(account,week){
   }
   dlg.querySelector('[data-skip]').onclick=()=>grade(null);
  }
- dlg.showModal();showStory(0);syncMusic();
+ dlg.showModal();
+ if(quizOnly){week.deck=weeklyQuiz(week,assigned);round(0,0);return}
+ showStory(0);syncMusic();
  if(week.preview)previewSeen.set(account,week.start);
  else if(account.rewindSeen?.start!==week.start){
   account.rewindSeen={start:week.start};
