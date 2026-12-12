@@ -855,3 +855,10 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
 .rs-step-5 .rs-page h2::after{content:"";display:block;height:3px;margin-top:.24em;background:var(--bad);border-radius:3px;transform-origin:left}
 .rs-tools button[data-music]{width:42px;height:42px;padding:0;display:grid;place-items:center}
 .rs-tools [data-music] svg{width:20px;height:20px}
+
+/* Swipes may start on the word or its translation on either card face. */
+.flip-card, .flip-card *, .rs-card, .rs-card *, .rs-drag-copy {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
