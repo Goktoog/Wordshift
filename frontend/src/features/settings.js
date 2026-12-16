@@ -70,7 +70,7 @@ export function settings(account) {
 
 const mailChoices=[
  {key:'streak',title:'Günlük serimi hatırlat',help:'Dünkü serin devam ediyorsa ve bugün hedefine henüz ulaşmadıysan akşam bir hatırlatma al.'},
- {key:'comeback',title:'Kaldığın yerden devam et',help:'WordShift’e 7 gün uğramadığında, her ara için bir kez kısa bir dönüş daveti al.'}
+ {key:'comeback',title:'Genel hatırlatıcılar',help:'WordShift’i bir süre ziyaret etmezsem bana hatırlatma e-postası gönder.'}
 ];
 
 async function bindMailSetting(){
