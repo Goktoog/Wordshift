@@ -1,8 +1,8 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>Günlük hatırlatıcılar · WordShift</title>
+<meta name="referrer" content="no-referrer"><title>Çalışma e-postaları · WordShift</title>
 <link rel="stylesheet" href="./assets/css/style.css"><main style="max-width:34rem;margin:12vh auto;padding:1.5rem">
-<h1>Günlük hatırlatıcılar</h1><p>Günlük hatırlatmaları ve yeni set duyurularını bu adres için kapatabilirsin.</p>
-<button class="primary" id="stop">E-postaları kapat</button><p role="status" id="result"></p><a href="./">WordShift’e dön</a></main>
+<h1>Çalışma e-postaları</h1><p>Günlük seri hatırlatmalarını ve çalışmaya dönüş davetlerini bu adres için kapatabilirsin. Yalnızca birini değiştirmek istersen WordShift’te Ayarlar’ı aç.</p>
+<button class="primary" id="stop">İkisini de kapat</button><p role="status" id="result"></p><a href="./">WordShift’e dön</a></main>
 <script>
 const ticket=location.hash.slice(1),button=document.getElementById('stop'),result=document.getElementById('result');
 if(!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ticket)){

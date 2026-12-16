@@ -47,9 +47,10 @@ export function settings(account) {
       <select id="soundSetting"><option value="on">Açık</option><option value="off">Kapalı</option></select>
       <label for="themeSetting">Tema</label>
       <select id="themeSetting"><option value="dark">Koyu</option><option value="light">Açık</option></select>
-      ${account?.guest?'':`<label for="mailSetting">Günlük hatırlatıcılar</label>
-      <div><button type="button" role="switch" aria-checked="false" aria-label="Günlük hatırlatıcılar" aria-describedby="mailHelp" id="mailSetting" disabled>Yükleniyor…</button></div>
-      <p class="muted" id="mailHelp">Günlük görevin kaldığında hatırlatma, serin için motivasyon ve yeni hazır setlerden haber al.</p><small id="mailStatus" role="status"></small>`}
+      ${account?.guest?'':mailChoices.map(({key,title,help})=>`
+       <label for="mail-${key}">${title}</label>
+       <div><button type="button" id="mail-${key}" role="switch" aria-checked="false" aria-label="${title}" aria-describedby="help-${key}" disabled>Yükleniyor…</button></div>
+       <p class="muted" id="help-${key}">${help}</p>`).join('')+'<small id="mailStatus" role="status"></small>'}
     </section>`;
   if(!account?.guest)void bindMailSetting();
   const animation = $('motionSetting'), sound = $('soundSetting'), theme = $('themeSetting');
@@ -67,36 +68,42 @@ export function settings(account) {
   theme.onchange = () => setTheme(theme.value, account);
 }
 
+const mailChoices=[
+ {key:'streak',title:'Günlük serimi hatırlat',help:'Dünkü serin devam ediyorsa ve bugün hedefine henüz ulaşmadıysan akşam bir hatırlatma al.'},
+ {key:'comeback',title:'Kaldığın yerden devam et',help:'WordShift’e 7 gün uğramadığında, her ara için bir kez kısa bir dönüş daveti al.'}
+];
+
 async function bindMailSetting(){
- const button=$('mailSetting'),status=$('mailStatus');
- let enabled=false;
- function paint(){
-  button.setAttribute('aria-checked',String(enabled));
-  button.classList.toggle('primary',enabled);
-  button.textContent=enabled?'Açık':'Kapalı';
+ const status=$('mailStatus');
+ const buttons=mailChoices.map(({key})=>({key,button:$('mail-'+key)}));
+ function paint(button,on){
+  button.setAttribute('aria-checked',String(on));
+  button.classList.toggle('primary',on);button.textContent=on?'Açık':'Kapalı';
  }
  async function load(){
-  button.disabled=true;
+  for(const {button} of buttons)button.disabled=true;
   try{
    const c=await client();
-   const {data,error}=await c.rpc('ws_mail_preference');
-   if(error)throw error;
-   enabled=data===true;paint();status.textContent='';
-   button.onclick=change;
+   const {data,error}=await c.rpc('ws_read_mail_preferences');
+   if(error||!data)throw error;
+   status.textContent='';
+   for(const {key,button} of buttons){
+    paint(button,data[key]===true);
+    button.onclick=async()=>{
+     const wanted=button.getAttribute('aria-checked')!=='true';
+     button.disabled=true;
+     try{
+      const {error}=await c.rpc('ws_set_mail_choice',{category:key,wanted});
+      if(error)throw error;
+      paint(button,wanted);status.textContent='Tercihin kaydedildi.';
+     }catch{status.textContent='Tercihin kaydedilemedi. Tekrar dene.'}
+     finally{button.disabled=false}
+    };
+   }
   }catch{
-   button.textContent='Yeniden dene';button.onclick=load;
-   status.textContent='E-posta tercihin okunamadı.';
-  }finally{button.disabled=false}
- }
- async function change(){
-  button.disabled=true;
-  try{
-   const c=await client();
-   const {error}=await c.rpc('ws_set_mail',{wanted:!enabled});
-   if(error)throw error;
-   enabled=!enabled;paint();status.textContent='Tercihin kaydedildi.';
-  }catch{status.textContent='Tercihin kaydedilemedi. Tekrar dene.'}
-  finally{button.disabled=false}
+   status.textContent='E-posta tercihlerin okunamadı.';
+   for(const {button} of buttons){button.textContent='Yeniden dene';button.onclick=load}
+  }finally{for(const {button} of buttons)button.disabled=false}
  }
  await load();
 }
