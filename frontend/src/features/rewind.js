@@ -14,9 +14,9 @@ import {answerSound} from '../ui/feedback.js';
 
 const previewSeen=new WeakMap(),previewSort=new WeakMap();
 const earlyPreview=()=>new URLSearchParams(window.location.search).get('rewind')==='dene';
-function displayedWeek(account){
+function displayedWeek(account,date=new Date()){
  const preview=earlyPreview();
- const week=buildWeek(account,new Date(),preview);
+ const week=buildWeek(account,date,preview);
  if(!preview)return week;
  week.preview=true;
  if(week.studied.length)return week;
@@ -25,13 +25,16 @@ function displayedWeek(account){
  week.misses=items.slice(8).map(item=>({item,count:1,wrong:1,blank:0}));week.hardest=week.misses;
  return week;
 }
-export function rewindCard(account){
- const week=displayedWeek(account);
+export function rewindCard(account,date=new Date()){
+ const week=displayedWeek(account,date);
  if(!week.studied.length)return '';
  const seen=(week.preview?previewSeen.get(account):account.rewindSeen?.start)===week.start;
- const title=week.preview?'Haftalık özetini dene':seen?'Haftalık özetin':'Haftalık Özetin Hazır';
+ const title=week.preview?'Haftalık özetini dene':'Haftalık Özetin Hazır';
  const action=seen?'<span data-replay-arrow aria-hidden="true" style="display:inline-block">↻</span> Tekrar oynat':'Özetimi gör';
- return '<section class="card section rewind-card"><span class="rw-symbol" aria-hidden="true"><i>◀</i><i>◀</i></span><div><small class="eyebrow">WORDSHIFT REWIND</small><h2>'+title+'</h2><p>'+(week.example?'Örnek veriler · ':'')+week.studied.length+' farklı kelime.</p></div><button id="openRewind"'+(seen?'':' class="primary"')+'>'+action+'</button><button id="openWeeklyQuiz">Haftalık testi çöz</button></section>';
+ const firstDay=new Date(week.start*86400000);
+ const lastDay=new Date((week.start+6)*86400000);
+ const dates=new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'long',timeZone:'UTC'}).formatRange(firstDay,lastDay);
+ return '<section class="card section rewind-card"><span class="rw-symbol" aria-hidden="true"><i>◀</i><i>◀</i></span><div><small class="eyebrow">WORDSHIFT REWIND</small><h2>'+title+'</h2><p>'+(week.example?'Örnek veriler · ':'')+dates+' · '+week.studied.length+' farklı kelime.</p></div><button id="openRewind"'+(seen?'':' class="primary"')+'>'+action+'</button><button id="openWeeklyQuiz">Haftalık testi çöz</button></section>';
 }
 export function bindRewind(){
  for(const id of ['openRewind','openWeeklyQuiz'])bindAction(id);
@@ -118,7 +121,7 @@ function openWeek(account,week,quizOnly){
    dlg.querySelector('[data-summary]').onclick=()=>dlg.close();return;
   }
   const item=week.deck[index],pool=starterSets.find(s=>s.name===(item.level||account.level))?.items||[];
-  screen('<p class="muted">Haftalık test · Soru '+(index+1)+' / '+week.deck.length+'</p><progress aria-label="Tamamlanan kelimeler" value="'+index+'" max="'+week.deck.length+'"></progress><div class="spoken-line"><h2>'+escape(item.front)+'</h2>'+audioControl(item.front)+'</div><p>Türkçe karşılığını seç.</p><div class="rewind-options"></div><button data-skip>Bilmiyorum</button><div data-quiz-result role="status"></div><button type="button" class="primary" data-next-question hidden>Devam et</button>');
+  screen('<div class="window-scroll"><p class="muted">Haftalık test · Soru '+(index+1)+' / '+week.deck.length+'</p><progress aria-label="Tamamlanan kelimeler" value="'+index+'" max="'+week.deck.length+'"></progress><div class="spoken-line"><h2>'+escape(item.front)+'</h2>'+audioControl(item.front)+'</div><p>Türkçe karşılığını seç.</p><div class="rewind-options"></div><div data-quiz-result role="status"></div></div><footer class="window-actions"><button data-skip>Bilmiyorum</button><button type="button" class="primary" data-next-question hidden>Devam et</button></footer>');
   const host=dlg.querySelector('.rewind-options');let scored=false;
   function grade(ok){
    if(scored||!dlg.open||user!==account)return;
@@ -128,6 +131,7 @@ function openWeek(account,week,quizOnly){
    dlg.querySelector('[data-quiz-result]').innerHTML='<div class="round-result '+(ok?'correct':ok===null?'skipped':'incorrect')+'"><strong>'+(ok?'✓ Doğru!':ok===null?'— Boş bıraktın':'✕ Yanlış')+'</strong><small>Doğru cevap</small><b>'+escape(item.back)+'</b></div>';
    const next=dlg.querySelector('[data-next-question]');
    next.hidden=false;
+   dlg.querySelector('[data-quiz-result]').scrollIntoView?.({block:'nearest'});
    next.onclick=()=>round(index+1,correct+Number(ok===true));
   }
   for(const option of rewindOptions(item,week,pool)){

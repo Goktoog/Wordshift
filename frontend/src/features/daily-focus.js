@@ -39,8 +39,8 @@ export function focusedRound(panel,item,sentence,lesson,mode,finish){
   const answers=sentence?[hasGap?target:item.back]:item.front.split(/[,;]/).map(x=>x.trim()).filter(Boolean);
   const answer=answers[0];
   expected=answer;
-  title.textContent=hasGap?'Boşluğu İngilizce tamamla':'İngilizce karşılığını yaz';
-  heading.innerHTML='<h2>'+escape(hasGap?item.back.replace(expression,'____'):sentence?item.front:item.back)+'</h2>';
+  title.textContent=hasGap?'Cümleyi dinle ve boşluğu İngilizce tamamla':'İngilizce karşılığını yaz';
+  heading.innerHTML='<h2>'+escape(hasGap?item.back.replace(expression,'____'):sentence?item.front:item.back)+'</h2>'+(hasGap?audioControl(item.back):'');
   const hint=hasGap?item.front:answer.split(/\s+/).map(w=>w[0]+'·'.repeat(Math.max(0,w.length-1))).join(' ');
   controls.innerHTML='<p class="muted">'+escape(hint)+'</p><form><label>İngilizce yanıtın<input lang="en" autocomplete="off" autocapitalize="none" required></label><button class="primary">Kontrol et</button></form>';
   const input=controls.querySelector('input');

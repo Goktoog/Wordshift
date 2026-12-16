@@ -570,12 +570,12 @@ dialog.dm-lightbox{position:fixed;inset:0;margin:auto;width:fit-content;max-widt
 .streak-note [lang] span{display:inline-block;animation:ws-word .4s both;animation-delay:calc(var(--word)*65ms)}
 @keyframes ws-word{from{opacity:0;transform:translateX(-.45em)}to{opacity:1;transform:none}}
 @keyframes ws-ember{from{opacity:0;transform:translateY(0)}35%{opacity:1}to{opacity:0;transform:translateY(-3em)}}
-.streak-stage .camp-fire{transform-origin:50% 92%;animation:ws-breeze 4.2s ease-in-out infinite alternate}
+.streak-stage .camp-fire{transform-origin:50% 92%;animation:ws-breeze var(--breeze-time,4.2s) ease-in-out infinite alternate}
 @keyframes ws-breeze{
  0%,100%{transform:translateX(-50%) rotate(0)}
- 19%,68%{transform:translateX(-50%) rotate(-3deg)}
- 39%{transform:translateX(-50%) rotate(4deg)}
- 83%{transform:translateX(-50%) rotate(1.4deg)}
+ 19%,68%{transform:translateX(-50%) rotate(calc(-1 * var(--sway,3deg)))}
+ 39%{transform:translateX(-50%) rotate(calc(var(--sway,3deg) + 1deg))}
+ 83%{transform:translateX(-50%) rotate(calc(var(--sway,3deg) * .45))}
 }
 .streak-stage[data-heat=cold] .streak-flame{animation:none}
 .streak-stage[data-heat=glow] .streak-title{ text-shadow:0 -1px calc(5px * var(--heat)) #ef8524,0 -2px calc(9px * var(--heat)) rgb(247 93 16 / 50%)}
@@ -676,7 +676,7 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
 @media(prefers-reduced-motion:no-preference){
  :root[data-motion=full] .camp-lighter{animation:camp-strike 1.35s both}
  :root[data-motion=full] .camp-lighter b{animation:camp-spark .55s .2s both}
- :root[data-motion=full] .camp-scene .camp-fire{transform-origin:bottom;animation:camp-ignite 1.45s both}
+ :root[data-motion=full] .camp-scene .camp-fire{transform-origin:50% 92%;animation:camp-ignite 1.45s backwards,ws-breeze var(--breeze-time,4.2s) ease-in-out 1.45s infinite alternate}
  :root[data-motion=full] .camp-party :is(h2,p){animation:camp-message .45s .95s both}
  :root[data-motion=full] .camp-confetti i{animation:camp-fall 2.2s calc(1.15s + var(--delay)) both}
 }
@@ -862,3 +862,72 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
   user-select: none;
   -webkit-touch-callout: none;
 }
+
+
+/* Account actions stay reachable when the mobile navigation wraps. */
+.ws-account{position:relative;min-width:0}
+#accountLinks:not([hidden]){display:grid}
+#accountLinks{position:absolute;z-index:30;top:100%;right:0;width:min(12rem,calc(100vw - 2rem));padding:.35rem;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:var(--shadow)}
+#accountLinks button{text-align:start;border:0;background:transparent;min-height:44px}
+#accountLinks button:is(:hover,:focus-visible){background:var(--soft)}
+#accountLogout{color:var(--bad)}
+#miniName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:14ch}
+.starter-options{margin:12px 0 20px}
+.starter-options summary{cursor:pointer;color:var(--muted);padding:.7rem 0}
+.starter-options summary strong{margin-inline-start:.5rem;color:var(--accent)}
+/* The global application header has a fixed height. Goal headings wrap naturally. */
+#goalDialog .goal-head{height:auto;min-height:0;padding:0;border:0;align-items:flex-start}
+#goalDialog .goal-head>div{min-width:0}
+#goalDialog .goal-head p{margin-bottom:0}
+#goalDialog .goal-close{flex:none}
+#goalDialog .plan-track{margin:1rem 0 1.25rem}
+
+.goal-dialog:is(.lesson-window,.mission-game,.rewind-dialog)[open]{
+ display:flex;flex-direction:column;overflow:hidden;
+ width:min(840px,calc(100vw - 24px));height:min(700px,90vh);height:min(700px,90dvh);
+ padding:clamp(14px,3vw,26px)
+}
+.goal-dialog.mission-game[open]{width:min(1040px,calc(100vw - 24px))}
+.goal-dialog.lesson-window[open]{width:min(570px,calc(100vw - 24px))}
+.goal-dialog .window-scroll,.rewind-dialog .rs-page{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.goal-dialog .window-actions{flex:none;margin-top:auto;display:flex;justify-content:flex-end;gap:.5rem;padding-top:.75rem;border-top:1px solid var(--line)}
+.window-actions>.actions{width:100%;justify-content:flex-end}
+.window-actions button{min-height:44px}
+.goal-dialog .window-actions[hidden]{display:none}
+.lesson-window .top{align-items:flex-start;flex-wrap:nowrap}
+.lesson-window .top h2{margin:0}
+.lesson-window .window-scroll .row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.65rem .75rem;border-bottom:1px solid var(--line)}
+.lesson-window [data-line]{min-height:3rem}
+.lesson-window [data-words]{margin:1rem 0}
+.rewind-dialog .rs-story{display:flex;flex-direction:column;flex:1 1 0;min-height:0}
+.rewind-dialog :is(.rs-nav,.rs-trail){flex:none}
+.rewind-dialog [data-summary],.mission-game>button:last-child{margin-top:auto;flex:none}
+@media(max-width:600px){
+ .goal-dialog:is(.lesson-window,.mission-game,.rewind-dialog)[open]{width:calc(100% - 16px);max-height:calc(100dvh - 16px);height:min(740px,calc(100dvh - 16px));padding:14px;border-radius:18px}
+ .lesson-window .window-scroll .row{padding-inline:.35rem}
+}
+#goalDialog[open]:has(.plan-track){display:flex;flex-direction:column;height:min(640px,90vh);height:min(640px,90dvh)}
+#goalDialog:has(.plan-track) .plan-choices{flex:1 1 0;min-height:0;overflow:auto;align-content:start}
+#goalDialog:has(.plan-track) :is(.goal-head,.goal-footer,.plan-track){flex:none}
+
+.goal-card .tip-translation{margin-top:.2rem;color:var(--text)}
+.goal-card p[lang=en]{margin-bottom:0;font-weight:650}
+.camp-party[open]{max-height:calc(100dvh - 24px);overflow:auto;padding:clamp(20px,5vw,34px);text-align:center}
+.camp-party .fire-caption{font-size:.88rem;font-weight:650;color:var(--muted);margin:.65rem 0 .3rem}
+.camp-party h2{font-size:clamp(1.55rem,5.2vw,2rem);line-height:1.12;margin:.3rem 0;text-wrap:balance}
+.camp-party .fire-quote{margin:1rem auto 1.3rem;max-width:30ch;line-height:1.5;font-size:1.04rem;text-wrap:balance}
+.camp-party[data-heat=glow] h2{color:#f6a860}
+.camp-party[data-heat=blaze] h2{text-shadow:0 0 .5em #e879256e}
+.growth-scene{height:8.4rem;display:grid;place-items:end center;font-size:3.25rem}
+.growth-flame{display:inline-flex;transform-origin:50% 85%}
+.growth-scene .camp-fire{filter:hue-rotate(var(--tint))}
+.growth-scene[data-violet=true] .streak-flame i{color:#c794ff}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-motion=full] .camp-party[data-phase=grow] .growth-flame{animation:ws-fire-grow 1.15s cubic-bezier(.25,.7,.25,1) both}
+ :root[data-motion=full] .camp-party[data-phase=grow] .camp-fire{transform-origin:50% 92%;animation:ws-fire-tint 1.15s both,ws-breeze var(--breeze-time,4.2s) ease-in-out infinite alternate}
+ :root[data-motion=full] .growth-scene .new-ember{animation-delay:.65s;animation-fill-mode:backwards}
+}
+@keyframes ws-fire-grow{0%,18%{transform:scale(var(--before))}78%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes ws-fire-tint{0%,18%{filter:hue-rotate(var(--old-tint))}100%{filter:hue-rotate(var(--tint))}}
+:root:not([data-motion=full]) .growth-scene i{animation:none}
+@media(prefers-reduced-motion:reduce){.growth-scene i{animation:none}}

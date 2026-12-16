@@ -1,5 +1,7 @@
 import { $ } from '../core/utils.js';
 
+import {client} from '../services/cloud.js';
+
 export let motion = 'full';
 export let soundEnabled = true;
 
@@ -45,7 +47,11 @@ export function settings(account) {
       <select id="soundSetting"><option value="on">Açık</option><option value="off">Kapalı</option></select>
       <label for="themeSetting">Tema</label>
       <select id="themeSetting"><option value="dark">Koyu</option><option value="light">Açık</option></select>
+      ${account?.guest?'':`<label for="mailSetting">Günlük hatırlatıcılar</label>
+      <div><button type="button" role="switch" aria-checked="false" aria-label="Günlük hatırlatıcılar" aria-describedby="mailHelp" id="mailSetting" disabled>Yükleniyor…</button></div>
+      <p class="muted" id="mailHelp">Günlük görevin kaldığında hatırlatma, serin için motivasyon ve yeni hazır setlerden haber al.</p><small id="mailStatus" role="status"></small>`}
     </section>`;
+  if(!account?.guest)void bindMailSetting();
   const animation = $('motionSetting'), sound = $('soundSetting'), theme = $('themeSetting');
   animation.value = motion;
   sound.value = soundEnabled ? 'on' : 'off';
@@ -59,4 +65,38 @@ export function settings(account) {
     localStorage.setItem('wordshift-sound', sound.value);
   };
   theme.onchange = () => setTheme(theme.value, account);
+}
+
+async function bindMailSetting(){
+ const button=$('mailSetting'),status=$('mailStatus');
+ let enabled=false;
+ function paint(){
+  button.setAttribute('aria-checked',String(enabled));
+  button.classList.toggle('primary',enabled);
+  button.textContent=enabled?'Açık':'Kapalı';
+ }
+ async function load(){
+  button.disabled=true;
+  try{
+   const c=await client();
+   const {data,error}=await c.rpc('ws_mail_preference');
+   if(error)throw error;
+   enabled=data===true;paint();status.textContent='';
+   button.onclick=change;
+  }catch{
+   button.textContent='Yeniden dene';button.onclick=load;
+   status.textContent='E-posta tercihin okunamadı.';
+  }finally{button.disabled=false}
+ }
+ async function change(){
+  button.disabled=true;
+  try{
+   const c=await client();
+   const {error}=await c.rpc('ws_set_mail',{wanted:!enabled});
+   if(error)throw error;
+   enabled=!enabled;paint();status.textContent='Tercihin kaydedildi.';
+  }catch{status.textContent='Tercihin kaydedilemedi. Tekrar dene.'}
+  finally{button.disabled=false}
+ }
+ await load();
 }

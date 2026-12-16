@@ -1,0 +1,21 @@
+name: WordShift çalışma e-postaları
+on:
+  schedule:
+    - cron: '17,47 17 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wordshift-study-mail
+  cancel-in-progress: false
+jobs:
+  reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Onaylı hesapların günlük iletilerini gönder
+        env:
+          WORDSHIFT_MAIL_TOKEN: ${{ secrets.WORDSHIFT_MAIL_TOKEN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          WORDSHIFT_MAIL_FROM: ${{ secrets.WORDSHIFT_MAIL_FROM }}
+        run: python3 scripts/study-mail.py

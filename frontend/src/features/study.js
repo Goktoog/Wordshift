@@ -60,7 +60,7 @@ export function study(){
   s.i++;s.flip=false;study();
  }
  if(mode==='cards'){
-  mountCard(q,x,{mode,explanation:answerExplanation(x),onGrade(ok){record(x,ok,false);answerSound(ok?true:null);if(ok)s.score++},onNext:next});return;
+  mountCard(q,x,{showGuide:s.i===0,explanation:answerExplanation(x),onGrade(ok){record(x,ok,false);answerSound(ok?true:null);if(ok)s.score++},onNext:next});return;
  }
  q.innerHTML=`<span class="badge">${escape(x.level)}</span><p class="muted">${typeNames[x.type]||'Soru'}</p><div class="spoken-line"><h2 style="white-space:pre-wrap">${escape(x.front)}</h2>${audioControl(x.front)}</div>${questionMedia(x)}<div id="answers">${answerMarkup(x,mode==='learn'&&s.i%2===0)}</div><button id="skip" class="section">Boş bırak / Geç →</button>`;
  $('skip').onclick=()=>{

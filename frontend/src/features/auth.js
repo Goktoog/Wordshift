@@ -32,6 +32,8 @@ function setMode(next) {
  mode=next; const signup=next==='signup', reset=next==='reset', forgot=next==='forgot', normal=signup||next==='login';
  document.querySelector('.auth-tabs').hidden=!normal;
  document.querySelectorAll('[data-auth]').forEach(b=>b.classList.toggle('active',b.dataset.auth===next));
+ $('signupMailField').hidden=!signup;
+ if(!signup)$('signupMail').checked=false;
  $('nameField').hidden=!signup; $('signupName').disabled=!signup; $('signupName').required=signup;
  $('emailField').hidden=reset; $('email').disabled=reset;
  $('passwordField').hidden=forgot; $('password').disabled=forgot;
@@ -64,7 +66,21 @@ async function login(account, epoch) {
  const valid=()=>epoch===authEpoch&&mode!=='reset';
  const name=account.user_metadata?.display_name||account.user_metadata?.full_name||account.user_metadata?.name||'Kullanıcı';
  const u=await loadCloud(account,()=>makeUser(name,account.email),valid);
- if(u&&valid()) { clearGuest();clearAuthUrl(); show(u); }
+ if(u&&valid()) {
+  const pending=window.sessionStorage.getItem('ws-mail-signup');
+  if(pending){
+   window.sessionStorage.removeItem('ws-mail-signup');
+   try{
+    const {time,enabled}=JSON.parse(pending);
+    if(account.app_metadata?.provider==='google'&&Date.parse(account.created_at)>=time-5000&&Date.now()-time<1800000){
+     const c=await client();
+     const {error}=await c.rpc('ws_signup_google_mail',{wanted:enabled});
+     if(error)throw error;
+    }
+   }catch{alert('E-posta tercihin kaydedilemedi. Ayarlar’dan seçebilirsin.')}
+  }
+  if(!valid())return;
+  clearGuest();clearAuthUrl(); show(u); }
 }
 function leaveWorkspace() { mountChatDock(null); if($('goalDialog')?.open)$('goalDialog').close();watchInvites(null); stopOnline();clearInterval(timer); setSession(null); setSharedSet(null); setPage('home'); }
 function showAuth() { $('sessionLoading').hidden=true; const wasGuest=user?.guest;leaveWorkspace(); resetCloud(); setUser(null); db.active=null; if(wasGuest){clearGuest();applyTheme()}else save(); $('app').hidden=true; $('auth').hidden=false; }
@@ -92,7 +108,10 @@ export function initAuth() {
  };
  $('googleAuth').onclick=async()=>{
   if(busy)return;authEpoch++;setBusy(true);message('Google hesabına yönlendiriliyorsun…');
-  try{const c=await client();const {error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:SITE_URL}});if(error)throw error}
+  try{
+   window.sessionStorage.removeItem('ws-mail-signup');
+   if(mode==='signup')window.sessionStorage.setItem('ws-mail-signup',JSON.stringify({time:Date.now(),enabled:$('signupMail').checked}));
+   const c=await client();const {error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:SITE_URL}});if(error)throw error}
   catch(e){message(authError(e),true)}finally{setBusy(false)}
  };
  $('authForm').onsubmit=async e=>{
@@ -119,7 +138,7 @@ export function initAuth() {
     showAuth();message('Şifren güncellendi. Yeni şifrenle giriş yapabilirsin.');return;
    }
    const result=action==='signup'
-    ?await c.auth.signUp({email,password,options:{emailRedirectTo:SITE_URL,data:{display_name:name}}})
+    ?await c.auth.signUp({email,password,options:{emailRedirectTo:SITE_URL,data:{display_name:name,study_mail_v1:$('signupMail').checked}}})
     :await c.auth.signInWithPassword({email,password});
    if(result.error)throw result.error;
    if(result.data.session){await login(result.data.user,epoch);message()}

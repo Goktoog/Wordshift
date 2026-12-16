@@ -11,54 +11,99 @@ const goals = {
   [
    [
     "Could I have a glass of water?",
-    "Could I have ...? ile kibarca bir şey isteyebilirsin."
+    "Could I have ...? ile kibarca bir şey isteyebilirsin.",
+    "Bir bardak su alabilir miyim?"
    ],
    [
     "I usually cook at home.",
-    "Usually, fiilden önce gelerek bir alışkanlığın ne kadar sık tekrarlandığını anlatır."
+    "Usually, fiilden önce gelerek bir alışkanlığın ne kadar sık tekrarlandığını anlatır.",
+    "Genellikle evde yemek yaparım."
    ],
    [
     "There is some milk left.",
-    "Sayılamayan milk ile some kullanılır. Left burada “kalan” anlamına gelir."
+    "Sayılamayan milk ile some kullanılır. Left burada “kalan” anlamına gelir.",
+    "Biraz süt kaldı."
    ],
    [
     "I’ve just missed the bus.",
-    "Just, kaçırma olayının çok kısa süre önce gerçekleştiğini belirtir."
+    "Just, kaçırma olayının çok kısa süre önce gerçekleştiğini belirtir.",
+    "Otobüsü az önce kaçırdım."
    ],
    [
     "I used to walk to school.",
-    "Used to geçmişte düzenli yapılan ve artık sürmeyen bir alışkanlığı anlatır."
+    "Used to geçmişte düzenli yapılan ve artık sürmeyen bir alışkanlığı anlatır.",
+    "Eskiden okula yürüyerek giderdim."
    ],
    [
     "Shall we get something to eat?",
-    "Shall we ...? birlikte yapılacak bir şey önerir."
+    "Shall we ...? birlikte yapılacak bir şey önerir.",
+    "Bir şeyler yemeye gidelim mi?"
    ],
    [
     "I’m getting used to working late.",
-    "Get used to alışma sürecini anlatır. Buradaki to sonrasında -ing kullanılır."
+    "Get used to alışma sürecini anlatır. Buradaki to sonrasında -ing kullanılır.",
+    "Geç saatlere kadar çalışmaya alışıyorum."
    ],
    [
     "I wish I had brought a jacket.",
-    "Wish + past perfect geçmişle ilgili bir pişmanlığı ifade eder."
+    "Wish + past perfect geçmişle ilgili bir pişmanlığı ifade eder.",
+    "Keşke yanıma bir ceket alsaydım."
    ],
    [
     "I’d rather you called first.",
-    "I'd rather + özne + geçmiş zaman, başka birinin yapmasını tercih ettiğin şeyi anlatır."
+    "I'd rather + özne + geçmiş zaman, başka birinin yapmasını tercih ettiğin şeyi anlatır.",
+    "Önce telefon etmeni tercih ederim."
    ]
   ]
  ],
  "social": [
   "Arkadaşlarla sohbet",
   [
-   ["How was your weekend?", "How was ...? ile geçmişteki bir deneyimin nasıl geçtiğini sorabilirsin."],
-   ["Do you want to hang out?", "Hang out, arkadaşlarla vakit geçirmek anlamına gelir."],
-   ["That sounds fun!", "Bir öneriyi beğendiğinde sounds fun diyebilirsin."],
-   ["What have you been up to?", "Bir süredir görmediğin arkadaşına son zamanlarda neler yaptığını sorarsın."],
-   ["Count me in.", "Bir plana katılacağını bu kısa ifadeyle söyleyebilirsin."],
-   ["We get along really well.", "Get along, iki kişinin birbiriyle iyi anlaşmasını anlatır."],
-   ["We picked up right where we left off.", "Pick up where you left off, ara verdiğin bir sohbete kaldığın yerden devam etmektir."],
-   ["I didn't mean to put you on the spot.", "Put someone on the spot, birini hemen yanıt vermesi gereken zor bir durumda bırakmaktır."],
-   ["It's been ages since we caught up.", "Catch up, bir süredir görüşmediğin biriyle hayatınızdaki gelişmeleri paylaşmaktır."]
+   [
+    "How was your weekend?",
+    "How was ...? ile geçmişteki bir deneyimin nasıl geçtiğini sorabilirsin.",
+    "Hafta sonun nasıl geçti?"
+   ],
+   [
+    "Do you want to hang out?",
+    "Hang out, arkadaşlarla vakit geçirmek anlamına gelir.",
+    "Birlikte takılmak ister misin?"
+   ],
+   [
+    "That sounds fun!",
+    "Bir öneriyi beğendiğinde sounds fun diyebilirsin.",
+    "Kulağa eğlenceli geliyor!"
+   ],
+   [
+    "What have you been up to?",
+    "Bir süredir görmediğin arkadaşına son zamanlarda neler yaptığını sorarsın.",
+    "Son zamanlarda neler yapıyorsun?"
+   ],
+   [
+    "Count me in.",
+    "Bir plana katılacağını bu kısa ifadeyle söyleyebilirsin.",
+    "Beni de say."
+   ],
+   [
+    "We get along really well.",
+    "Get along, iki kişinin birbiriyle iyi anlaşmasını anlatır.",
+    "Birbirimizle çok iyi anlaşıyoruz."
+   ],
+   [
+    "We picked up right where we left off.",
+    "Pick up where you left off, ara verdiğin bir sohbete kaldığın yerden devam etmektir.",
+    "Tam kaldığımız yerden devam ettik."
+   ],
+   [
+    "I didn't mean to put you on the spot.",
+    "Put someone on the spot, birini hemen yanıt vermesi gereken zor bir durumda bırakmaktır.",
+    "Seni zor durumda bırakmak istememiştim."
+   ],
+   [
+    "It's been ages since we caught up.",
+    "Catch up, bir süredir görüşmediğin biriyle hayatınızdaki gelişmeleri paylaşmaktır.",
+    "Görüşüp birbirimizden haber almayalı çok uzun zaman oldu."
+   ]
   ]
  ],
  "travel": [
@@ -66,39 +111,48 @@ const goals = {
   [
    [
     "A return ticket, please.",
-    "Return ticket gidiş dönüş, single ticket tek yön bilettir."
+    "Return ticket gidiş dönüş, single ticket tek yön bilettir.",
+    "Bir gidiş dönüş bileti, lütfen."
    ],
    [
     "Where is platform six?",
-    "Platform tren istasyonunda peron anlamına gelir."
+    "Platform tren istasyonunda peron anlamına gelir.",
+    "Altıncı peron nerede?"
    ],
    [
     "Is breakfast included?",
-    "Included, kahvaltının oda ücretine dahil olup olmadığını sormana yarar."
+    "Included, kahvaltının oda ücretine dahil olup olmadığını sormana yarar.",
+    "Kahvaltı fiyata dahil mi?"
    ],
    [
     "Could you tell me where the gate is?",
-    "Dolaylı soruda where the gate is sıralaması kullanılır."
+    "Dolaylı soruda where the gate is sıralaması kullanılır.",
+    "Biniş kapısının nerede olduğunu söyleyebilir misiniz?"
    ],
    [
     "My flight has been delayed.",
-    "Has been delayed, gecikme haberini yolcunun bakış açısından verir."
+    "Has been delayed, gecikme haberini yolcunun bakış açısından verir.",
+    "Uçuşum ertelendi."
    ],
    [
     "I’d like to check in.",
-    "Check in, otelde giriş işlemlerini yaptırmak anlamına gelir."
+    "Check in, otelde giriş işlemlerini yaptırmak anlamına gelir.",
+    "Giriş işlemlerimi yaptırmak istiyorum."
    ],
    [
     "Had I known about the delay, I would have stayed.",
-    "Had I known, If I had known ile aynı geçmiş koşulu ifade eder."
+    "Had I known, If I had known ile aynı geçmiş koşulu ifade eder.",
+    "Gecikmeyi bilseydim kalırdım."
    ],
    [
     "The fare is refundable provided that you cancel today.",
-    "Provided that, ücret iadesinin hangi koşula bağlı olduğunu gösterir."
+    "Provided that, ücret iadesinin hangi koşula bağlı olduğunu gösterir.",
+    "Bugün iptal etmeniz koşuluyla bilet ücretini geri alabilirsiniz."
    ],
    [
     "We narrowly missed our connection.",
-    "Narrowly missed, aktarmayı çok küçük bir farkla kaçırdığımızı anlatır."
+    "Narrowly missed, aktarmayı çok küçük bir farkla kaçırdığımızı anlatır.",
+    "Aktarmayı kıl payı kaçırdık."
    ]
   ]
  ],
@@ -107,39 +161,48 @@ const goals = {
   [
    [
     "I work as a developer.",
-    "Görevini work as, şirketi work for ile belirtebilirsin."
+    "Görevini work as, şirketi work for ile belirtebilirsin.",
+    "Yazılım geliştirici olarak çalışıyorum."
    ],
    [
     "I can join the meeting at ten.",
-    "Join the meeting ifadesinde join sonrasında to kullanılmaz."
+    "Join the meeting ifadesinde join sonrasında to kullanılmaz.",
+    "Toplantıya saat onda katılabilirim."
    ],
    [
     "Could you send me the file?",
-    "Could you ...? iş yazışmalarında kibar bir ricadır."
+    "Could you ...? iş yazışmalarında kibar bir ricadır.",
+    "Dosyayı bana gönderebilir misin?"
    ],
    [
     "Could we push the meeting back?",
-    "Push back toplantıyı daha geç bir zamana taşır."
+    "Push back toplantıyı daha geç bir zamana taşır.",
+    "Toplantıyı daha ileri bir saate alabilir miyiz?"
    ],
    [
     "I’m following up on my last email.",
-    "Follow up on, önceki bir konunun durumunu tekrar sormaktır."
+    "Follow up on, önceki bir konunun durumunu tekrar sormaktır.",
+    "Önceki e-postamla ilgili tekrar yazıyorum."
    ],
    [
     "We need to meet the deadline.",
-    "Meet the deadline işi belirlenen süre içinde bitirmek anlamına gelir."
+    "Meet the deadline işi belirlenen süre içinde bitirmek anlamına gelir.",
+    "İşi zamanında bitirmemiz gerekiyor."
    ],
    [
     "We aim to reduce downtime by 15%.",
-    "By 15% azalma miktarını, to 15% ulaşılan düzeyi belirtir."
+    "By 15% azalma miktarını, to 15% ulaşılan düzeyi belirtir.",
+    "Sistemin devre dışı kaldığı süreyi yüzde 15 azaltmayı hedefliyoruz."
    ],
    [
     "The rollout is subject to approval.",
-    "Subject to approval, uygulamanın başlayabilmesi için onay gerektiğini bildirir."
+    "Subject to approval, uygulamanın başlayabilmesi için onay gerektiğini bildirir.",
+    "Uygulamaya geçilmesi onaya bağlı."
    ],
    [
     "The gains outweighed the costs.",
-    "Outweigh, bir unsurun etkisinin diğerinden daha büyük olduğunu anlatır."
+    "Outweigh, bir unsurun etkisinin diğerinden daha büyük olduğunu anlatır.",
+    "Elde edilen kazanımlar maliyetlerden daha ağır bastı."
    ]
   ]
  ],
@@ -148,39 +211,48 @@ const goals = {
   [
    [
     "Although it was raining, we went out.",
-    "Although sonrasında özne ve yüklem gelir. İki fikir arasında zıtlık kurar."
+    "Although sonrasında özne ve yüklem gelir. İki fikir arasında zıtlık kurar.",
+    "Yağmur yağmasına rağmen dışarı çıktık."
    ],
    [
     "Both methods work.",
-    "Both iki unsuru kapsar ve çoğul isimle kullanılır."
+    "Both iki unsuru kapsar ve çoğul isimle kullanılır.",
+    "Her iki yöntem de işe yarıyor."
    ],
    [
     "The room was too small to use.",
-    "Too ... to yapısı, özelliğin bir eyleme engel olduğunu belirtir."
+    "Too ... to yapısı, özelliğin bir eyleme engel olduğunu belirtir.",
+    "Oda kullanılamayacak kadar küçüktü."
    ],
    [
     "Despite the delay, the team finished on time.",
-    "Despite sonrasında isim veya -ing yapısı gelir. The delay bir isim grubudur."
+    "Despite sonrasında isim veya -ing yapısı gelir. The delay bir isim grubudur.",
+    "Gecikmeye rağmen ekip işi zamanında bitirdi."
    ],
    [
     "Sales fell, whereas costs rose.",
-    "Whereas burada iki paralel eğilim arasındaki karşıtlığı kurar."
+    "Whereas burada iki paralel eğilim arasındaki karşıtlığı kurar.",
+    "Satışlar düşerken maliyetler arttı."
    ],
    [
     "Unless demand rises, prices will fall.",
-    "Unless demand rises, if demand does not rise ile aynı koşulu verir."
+    "Unless demand rises, if demand does not rise ile aynı koşulu verir.",
+    "Talep artmazsa fiyatlar düşecek."
    ],
    [
     "The claim is plausible, albeit untested.",
-    "Albeit bir sınırlama ekler. İddia akla yatkın olsa da henüz sınanmamıştır."
+    "Albeit bir sınırlama ekler. İddia akla yatkın olsa da henüz sınanmamıştır.",
+    "Henüz sınanmamış olsa da iddia akla yatkın."
    ],
    [
     "Only after the vote did the negotiations begin.",
-    "Only after başa geldiğinde ana cümlede yardımcı fiil özneden önce gelir."
+    "Only after başa geldiğinde ana cümlede yardımcı fiil özneden önce gelir.",
+    "Müzakereler ancak oylamadan sonra başladı."
    ],
    [
     "The author stops short of endorsing the proposal.",
-    "Stop short of, bir adımı atmaya yaklaşmayı ama o noktaya kadar gitmemeyi anlatır."
+    "Stop short of, bir adımı atmaya yaklaşmayı ama o noktaya kadar gitmemeyi anlatır.",
+    "Yazar öneriyi açıkça desteklemekten kaçınıyor."
    ]
   ]
  ],
@@ -189,39 +261,48 @@ const goals = {
   [
    [
     "The sample contains water.",
-    "Sample akademik metinde incelenen örnek veya numunedir."
+    "Sample akademik metinde incelenen örnek veya numunedir.",
+    "Numune su içeriyor."
    ],
    [
     "The researchers collected samples.",
-    "Collect samples, bir çalışma için numune toplamak anlamına gelir."
+    "Collect samples, bir çalışma için numune toplamak anlamına gelir.",
+    "Araştırmacılar numune topladı."
    ],
    [
     "The temperature remained stable.",
-    "Remain sonrasında gelen sıfat, durumun aynı şekilde sürdüğünü gösterir."
+    "Remain sonrasında gelen sıfat, durumun aynı şekilde sürdüğünü gösterir.",
+    "Sıcaklık sabit kaldı."
    ],
    [
     "The treatment may reduce symptoms.",
-    "May reduce, araştırmacının kesinlik yerine olasılık bildirdiğini gösterir."
+    "May reduce, araştırmacının kesinlik yerine olasılık bildirdiğini gösterir.",
+    "Tedavi belirtileri azaltabilir."
    ],
    [
     "The samples were stored at room temperature.",
-    "Edilgen yapı yöntem anlatımında işlemi öne çıkarır. İşlemi yapan kişi belirtilmeyebilir."
+    "Edilgen yapı yöntem anlatımında işlemi öne çıkarır. İşlemi yapan kişi belirtilmeyebilir.",
+    "Numuneler oda sıcaklığında saklandı."
    ],
    [
     "Compared with the control group, recovery was faster.",
-    "Control group, sonuçların karşılaştırıldığı referans grubudur."
+    "Control group, sonuçların karşılaştırıldığı referans grubudur.",
+    "Kontrol grubuna kıyasla iyileşme daha hızlı oldu."
    ],
    [
     "After adjusting for age, the association weakened.",
-    "Adjusting for age, analizde yaşın etkisinin hesaba katıldığını anlatır."
+    "Adjusting for age, analizde yaşın etkisinin hesaba katıldığını anlatır.",
+    "Yaşın etkisi hesaba katıldığında ilişki zayıfladı."
    ],
    [
     "The finding is consistent with the hypothesis.",
-    "Consistent with uyum bildirir. Bu ifade hipotezin tek başına kanıtlandığını söylemez."
+    "Consistent with uyum bildirir. Bu ifade hipotezin tek başına kanıtlandığını söylemez.",
+    "Bu bulgu hipotezle uyumlu."
    ],
    [
     "The difference may be attributable to sampling bias.",
-    "Attributable to olası açıklamayı tanıtır. May bu açıklamanın kesinliğini sınırlar."
+    "Attributable to olası açıklamayı tanıtır. May bu açıklamanın kesinliğini sınırlar.",
+    "Fark, örnekleme yanlılığından kaynaklanıyor olabilir."
    ]
   ]
  ]
@@ -268,7 +349,7 @@ export function goalCard(account,profile=false,date=new Date()) {
  }
  const goal=selected.length?selected[dayNumber(date)%selected.length]:'daily';
  const {word,tip,label}=dailyInfo(goal,account.level,date);
- return '<section class="card section goal-card"><div class="top"><h2>Günün bilgisi</h2><span class="badge">'+label+' · '+escape(account.level)+'</span></div><h3>'+escape(word?.front||'')+' <small>'+escape(word?'· '+word.back:'')+'</small></h3><p lang="en">'+escape(tip[0])+'</p><p class="muted">'+escape(tip[1])+'</p><button id="editGoal">Hedeflerimi düzenle</button></section>';
+ return '<section class="card section goal-card"><div class="top"><h2>Günün bilgisi</h2><span class="badge">'+label+' · '+escape(account.level)+'</span></div><h3>'+escape(word?.front||'')+' <small>'+escape(word?'· '+word.back:'')+'</small></h3><p lang="en">'+escape(tip[0])+'</p><p lang="tr" class="tip-translation">'+escape(tip[2])+'</p><p class="muted">'+escape(tip[1])+'</p><button id="editGoal">Hedeflerimi düzenle</button></section>';
 }
 export function bindGoal(refresh) {
  const button=$('editGoal');
@@ -281,18 +362,26 @@ export function editGoal(refresh) {
  let includeExams=[...draft].some(isExam), step='purpose';
  let target=account.targetLevel||levels[Math.min(5,levelIndex(account.level)+1)], minutes=account.dailyMinutes||10;
  const titles={purpose:'İngilizceyi ne için öğreniyorsun?',exam:'Hangi sınavlara hazırlanıyorsun?',level:'Hangi seviyeye ulaşmak istiyorsun?',time:'Günde kaç dakika ayırabilirsin?'};
+ const timeHints={
+  5:'Günde birkaç kelimeyle başlamak ve kendime küçük bir alışkanlık kazandırmak istiyorum.',
+  10:'Her gün kısa bir mola verip hem yeni kelime öğrenmek hem de dünkülere dönmek istiyorum.',
+  15:'Öğrenmeye, tekrara ve biraz pratiğe dengeli bir zaman ayırmak istiyorum.',
+  20:'İngilizceye günümde daha çok yer açmak ve öğrendiklerimi pekiştirmek istiyorum.',
+  30:'İngilizceyi günlük önceliklerimden biri yapıp daha yoğun çalışmak istiyorum.'
+ };
  const hints={purpose:'Sana uyan hedefleri seç.',exam:'Birden fazla sınav seçebilirsin.',level:'Günlük görevindeki kelimeleri bu hedefe göre seçeriz.',time:'Günlük görevin uzunluğunu bu seçim belirler.'};
  const descriptions=['Başlangıç','Temel','Orta','Orta üstü','İleri','Ustalık'];
  function renderStep(){
   const path=includeExams?['purpose','exam','level','time']:['purpose','level','time'];
   const choices=step==='purpose'?categories:step==='exam'?exams:step==='level'?levels.map((l,i)=>[l,l,descriptions[i]]):[5,10,15,20,30].map(m=>[String(m),m,'dakika']);
   const active=id=>step==='level'?target===id:step==='time'?minutes===Number(id):id==='exam'?includeExams:draft.has(id);
-  dialog.innerHTML=`<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">${titles[step]}</h2><p>${hints[step]}</p></div><button class="goal-close" aria-label="Kapat">×</button></header>
+  dialog.innerHTML=`<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">${titles[step]}</h2><p ${step==='time'?'data-time-hint aria-live="polite"':''}>${step==='time'?timeHints[minutes]:hints[step]}</p></div><button class="goal-close" aria-label="Kapat">×</button></header>
    <div class="plan-track" aria-label="Adım ${path.indexOf(step)+1} / ${path.length}">${path.map((_,i)=>'<span class="'+(i<=path.indexOf(step)?'filled':'')+'"></span>').join('')}</div>
    <div class="goal-grid plan-choices">${choices.map(([id,icon,label])=>`<button class="goal-tile" data-goal="${id}" aria-pressed="${active(id)}"><strong>${icon}</strong><span>${label}</span><i aria-hidden="true">✓</i></button>`).join('')}</div>
    <footer class="goal-footer"><button class="goal-back">${step==='purpose'?'Vazgeç':'Geri'}</button><button class="goal-save primary">${step==='time'?'Planımı kaydet':'Devam et →'}</button></footer><div class="goal-error" role="alert"></div>`;
   const advance=dialog.querySelector('.goal-save');
   function sync(){
+   if(step==='time')dialog.querySelector('[data-time-hint]').textContent=timeHints[minutes];
    advance.disabled=step==='exam'&&![...draft].some(isExam);
    dialog.querySelectorAll('[data-goal]').forEach(b=>b.setAttribute('aria-pressed',String(active(b.dataset.goal))));
   }

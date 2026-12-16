@@ -37,6 +37,20 @@ export function detail({query='',archiveSection='set'}={}){
  <section class="section"><div class="top"><h2>Tek başına veya botla oyna</h2><label>Zorluk <select id="setDifficulty">${botOptions()}</select></label></div><p class="muted">${words.length} kelime / kalıp · Zorluk yalnızca bu bölümdeki tek oyunculu ve botlu oyunlarda koşu hızını ve botu etkiler; çevrimiçi maçlarda geçerli değildir.</p><div class="grid">${gameTiles()}</div>${words.length?'':'<p class="notice">Cümle Düellosu hazır cümleleri, Kafanı Kırarım setteki yazılı soruları da kullanır. Diğer oyunlar için sete kelime veya kalıp ekle.</p>'}</section>
  ${readOnly?'':`<section class="card section"><h2>Toplulukla paylaş</h2><p>Setler varsayılan olarak özeldir. Paylaşınca set adı, kullanıcı adın ve içerikler herkes tarafından görülebilir ve kopyalanabilir.</p><p id="publishStatus" role="status">${user.guest?'Paylaşmak için hesapla giriş yap.':'Paylaşım durumu kontrol ediliyor…'}</p><div class="actions"><button id="publishSet" ${user.guest?'disabled':''}>Herkesle paylaş / Yayını güncelle</button><button id="unpublishSet" ${user.guest?'disabled':''}>Paylaşımı kaldır</button></div><p class="muted">Düzenlemeler kendiliğinden yayımlanmaz; Yayını güncelle düğmesini kullan.</p></section>`}
  <div class="section top"><h2>İçerikler</h2>${readyArchive?'<div class="actions" id="archiveTools"></div>':''}</div><input id="search" aria-label="Set içinde ara" placeholder="Kelime veya soru ara..."><div class="card" id="contentList"></div>`;
+ const content=$('studyContent'),limit=$('studyLimit');
+ let updateSummary=()=>{};
+ if(s.starterSource){
+  const controls=content.closest('.study-controls'),modes=controls.nextElementSibling;
+  const settings=document.createElement('details');
+  settings.className='starter-options';
+  const summary=document.createElement('summary');
+  summary.innerHTML='<span></span> <strong>Değiştir</strong>';
+  modes.after(settings);settings.append(summary,controls);
+  updateSummary=()=>{
+   summary.firstElementChild.textContent=content.querySelector('option[value="'+content.value+'"]').textContent+' · '+limit.querySelector('option[value="'+limit.value+'"]').textContent;
+  };
+  updateSummary();limit.onchange=updateSummary;
+ }
  $('setOnline').onclick=()=>openOnline(s,$('onlineGamePick').value,false,poolForSet(s));
  $('reviewSet').onclick=()=>begin('learn',s,'normal',true);
  let archive=null;
@@ -64,7 +78,7 @@ export function detail({query='',archiveSection='set'}={}){
   }).catch(err=>{if(active())tools.textContent=err.message});
  }
  bindActions(m=>begin(m,s,$('setDifficulty').value,false,{origin:gameModes.includes(m)?{page:s.starterSource?'starter':readOnly?'shared':'detail',arg:readOnly&&!s.starterSource?{owner:s.ownerId,id:s.id}:s.id}:null,content:$('studyContent').value,limit:Number($('studyLimit').value)}));
- $('studyContent').onchange=()=>{if($('studyContent').value==='source-exam')$('studyLimit').value='0'};
+ $('studyContent').onchange=()=>{if($('studyContent').value==='source-exam')$('studyLimit').value='0';updateSummary()};
  if(!words.length)$('view').querySelectorAll('[data-action]').forEach(b=>{if((gameModes.includes(b.dataset.action)&&!['sentences','buzzer'].includes(b.dataset.action))||b.dataset.action==='cards')b.disabled=true});
  if(readOnly){
   if($('authorSets'))$('authorSets').onclick=()=>go('explore',{owner:s.ownerId,name:s.authorName});

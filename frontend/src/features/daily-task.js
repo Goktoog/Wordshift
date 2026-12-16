@@ -194,7 +194,8 @@ export function bindDaily(refresh){
     if(!dialog.open||user!==account||!plan.awaitingFinish||plan.day!==dayNumber(new Date())){dialog.close();return}
     delete plan.awaitingFinish;
     plan.index=plan.steps.length;
-    dialog.close();finishDay(account);save();
+    dialog.close();
+    finishDay(account);save();
    }
    function showFinish(){
     dialog.innerHTML='<h2>Son tur tamamlandı</h2><button class="primary" data-next>Görevi bitir</button>';
@@ -224,15 +225,15 @@ export function bindDaily(refresh){
     const letters=step.form==='letters'&&letterWord(item);
     const answer=sentence?words[slot]:context?(follow?pair[1][0]:item.front):letters||item.back;
     const prompt=context||(sentence?words.map((w,i)=>i===slot?'____':w).join(' '):item.front);
-    const title=sentence||context?'Boşluğu tamamla':letters?'Harflerden Türkçe anlamı bul':step.form==='typed'?'Türkçe karşılığını yaz':'Türkçe anlamını seç';
+    const title=sentence||context?'Cümleyi dinle ve boşluğu tamamla':letters?'Harflerden Türkçe anlamı bul':step.form==='typed'?'Türkçe karşılığını yaz':'Türkçe anlamını seç';
     dialog.innerHTML=`<div class="top"><span class="badge">Tur ${plan.index+1} / ${plan.steps.length}</span><button data-stop>Ara ver</button></div>
-     <progress aria-label="Tamamlanan tur" max="${plan.steps.length}" value="${plan.index}"></progress><div data-round></div>`;
+     <progress aria-label="Tamamlanan tur" max="${plan.steps.length}" value="${plan.index}"></progress><div data-round class="window-scroll"></div><footer class="window-actions" data-round-footer hidden></footer>`;
     dialog.querySelector('[data-stop]').onclick=()=>dialog.close();
     const panel=dialog.querySelector('[data-round]');
     function play(){
      const lesson=sentence&&lessonFor(item);
      const shown=lesson?item.back:prompt;
-     const spoken=!lesson&&(sentence||context)?shown.split(/(\s+)/).map(w=>normalize(w.replace(/[.,!?]/g,''))===normalize(answer.replace(/[.,!?]/g,''))?'____':w).join(''):shown;
+     const spoken=sentence?item.back:context?context.replace(/_{2,}/g,()=>answer):shown;
      panel.innerHTML='<p class="muted">'+(lesson?'Dinle ve anlamını bul':title)+'</p><div class="spoken-line"><h2>'+escape(shown)+'</h2>'+audioControl(spoken)+'</div><div data-feedback role="status"></div><div data-controls></div>';
      const controls=panel.querySelector('[data-controls]');
      let scored=false;
@@ -256,8 +257,10 @@ export function bindDaily(refresh){
       result.className='round-result '+(ok?'correct':ok===null?'skipped':'incorrect');
       const label=ok?'✓ Doğru!':ok===null?'— Boş':'✕ Yanlış';
       result.innerHTML='<strong>'+label+'</strong><small>Doğru cevap</small><b>'+escape(expected??(lesson?lesson.focus+' → '+lesson.meaning:answer))+'</b>'+(lesson?'<p>'+escape(lesson.front)+'</p>':'');
-      controls.innerHTML='<button class="primary" data-next>'+ (plan.awaitingFinish?'Görevi bitir':'Sonraki tur →')+'</button>';
-      controls.firstChild.onclick=plan.awaitingFinish?confirmFinish:next;controls.firstChild.focus();
+      controls.replaceChildren();
+      const footer=dialog.querySelector('[data-round-footer]');footer.hidden=false;
+      footer.innerHTML='<button class="primary" data-next>'+ (plan.awaitingFinish?'Görevi bitir':'Sonraki tur →')+'</button>';
+      footer.firstChild.onclick=plan.awaitingFinish?confirmFinish:next;footer.firstChild.focus({preventScroll:true});
       if(!ok&&pair)result.insertAdjacentHTML('beforeend','<p>'+escape(contrastText(follow?[pair[1],pair[0],pair[2]]:pair))+'</p>');
       if(!ok&&typed&&!sentence)offerReport(controls,item,typed);
 
@@ -303,7 +306,7 @@ export function bindDaily(refresh){
    function choose(){
     plan.previewDone=true;save();
     dialog.classList.add('mission-picker');
-    dialog.innerHTML='<div class="top"><h2>Bugünkü kelimelerle çalış</h2><button data-close aria-label="Kapat">×</button></div><div class="daily-mixed"><div class="actions" role="group" aria-label="Çalışma türü"><button data-focus="mixed">Karışık</button><button data-focus="listen">Dinleme</button><button data-focus="write">Yazma</button></div><button class="primary" data-mix>Günlük kelime egzersizlerine başla</button></div><div class="mode-or">YA DA</div><div class="mission-columns"><section><h3>Çalışma modu seç</h3><div class="daily-modes" data-study></div></section><section><h3>Oyun modu seç</h3><div class="daily-modes" data-games></div></section></div>';
+    dialog.innerHTML='<div class="top"><h2>Bugünkü kelimelerle çalış</h2><button data-close aria-label="Kapat">×</button></div><div class="window-scroll"><div class="daily-mixed"><div class="actions" role="group" aria-label="Çalışma türü"><button data-focus="mixed">Karışık</button><button data-focus="listen">Dinleme</button><button data-focus="write">Yazma</button></div><button class="primary" data-mix>Günlük kelime egzersizlerine başla</button></div><div class="mode-or">YA DA</div><div class="mission-columns"><section><h3>Çalışma modu seç</h3><div class="daily-modes" data-study></div></section><section><h3>Oyun modu seç</h3><div class="daily-modes" data-games></div></section></div></div>';
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
     const preferences=dialog.querySelectorAll('[data-focus]');
     function markPreference(){
@@ -327,12 +330,13 @@ export function bindDaily(refresh){
      };
     }
    }
+   const firstCardIndex=plan.cardIndex||0;
    function preview(){
     const pos=plan.cardIndex||0;
     if(pos>=cards.length||plan.previewDone){choose();return}
     const item=cards[pos];
-    dialog.innerHTML='<p class="muted">Kelime kartları · '+(pos+1)+' / '+cards.length+'</p><div data-card></div><button data-skip>Kartları atla</button>';
-    mountCard(dialog.querySelector('[data-card]'),item,{mode:'daily',onGrade(ok){
+    dialog.innerHTML='<p class="muted">Kelime kartları · '+(pos+1)+' / '+cards.length+'</p><div data-card class="window-scroll"></div><footer class="window-actions"><button data-skip>Kartları atla</button></footer>';
+    mountCard(dialog.querySelector('[data-card]'),item,{showGuide:pos===firstCardIndex,onGrade(ok){
      answerSound(ok?true:null);
      const key=mistakeKey(item);
      trackWeek(account,item,archiveOf(item),key,undefined);

@@ -78,9 +78,9 @@ export function render(){
   ${pathCard(user)}${dailyCard(user)}${rewindCard(user)}
   <div class="grid"><div class="card stat"><span class="muted">Kütüphanendeki kelimeler</span><strong>${allWords().length}</strong></div><div class="card stat"><span class="muted">Doğruluk</span><strong>${acc}%</strong></div><div class="card stat"><span class="muted">Toplam XP</span><strong>${user.xp}</strong></div></div>${streakCard(user)}
   <div class="section"><h2>Bugün nasıl çalışalım?</h2><div class="grid">${tile('▱','Kartlar','Çevir, kaydır, tekrar et','cards')+tile('✎','Öğren','Sorularla pekiştir','learn')+tile('◎','Test','Karma sorular','test')+tile('✦','Oyunlar','Kelimelerle oyna','games')}</div></div>
-  ${user.guest?'':`<div class="section"><div class="top"><h2>Senin çalışma setlerin</h2><button class="primary" id="quick">＋ Set oluştur</button></div>${setList(user.sets.slice(-4).reverse())}</div>`}${goalCard(user)}${starterSection()}`;
+  ${goalCard(user)}${starterSection()}`;
   if($('startA1'))$('startA1').onclick=()=>openPath(render);
-  bindRewind();bindStreak(user);bindDaily(render);bindGoal(render);if($('quick'))$('quick').onclick=newSet;bindDiscovery();bindSets();bindStarters();bindActions(m=>m==='games'?go('games'):chooseSet(m));return;
+  bindRewind();bindStreak(user);bindDaily(render);bindGoal(render);bindDiscovery();bindSets();bindStarters();bindActions(m=>m==='games'?go('games'):chooseSet(m));return;
  }
  if(page==='sets'&&user.guest){v.innerHTML=starterSection();bindStarters();return}
  if(page==='sets'){

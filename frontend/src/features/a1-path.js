@@ -23,22 +23,23 @@ export function openPath(refresh){
  const a=user;if(!a||!pathCard(a)||a.a1Path?.day===dayOf())return;
  const p=a.a1Path||={completed:0,stage:0};
  const [title,vocab,line,q,answers,icon,instruction,phrase,distractor,outcome]=lessons[p.completed];
- const dlg=document.createElement('dialog');dlg.className='goal-dialog';dlg.setAttribute('aria-label',title);document.body.append(dlg);
+ const dlg=document.createElement('dialog');dlg.className='goal-dialog lesson-window';dlg.setAttribute('aria-label',title);document.body.append(dlg);
  dlg.addEventListener('close',()=>{dlg.remove();if(user===a)refresh?.()},{once:true});
  function render(){
-  dlg.innerHTML='<div class="top"><h2>'+title+'</h2><button aria-label="Kapat" data-close>×</button></div><p class="muted">Gün '+(p.completed+1)+' / 7 · Adım '+(p.stage+1)+' / 3</p><section></section>';
+  dlg.innerHTML='<div class="top"><h2>'+title+'</h2><button aria-label="Kapat" data-close>×</button></div><p class="muted">Gün '+(p.completed+1)+' / 7 · Adım '+(p.stage+1)+' / 3</p><section class="window-scroll"></section><footer class="window-actions"></footer>';
   dlg.querySelector('[data-close]').onclick=()=>dlg.close();
-  const body=dlg.querySelector('section');
+  const body=dlg.querySelector('section'),footer=dlg.querySelector('footer');
   function advance(){p.stage++;save();render()}
   if(p.stage===0){
-   body.innerHTML=vocab.split('|').map(pair=>{const [en,tr]=pair.split('=');return '<div class="row"><span class="spoken-line"><strong>'+en+'</strong>'+audioControl(en)+'</span><span>'+tr+'</span></div>'}).join('')+'<button class="primary" data-next>Dinlemeye geç</button>';
-   body.querySelector('[data-next]').onclick=advance;return;
+   body.innerHTML=vocab.split('|').map(pair=>{const [en,tr]=pair.split('=');return '<div class="row"><span class="spoken-line"><strong>'+en+'</strong>'+audioControl(en)+'</span><span>'+tr+'</span></div>'}).join('');
+   footer.innerHTML='<button class="primary" data-next>Dinlemeye geç</button>';
+   footer.querySelector('[data-next]').onclick=advance;return;
   }
   if(p.stage===1){
    const speaker=['Müşteri','Görevli','Satıcı','Mağaza görevlisi','Yol gösteren kişi','Müşteri','İstasyon görevlisi'][p.completed];
    body.innerHTML='<div class="lesson-dialogue"><strong>'+speaker+':</strong><div class="spoken-line"><span lang="en">'+line+'</span>'+audioControl(line)+'</div></div><h3>'+q+'</h3><div class="actions"></div><p role="status"></p>';
-   const options=answers.split('|');
-   for(const value of shuffle(options)){const b=document.createElement('button');b.textContent=value;body.querySelector('.actions').append(b);b.onclick=()=>{
+   const options=answers.split('|');footer.append(body.querySelector('.actions'));
+   for(const value of shuffle(options)){const b=document.createElement('button');b.textContent=value;footer.querySelector('.actions').append(b);b.onclick=()=>{
     answerSound(value===options[0]);
     if(value===options[0])advance();else{b.disabled=true;body.querySelector('p[role=status]').textContent='Bir daha dinle ve tekrar dene.'}
    }}return;
@@ -46,6 +47,7 @@ export function openPath(refresh){
   const words=phrase.replace(/[.,?]/g,'').split(' '),chosen=[];
   const picture=p.completed===0?'<span role="img" aria-label="Bir bardak su" style="display:inline-block;width:52px;height:62px;border:3px solid #87bed8;border-radius:4px 4px 13px 13px;background:linear-gradient(176deg,transparent 29%,#72d2f0 30%,#349cc9 90%);box-shadow:inset 5px 0 0 #ffffff45"></span>':'<span style="font-size:3rem" aria-hidden="true">'+icon+'</span>';
   body.innerHTML=picture+'<h3>'+instruction+'</h3><div class="spoken-line"><div class="actions" data-line role="group" aria-label="Kurduğun cümle"></div><span data-line-audio></span></div><div class="actions" data-words></div><div class="actions"><button data-clear>Temizle</button><button class="primary" data-check>Kontrol et</button></div><p role="status"></p>';
+  footer.append(body.querySelector('[data-clear]').parentElement);
   function sync(){
    const line=body.querySelector('[data-line]');
    line.replaceChildren();
@@ -62,18 +64,18 @@ export function openPath(refresh){
    }
    const draft=chosen.map(b=>b.textContent).join(' ');
    body.querySelector('[data-line-audio]').innerHTML=audioControl(draft);
-   body.querySelector('[data-clear]').disabled=!chosen.length;
-   body.querySelector('[data-check]').disabled=!chosen.length;
+   footer.querySelector('[data-clear]').disabled=!chosen.length;
+   footer.querySelector('[data-check]').disabled=!chosen.length;
    body.querySelector('p[role=status]').textContent='';
   }
   for(const w of shuffle([...words,distractor])){const b=document.createElement('button');b.textContent=w;body.querySelector('[data-words]').append(b);b.onclick=()=>{tileSound();chosen.push(b);b.disabled=true;sync()}}
-  body.querySelector('[data-clear]').onclick=()=>{tileSound();for(const source of chosen)source.disabled=false;chosen.length=0;sync();body.querySelector('[data-words] button').focus()};
-  body.querySelector('[data-check]').onclick=()=>{
+  footer.querySelector('[data-clear]').onclick=()=>{tileSound();for(const source of chosen)source.disabled=false;chosen.length=0;sync();body.querySelector('[data-words] button').focus()};
+  footer.querySelector('[data-check]').onclick=()=>{
    if(chosen.map(b=>b.textContent).join(' ').toLowerCase()!==words.join(' ').toLowerCase()){
     answerSound(false);body.querySelector('p[role=status]').textContent='Bu sırayı tekrar dene. Örnek: '+phrase;return;
    }
    answerSound(true);p.completed++;p.stage=0;p.day=dayOf();save();
-   dlg.innerHTML='<h2>'+escape(outcome)+'</h2><div class="spoken-line"><p>'+phrase+'</p>'+audioControl(phrase)+'</div><button class="primary" data-finish>Tamam</button>';dlg.querySelector('[data-finish]').onclick=()=>dlg.close();
+   dlg.innerHTML='<h2>'+escape(outcome)+'</h2><div class="spoken-line"><p>'+phrase+'</p>'+audioControl(phrase)+'</div><footer class="window-actions"><button class="primary" data-finish>Tamam</button></footer>';dlg.querySelector('[data-finish]').onclick=()=>dlg.close();
   };sync();
  }
  render();dlg.showModal();
