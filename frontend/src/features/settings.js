@@ -48,9 +48,13 @@ export function settings(account) {
       <label for="themeSetting">Tema</label>
       <select id="themeSetting"><option value="dark">Koyu</option><option value="light">Açık</option></select>
       ${account?.guest?'':mailChoices.map(({key,title,help})=>`
-       <label for="mail-${key}">${title}</label>
-       <div><button type="button" id="mail-${key}" role="switch" aria-checked="false" aria-label="${title}" aria-describedby="help-${key}" disabled>Yükleniyor…</button></div>
-       <p class="muted" id="help-${key}">${help}</p>`).join('')+'<small id="mailStatus" role="status"></small>'}
+       <div class="mail-preference">
+        <label for="mail-${key}">${title}</label>
+        <button type="button" class="mail-switch" id="mail-${key}" role="switch" aria-checked="false" aria-label="${title}" aria-describedby="help-${key}" disabled>
+         <span class="mail-track" aria-hidden="true"><span class="mail-thumb"></span></span>
+        </button>
+        <p class="muted" id="help-${key}">${help}</p>
+       </div>`).join('')+'<small id="mailStatus" role="status"></small><button type="button" id="retryMail" hidden>Yeniden dene</button>'}
     </section>`;
   if(!account?.guest)void bindMailSetting();
   const animation = $('motionSetting'), sound = $('soundSetting'), theme = $('themeSetting');
@@ -74,13 +78,13 @@ const mailChoices=[
 ];
 
 async function bindMailSetting(){
- const status=$('mailStatus');
+ const status=$('mailStatus'),retry=$('retryMail');
  const buttons=mailChoices.map(({key})=>({key,button:$('mail-'+key)}));
  function paint(button,on){
   button.setAttribute('aria-checked',String(on));
-  button.classList.toggle('primary',on);button.textContent=on?'Açık':'Kapalı';
  }
  async function load(){
+  retry.hidden=true;status.textContent='E-posta tercihleri yükleniyor…';
   for(const {button} of buttons)button.disabled=true;
   try{
    const c=await client();
@@ -88,7 +92,7 @@ async function bindMailSetting(){
    if(error||!data)throw error;
    status.textContent='';
    for(const {key,button} of buttons){
-    paint(button,data[key]===true);
+    paint(button,data[key]===true);button.disabled=false;
     button.onclick=async()=>{
      const wanted=button.getAttribute('aria-checked')!=='true';
      button.disabled=true;
@@ -102,8 +106,9 @@ async function bindMailSetting(){
    }
   }catch{
    status.textContent='E-posta tercihlerin okunamadı.';
-   for(const {button} of buttons){button.textContent='Yeniden dene';button.onclick=load}
-  }finally{for(const {button} of buttons)button.disabled=false}
+   retry.hidden=false;
+  }
  }
+ retry.onclick=load;
  await load();
 }
