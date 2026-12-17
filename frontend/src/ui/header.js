@@ -2,20 +2,38 @@ import { $, escape } from '../core/utils.js';
 import { user, page } from '../core/state.js';
 function bindAccountMenu(){
  const toggle=$('accountToggle'),links=$('accountLinks'),box=toggle.parentElement;
- const open=value=>{links.hidden=!value;toggle.setAttribute('aria-expanded',String(value))};
- open(false);
  if(toggle.onclick)return;
- let hovered=false;
- toggle.onclick=()=>{open(hovered||links.hidden);hovered=false};
- box.onpointerenter=e=>{
-  if(e.pointerType==='mouse'&&links.hidden){hovered=true;open(true)}
+ let openedByHover=false;
+ function open(fromHover=false){
+  openedByHover=fromHover;
+  links.hidden=false;
+  toggle.setAttribute('aria-expanded','true');
+ }
+ function close(){
+  openedByHover=false;
+  links.hidden=true;
+  toggle.setAttribute('aria-expanded','false');
+ }
+ toggle.onclick=()=>{
+  if(links.hidden||openedByHover)open();
+  else close();
  };
- box.onpointerleave=()=>{hovered=false;if(!box.contains(document.activeElement)||document.activeElement===toggle)open(false)};
- box.onfocusout=e=>{if(!box.contains(e.relatedTarget)){hovered=false;open(false)}};
- links.onclick=()=>{hovered=false;open(false)};
+ box.onpointerenter=e=>{
+  if(e.pointerType==='mouse'&&links.hidden&&window.matchMedia('(any-hover: hover)').matches)open(true);
+ };
+ box.onpointerleave=e=>{
+  if(e.pointerType==='mouse'&&openedByHover&&!links.contains(document.activeElement))close();
+ };
+ // Touch releases can emit pointerleave and focusout before the native click.
+ // Dismiss on a confirmed outside interaction or after a menu action.
+ document.addEventListener('pointerdown',e=>{if(!links.hidden&&!box.contains(e.target))close()});
+ document.addEventListener('focusin',e=>{if(!links.hidden&&!box.contains(e.target))close()});
+ links.onclick=e=>{if(e.target.closest('button'))close()};
  $('accountLogout').onclick=()=>$('logout').click();
- document.addEventListener('pointerdown',e=>{if(!links.hidden&&!box.contains(e.target)){hovered=false;open(false)}});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!links.hidden){hovered=false;open(false);toggle.focus()}});
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!links.hidden){close();toggle.focus()}
+ });
+ window.addEventListener('popstate',close);
 }
 export function header(){
  bindAccountMenu();

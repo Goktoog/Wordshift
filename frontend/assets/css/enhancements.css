@@ -868,7 +868,8 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
 .ws-account{position:relative;min-width:0}
 #accountLinks:not([hidden]){display:grid}
 #accountLinks{position:absolute;z-index:30;top:100%;right:0;width:min(12rem,calc(100vw - 2rem));padding:.35rem;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:var(--shadow)}
-#accountLinks button{text-align:start;border:0;background:transparent;min-height:44px}
+#app>main>header:has(#accountLinks:not([hidden])){position:relative;z-index:31}
+#accountLinks button{display:flex;width:100%;align-items:center;text-align:start;border:0;background:transparent;min-height:44px;padding:.65rem .85rem;touch-action:manipulation}
 #accountLinks button:is(:hover,:focus-visible){background:var(--soft)}
 #accountLogout{color:var(--bad)}
 #miniName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:14ch}
