@@ -1,3 +1,4 @@
+import {mailPanel,bindMailPanel} from './mail-preferences.js';
 import {openPlacement} from './placement.js';
 import {openPath} from './a1-path.js';
 import { $, escape, levels } from '../core/utils.js';
@@ -375,14 +376,22 @@ export function editGoal(refresh) {
   const path=includeExams?['purpose','exam','level','time']:['purpose','level','time'];
   const choices=step==='purpose'?categories:step==='exam'?exams:step==='level'?levels.map((l,i)=>[l,l,descriptions[i]]):[5,10,15,20,30].map(m=>[String(m),m,'dakika']);
   const active=id=>step==='level'?target===id:step==='time'?minutes===Number(id):id==='exam'?includeExams:draft.has(id);
+  const reviewMail=step==='time'&&!account.guest&&!hasGoalPreferences(account);
   dialog.innerHTML=`<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">${titles[step]}</h2><p ${step==='time'?'data-time-hint aria-live="polite"':''}>${step==='time'?timeHints[minutes]:hints[step]}</p></div><button class="goal-close" aria-label="Kapat">×</button></header>
    <div class="plan-track" aria-label="Adım ${path.indexOf(step)+1} / ${path.length}">${path.map((_,i)=>'<span class="'+(i<=path.indexOf(step)?'filled':'')+'"></span>').join('')}</div>
-   <div class="goal-grid plan-choices">${choices.map(([id,icon,label])=>`<button class="goal-tile" data-goal="${id}" aria-pressed="${active(id)}"><strong>${icon}</strong><span>${label}</span><i aria-hidden="true">✓</i></button>`).join('')}</div>
+   ${reviewMail?'<div class="plan-choices setup-scroll">':''}<div class="goal-grid ${reviewMail?'time-grid':'plan-choices'}">${choices.map(([id,icon,label])=>`<button class="goal-tile" data-goal="${id}" aria-pressed="${active(id)}"><strong>${icon}</strong><span>${label}</span><i aria-hidden="true">✓</i></button>`).join('')}</div>
+   ${reviewMail?`<section class="setup-mail"><h3>E-posta hatırlatıcıların</h3><p class="muted">Kayıt sırasında seçtiklerini buradan değiştirebilirsin.</p>${mailPanel('setup')}</section></div>`:''}
    <footer class="goal-footer"><button class="goal-back">${step==='purpose'?'Vazgeç':'Geri'}</button><button class="goal-save primary">${step==='time'?'Planımı kaydet':'Devam et →'}</button></footer><div class="goal-error" role="alert"></div>`;
   const advance=dialog.querySelector('.goal-save');
+  let writingMail=false;
+  if(reviewMail)void bindMailPanel(dialog.querySelector('[data-mail-panel]'),count=>{
+   writingMail=count>0;
+   advance.disabled=writingMail;
+   dialog.querySelector('.goal-back').disabled=writingMail;
+  });
   function sync(){
    if(step==='time')dialog.querySelector('[data-time-hint]').textContent=timeHints[minutes];
-   advance.disabled=step==='exam'&&![...draft].some(isExam);
+   advance.disabled=writingMail||(step==='exam'&&![...draft].some(isExam));
    dialog.querySelectorAll('[data-goal]').forEach(b=>b.setAttribute('aria-pressed',String(active(b.dataset.goal))));
   }
   dialog.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{

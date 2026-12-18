@@ -933,12 +933,12 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
 :root:not([data-motion=full]) .growth-scene i{animation:none}
 @media(prefers-reduced-motion:reduce){.growth-scene i{animation:none}}
 
-.settings-panel .mail-preference{
+[data-mail-panel] .mail-preference{
  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:1rem;
  margin-top:1rem;padding-top:.75rem;border-top:1px solid var(--line);
 }
 .mail-preference label{margin:0;cursor:pointer}
-.settings-panel .mail-preference p{grid-column:1/-1;margin:.15rem 0 0}
+[data-mail-panel] .mail-preference p{grid-column:1/-1;margin:.15rem 0 0}
 .mail-preference .mail-switch{
  display:grid;place-items:center;width:54px;height:44px;padding:0;
  border:0;background:transparent;touch-action:manipulation;
@@ -961,3 +961,9 @@ button.wave-button{display:inline-grid;place-items:center;flex:none;width:2.5rem
  :root:not([data-motion=off]) .mail-track{transition:background-color .16s}
  :root:not([data-motion=off]) .mail-thumb{transition:transform .16s ease-out}
 }
+
+#goalDialog .setup-scroll{display:block;overscroll-behavior:contain}
+#goalDialog .setup-scroll .goal-tile{aspect-ratio:auto;min-height:66px}
+#goalDialog .setup-mail{margin:1rem 0 .25rem;padding:.9rem;border:1px solid var(--line);border-radius:14px}
+#goalDialog .setup-mail h3,#goalDialog .setup-mail>p{margin:0 0 .25rem}
+#goalDialog .setup-mail [data-status]{display:block}

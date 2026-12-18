@@ -55,12 +55,47 @@ function clearAuthUrl() {
  if(/(?:access_token|refresh_token|error|type)=/.test(url.hash)) url.hash='';
  history.replaceState(history.state,'',url.pathname+url.search+url.hash);
 }
+// Preserve the intended destination across the OAuth redirect in the same tab.
+const mailDestinations = ['daily','streak','comeback'];
+const mailParam = new URLSearchParams(location.search).get('mail');
+let mailDestination = mailDestinations.includes(mailParam) ? mailParam : null;
+try {
+ if(mailDestination) sessionStorage.setItem('ws-mail-route',JSON.stringify({to:mailDestination,at:Date.now()}));
+ else {
+  const saved=JSON.parse(sessionStorage.getItem('ws-mail-route'));
+  if(saved && Date.now()-saved.at<1800000 && mailDestinations.includes(saved.to)) mailDestination=saved.to;
+ }
+} catch {}
+function consumeMailDestination(){
+ const target=mailDestination;
+ mailDestination=null;
+ try{sessionStorage.removeItem('ws-mail-route')}catch{}
+ if(target){
+  const url=new URL(location.href);
+  url.searchParams.delete('mail');
+  history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+ }
+ return target;
+}
 function show(u, initialPage='home') {
  setUser(u);
  const migrated=initializeMastery(u);
  if(!u.guest){db.users=db.users.filter(x=>x.id!==u.id);db.users.push(u);db.active=u.id;save()}else if(migrated)save();
- $('sessionLoading').hidden=true; $('auth').hidden=true; $('app').hidden=false; mountChatDock(u); concealPasswords(true); go(initialPage);watchInvites(u,()=>go('online'));
- if(!hasGoalPreferences(u) && initialPage==='home')editGoal(()=>go('home',null,false));
+ $('sessionLoading').hidden=true; $('auth').hidden=true; $('app').hidden=false; mountChatDock(u); concealPasswords(true);
+ const target=u.guest?null:consumeMailDestination();
+ const preferences=target==='streak'||target==='comeback';
+ go(preferences?'settings':initialPage);watchInvites(u,()=>go('online'));
+ if(preferences){
+  $('mail-'+target)?.closest('.mail-preference')?.scrollIntoView({block:'center'});
+  return;
+ }
+ const openDaily=()=>{
+  const button=$('startDaily');
+  if(button && !button.hasAttribute('data-extra'))button.click();
+  else button?.scrollIntoView({block:'center'});
+ };
+ if(!hasGoalPreferences(u) && initialPage==='home')editGoal(()=>{go('home',null,false);if(target==='daily')openDaily()});
+ else if(target==='daily')openDaily();
 }
 async function login(account, epoch) {
  const valid=()=>epoch===authEpoch&&mode!=='reset';
@@ -80,7 +115,7 @@ async function login(account, epoch) {
    }catch{alert('E-posta tercihin kaydedilemedi. Ayarlar’dan seçebilirsin.')}
   }
   if(!valid())return;
-  clearGuest();clearAuthUrl(); show(u); }
+  clearGuest();clearAuthUrl(); show(u);document.dispatchEvent(new Event('ws-account-visible')); }
 }
 function leaveWorkspace() { mountChatDock(null); if($('goalDialog')?.open)$('goalDialog').close();watchInvites(null); stopOnline();clearInterval(timer); setSession(null); setSharedSet(null); setPage('home'); }
 function showAuth() { $('sessionLoading').hidden=true; const wasGuest=user?.guest;leaveWorkspace(); resetCloud(); setUser(null); db.active=null; if(wasGuest){clearGuest();applyTheme()}else save(); $('app').hidden=true; $('auth').hidden=false; }
@@ -168,7 +203,7 @@ export function initAuth() {
   }catch(e){alert(e.message)}
  };
  const restored=loadGuest();
- if(restored&&!recovery&&!callbackError&&!url.hash.includes('access_token=')&&!url.searchParams.has('code'))show(restored);
+ if(restored&&!mailDestination&&!recovery&&!callbackError&&!url.hash.includes('access_token=')&&!url.searchParams.has('code'))show(restored);
  const checkGuest=()=>{
   if(user?.guest&&loadGuest()?.id!==user.id){
     leaveWorkspace();resetCloud();setUser(null);applyTheme();$('app').hidden=true;$('auth').hidden=false;setMode('login');
@@ -188,6 +223,9 @@ export function initAuth() {
    if(!error)visitRecorded=key;
   }catch{}finally{visitPending=false}
  }
+ document.addEventListener('pointerdown',recordVisibleVisit,{passive:true});
+ document.addEventListener('keydown',recordVisibleVisit);
+ document.addEventListener('ws-account-visible',recordVisibleVisit);
  document.addEventListener('visibilitychange',recordVisibleVisit);
  window.addEventListener('focus',recordVisibleVisit);
  window.addEventListener('pageshow',checkGuest);window.addEventListener('focus',checkGuest);
