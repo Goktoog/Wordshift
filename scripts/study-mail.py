@@ -1,7 +1,11 @@
 import json
 import os
 import time
-from urllib.error import HTTPError
+import argparse
+import smtplib
+import ssl
+from email.message import EmailMessage
+from email.utils import formataddr
 from urllib.request import Request, urlopen
 
 SITE = 'https://goktoog.github.io/Wordshift/'
@@ -61,23 +65,33 @@ def message(row):
     study = SITE + '?mail=daily'
     settings = SITE + '?mail=' + kind
     off = SITE + 'mail-tercihi.html?tur=' + kind + '#' + row['ticket']
+    off_all = SITE + 'mail-tercihi.html#' + row['ticket']
     footer = f'Bu e-postaları durdurmak için Ayarlar’da “{label}” seçeneğini kapatabilirsin.'
     lines = [greeting, note]
     if quote:
         lines.append(f'“{quote}”')
-    lines += ['Bugünkü çalışmana git: ' + study, footer, 'Ayarları aç: ' + settings, 'Giriş yapmadan bu hatırlatıcıyı kapat: ' + off]
+    lines += ['Bugünkü çalışmana git: ' + study, footer, 'Ayarları aç: ' + settings, 'Giriş yapmadan bu hatırlatıcıyı kapat: ' + off, 'Tüm hatırlatma e-postalarını kapat: ' + off_all]
     html = (
         '<div lang="tr" style="max-width:510px;padding:24px;font:16px/1.6 Arial,sans-serif;color:#24271e">'
         '<b>wordshift.</b><h2>' + escape(greeting) + '</h2><p>' + escape(note) + '</p>'
         + ('<p><i>“' + escape(quote) + '”</i></p>' if quote else '')
         + f'<p><a style="background:#d7fb76;color:#182007;padding:10px 16px;border-radius:8px" href="{study}">Bugünkü çalışmana git →</a></p>'
-        + f'<hr><small>{footer} <a href="{settings}">Ayarları aç</a> · <a href="{off}">Giriş yapmadan kapat</a></small></div>'
+        + f'<hr><small>{footer} <a href="{settings}">Ayarları aç</a> · <a href="{off}">Bu hatırlatıcıyı kapat</a> · <a href="{off_all}">Tüm hatırlatma e-postalarını kapat</a></small></div>'
     )
-    return {'from': os.environ['WORDSHIFT_MAIL_FROM'], 'to': [row['recipient']],
-            'subject': 'WordShift · ' + subject, 'text': '\n\n'.join(lines), 'html': html}
+    return 'WordShift · ' + subject, '\n\n'.join(lines), html
 
 
-def send_category(category):
+def envelope(sender, recipient, subject, text, html):
+    mail = EmailMessage()
+    mail['From'] = formataddr(('WordShift', sender))
+    mail['To'] = recipient
+    mail['Subject'] = subject
+    mail.set_content(text)
+    mail.add_alternative(html, subtype='html')
+    return mail
+
+
+def send_category(smtp, sender, category):
     cursor = None
     failed = 0
     accepted = 0
@@ -87,32 +101,51 @@ def send_category(category):
             break
         row = rows[0]
         cursor = row['uid']
+        mail = envelope(sender, row['recipient'], *message(row))
+        delivery = dict(account=cursor, day_sent=row['mail_day'], category=category)
+        if not rpc('ws_claim_gmail', **delivery):
+            continue
         try:
-            post('https://api.resend.com/emails', message(row), {
-                'Authorization': 'Bearer ' + os.environ['RESEND_API_KEY'],
-                'Idempotency-Key': 'ws-study-' + category + '-' + cursor + '-' + row['mail_day']
-            })
-        except HTTPError as error:
-            if error.code in (401, 403, 429) or error.code >= 500:
-                raise
-            print('Gönderim reddedildi, HTTP', error.code)
+            smtp.send_message(mail)
+        except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError) as exc:
+            # A definite rejection is safe to retry on the next scheduled run.
+            rpc('ws_release_gmail', **delivery)
+            if isinstance(exc, smtplib.SMTPSenderRefused):
+                raise SystemExit('Gmail gönderen adresini reddetti.')
             failed += 1
         else:
-            rpc('ws_mail_sent_v3', account=cursor, day_sent=row['mail_day'], category=category)
+            rpc('ws_mail_sent_v3', **delivery)
             accepted += 1
         time.sleep(1)
-    print(f"{category}: {accepted} gönderim kabul edildi, {failed} reddedildi.")
+    print(f'{category}: {accepted} ileti Gmail tarafından kabul edildi, {failed} reddedildi.')
     return failed
 
 
 def main():
-    required = ('WORDSHIFT_MAIL_TOKEN', 'RESEND_API_KEY', 'WORDSHIFT_MAIL_FROM')
-    missing = [name for name in required if not os.environ.get(name)]
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--test', action='store_true')
+    mode.add_argument('--scheduled', action='store_true')
+    args = parser.parse_args()
+    required = ['WORDSHIFT_GMAIL_ADDRESS', 'WORDSHIFT_GMAIL_APP_PASSWORD']
+    if args.scheduled:
+        required.append('WORDSHIFT_MAIL_TOKEN')
+    missing = [name for name in required if not os.environ.get(name, '').strip()]
     if missing:
         raise SystemExit('Eksik GitHub Actions secret: ' + ', '.join(missing))
-    failed = sum(send_category(kind) for kind in ('streak', 'comeback'))
-    if failed:
-        raise SystemExit(f'{failed} ileti kabul edilmedi.')
+    sender = os.environ['WORDSHIFT_GMAIL_ADDRESS'].strip()
+    password = os.environ['WORDSHIFT_GMAIL_APP_PASSWORD'].replace(' ', '').strip()
+    with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=30, context=ssl.create_default_context()) as smtp:
+        try:
+            smtp.login(sender, password)
+        except smtplib.SMTPAuthenticationError:
+            raise SystemExit('Gmail oturumu açılamadı. Proje adresini ve o hesaba ait uygulama şifresini kontrol et.')
+        if args.test:
+            note = 'WordShift’in Gmail bağlantısı çalışıyor. Bu test yalnızca projenin kendi e-posta adresine gönderildi.'
+            smtp.send_message(envelope(sender, sender, 'WordShift · Gmail bağlantı testi', note, '<p>' + note + '</p>'))
+            print('Gmail test iletisini kabul etti. Proje hesabının gelen kutusunu kontrol et.')
+        elif sum(send_category(smtp, sender, category) for category in ('streak', 'comeback')):
+            raise SystemExit('Gmail bazı iletileri reddetti.')
 
 
 if __name__ == '__main__':

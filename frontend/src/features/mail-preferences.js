@@ -1,8 +1,8 @@
 import {client} from '../services/cloud.js';
 
 const mailChoices=[
- {key:'streak',title:'Günlük seri hatırlatıcısı',help:'Bugünkü hedefine henüz ulaşmadıysan akşam hatırlatma alırsın. Siteye uğramış olman bunu değiştirmez.'},
- {key:'comeback',title:'Genel hatırlatıcılar',help:'Son ziyaretinden 4, 7, 12, 21 ve 30 gün sonra, ardından her 30 günde bir geri dönüş e-postası alırsın.'}
+ {key:'streak',title:'Günlük seri hatırlatıcısı',help:'Bugünkü görevini henüz tamamlamadıysan akşam sana bir hatırlatma e-postası gönderelim.'},
+ {key:'comeback',title:'Genel hatırlatıcılar',help:'Birkaç gündür WordShift’e uğramadıysan kaldığın yerden devam etmen için sana kısa bir e-posta gönderelim.'}
 ];
 
 export function mailPanel(context){

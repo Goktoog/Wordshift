@@ -3,19 +3,29 @@ on:
   schedule:
     - cron: '17,47 17 * * *'
   workflow_dispatch:
+
 permissions:
   contents: read
 concurrency:
   group: wordshift-study-mail
   cancel-in-progress: false
+
 jobs:
   reminders:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Onaylı hesapların günlük iletilerini gönder
+      - name: Gmail gönderimi
         env:
           WORDSHIFT_MAIL_TOKEN: ${{ secrets.WORDSHIFT_MAIL_TOKEN }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          WORDSHIFT_MAIL_FROM: ${{ secrets.WORDSHIFT_MAIL_FROM }}
-        run: python3 scripts/study-mail.py
+          WORDSHIFT_GMAIL_ADDRESS: ${{ secrets.WORDSHIFT_GMAIL_ADDRESS }}
+          WORDSHIFT_GMAIL_APP_PASSWORD: ${{ secrets.WORDSHIFT_GMAIL_APP_PASSWORD }}
+          WORDSHIFT_MAIL_LIVE: ${{ vars.WORDSHIFT_MAIL_LIVE }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            python3 scripts/study-mail.py --test
+          elif [ "$WORDSHIFT_MAIL_LIVE" = true ]; then
+            python3 scripts/study-mail.py --scheduled
+          else
+            echo 'Canlı gönderim kapalı. Test için Run workflow kullan.'
+          fi
