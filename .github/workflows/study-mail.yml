@@ -1,7 +1,7 @@
 name: WordShift çalışma e-postaları
 on:
   schedule:
-    - cron: '17,47 17 * * *'
+    - cron: '0,15,30,45,59 * * * *'
   workflow_dispatch:
 
 permissions:

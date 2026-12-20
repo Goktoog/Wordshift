@@ -7,7 +7,7 @@ import time
 import argparse
 import smtplib
 import ssl
-from contextlib import closing
+from contextlib import closing, ExitStack
 from email.message import EmailMessage
 from email.utils import formataddr, make_msgid
 from urllib.request import Request, urlopen
@@ -144,32 +144,33 @@ def envelope(sender, recipient, subject, text, html):
     return mail
 
 
-def send_category(smtp, sender, category):
+def send_category(session, sender, category):
     cursor = None
     failed = 0
     accepted = 0
     while True:
-        rows = rpc('ws_mail_next_v4', category=category, after_id=cursor)
+        rows = rpc('ws_mail_next_v5', category=category, after_id=cursor)
         if not rows:
             break
-        row = rows[0]
-        cursor = row['uid']
-        mail = envelope(sender, row['recipient'], *message(row))
-        delivery = dict(account=cursor, day_sent=row['mail_day'], category=category)
-        if not rpc('ws_claim_gmail', **delivery):
-            continue
-        try:
-            smtp.send_message(mail)
-        except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError) as exc:
-            # A definite rejection is safe to retry on the next scheduled run.
-            rpc('ws_release_gmail', **delivery)
-            if isinstance(exc, smtplib.SMTPSenderRefused):
-                raise SystemExit('Gmail gönderen adresini reddetti.')
-            failed += 1
-        else:
-            rpc('ws_mail_sent_v3', **delivery)
-            accepted += 1
-        time.sleep(1)
+        for row in rows:
+            cursor = row['uid']
+            mail = envelope(sender, row['recipient'], *message(row))
+            delivery = dict(account=cursor, day_sent=row['mail_day'], category=category)
+            smtp = session()
+            if not rpc('ws_claim_gmail', **delivery):
+                continue
+            try:
+                smtp.send_message(mail)
+            except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError) as exc:
+                # A definite rejection is safe to retry on the next scheduled run.
+                rpc('ws_release_gmail', **delivery)
+                if isinstance(exc, smtplib.SMTPSenderRefused):
+                    raise SystemExit('Gmail gönderen adresini reddetti.')
+                failed += 1
+            else:
+                rpc('ws_mail_sent_v3', **delivery)
+                accepted += 1
+            time.sleep(1)
     print(f'{category}: {accepted} ileti Gmail tarafından kabul edildi, {failed} reddedildi.')
     return failed
 
@@ -217,12 +218,21 @@ def main():
         raise SystemExit('Eksik GitHub Actions secret: ' + ', '.join(missing))
     sender = os.environ['WORDSHIFT_GMAIL_ADDRESS'].strip()
     password = os.environ['WORDSHIFT_GMAIL_APP_PASSWORD'].replace(' ', '').strip()
-    with closing(connect_gmail(sender, password)) as smtp:
-        if args.test:
+    if args.test:
+        with closing(connect_gmail(sender, password)) as smtp:
             note = 'WordShift’in Gmail bağlantısı çalışıyor. Bu test yalnızca projenin kendi e-posta adresine gönderildi.'
             smtp.send_message(envelope(sender, sender, 'WordShift · Gmail bağlantı testi', note, '<p>' + note + '</p>'))
             print('Gmail test iletisini kabul etti. Proje hesabının gelen kutusunu kontrol et.')
-        elif sum(send_category(smtp, sender, category) for category in ('streak', 'comeback')):
+        return
+    # Empty polling runs only check the database. Open Gmail on the first candidate.
+    with ExitStack() as stack:
+        smtp = None
+        def session():
+            nonlocal smtp
+            if smtp is None:
+                smtp = stack.enter_context(closing(connect_gmail(sender, password)))
+            return smtp
+        if sum(send_category(session, sender, category) for category in ('streak', 'comeback')):
             raise SystemExit('Gmail bazı iletileri reddetti.')
 
 

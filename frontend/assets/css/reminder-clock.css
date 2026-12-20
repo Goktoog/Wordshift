@@ -1,0 +1,25 @@
+[data-clock] .clock-controls{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin:.5rem 0}
+[data-clock] .reminder-face{--edge:#cfeb70;--led:#e9ffc2;--clock-cols:minmax(0,1fr) minmax(0,1fr) .30fr minmax(0,1fr) minmax(0,1fr);width:min(100%,304px);min-width:0}
+.reminder-face .clock-keys,.reminder-face .clock-glass{display:grid;grid-template-columns:var(--clock-cols);align-items:center;justify-items:center}
+.reminder-face .clock-keys{padding:0 24px}
+.reminder-face button.clock-arrow{display:grid;place-items:center;width:100%;min-height:44px;background:transparent;border:0;color:inherit;border-radius:7px;padding:0;cursor:pointer}
+.reminder-face .clock-arrow::before{content:"";width:10px;height:10px;transform:translateY(3px) rotate(45deg);border-top:2px solid currentColor;border-left:2px solid currentColor}
+.reminder-face .clock-arrow[data-step="-1"]::before{transform:translateY(-3px) rotate(225deg)}
+.reminder-face .clock-arrow:hover,.reminder-face .clock-arrow:focus-visible{background:rgba(139,153,104,.16)}
+.reminder-face .clock-case{position:relative;isolation:isolate;margin:7px 0 9px;padding:7px;background:var(--edge);border:1px solid #acbf63;border-radius:7px;box-shadow:0 3px 0 #74813e}
+.reminder-face .clock-case::before,.reminder-face .clock-case::after{content:"";position:absolute;background:#40463c;border-radius:2px;z-index:-1}
+.reminder-face .clock-case::before{left:18%;right:18%;top:-7px;height:6px;box-shadow:inset 0 2px #62695b}
+.reminder-face .clock-case::after{bottom:-10px;left:9%;right:9%;height:8px;background:linear-gradient(90deg,#454b40 0 13%,transparent 13% 87%,#454b40 87%)}
+.reminder-face .clock-glass{padding:12px 15px;border-radius:2px;background:#191d18;box-shadow:inset 0 2px 5px #080b09;color:var(--led)}
+.reminder-face .clock-glass svg{display:block;width:min(100%,49px);height:auto;max-height:83px;fill:#1f251e}
+.reminder-face .clock-glass polygon.lit{fill:currentColor}
+.reminder-face .clock-colon{display:grid;gap:14px}
+.reminder-face .clock-colon i{width:7px;height:7px;background:currentColor}
+[data-clock] .clock-confirm{min-height:44px;min-width:85px;padding:.5rem 1rem;background:#cef078;color:#17200a;font-weight:700;border:0;border-radius:9px;cursor:pointer}
+[data-clock-note]{display:block}
+.reminder-face.is-ringing .clock-glass{color:#ff7975;animation:alarm-led .52s ease-in-out 2}
+.reminder-face.is-ringing .clock-case{animation:alarm-shake .19s ease-in-out 5}
+@keyframes alarm-led{0%,100%{color:#ff7975}50%{color:#a34946}}
+@keyframes alarm-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px) rotate(-.65deg)}75%{transform:translateX(2px) rotate(.65deg)}}
+@media(prefers-reduced-motion:reduce){.reminder-face.is-ringing .clock-case,.reminder-face.is-ringing .clock-glass{animation:none}}
+:is([data-motion="off"],[data-motion="reduced"]) .reminder-face.is-ringing :is(.clock-case,.clock-glass){animation:none}
