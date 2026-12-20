@@ -1,5 +1,4 @@
 import random
-from pathlib import Path
 from html import escape
 import json
 import os
@@ -9,7 +8,7 @@ import smtplib
 import ssl
 from contextlib import closing, ExitStack
 from email.message import EmailMessage
-from email.utils import formataddr, make_msgid
+from email.utils import formataddr, formatdate, make_msgid
 from urllib.request import Request, urlopen
 
 SITE = 'https://goktoog.github.io/Wordshift/'
@@ -107,22 +106,21 @@ def message(row):
     quote = f'“{random.choice(quotes)}”'
     color = random.choice(GREETING_COLORS)
     study = SITE + '?mail=daily'
-    prefs = SITE + 'mail-tercihi.html?tur=' + kind + '#' + row['ticket']
+    prefs = SITE + '?mail=' + kind
     footer = 'Hangi hatırlatmaları alacağını seçmek veya abonelikten çıkmak için e-posta tercihlerini düzenleyebilirsin.'
     lines = [greeting, note, quote, signoff, 'Bugünkü çalışmana git: ' + study, footer, 'E-posta tercihlerini düzenle: ' + prefs]
     html = (
         '<div lang="tr" style="max-width:510px;padding:24px;background:#fff;font:16px/1.6 Arial,sans-serif;color:#24271e">'
-        '<img src="cid:wordshift-logo" width="160" height="38" alt="WordShift" style="display:block;border-radius:6px">'
+        '<span style="display:inline-block;background:#151516;color:#fff;padding:5px 12px;border-radius:6px;'
+        'font:bold 24px/1.2 Arial,Helvetica,sans-serif"><span aria-hidden="true">◈</span> '
+        'wordshift<span style="color:#cbf76b">.</span></span>' 
         f'<h2 style="color:{color};font-weight:700">{escape(greeting)}</h2><p>{escape(note)}</p>'
         f'<p><i>{escape(quote)}</i></p>'
         + (f'<p>{signoff}</p>' if signoff else '')
         + f'<p><a style="display:inline-block;background:#d7fb76;color:#182007;padding:10px 16px;border-radius:8px" href="{study}">Bugünkü çalışmana git →</a></p>'
-        + f'<hr><small>{footer}<br><a style="color:#384922" href="{escape(prefs)}"><img src="cid:wordshift-gear" alt="" height="15" width="15" style="vertical-align:middle"> E-posta tercihlerini düzenle</a></small></div>'
+        + f'<hr><small>{footer}<br><a style="color:#384922" href="{escape(prefs)}"><span aria-hidden="true">&#9881;&#xfe0e;</span> E-posta tercihlerini düzenle</a></small></div>'
     )
     return 'WordShift · ' + subject, '\n\n'.join(filter(None, lines)), html
-
-
-MAIL_IMAGES = {'wordshift-logo': 'wordshift.png', 'wordshift-gear': 'settings.png'}
 
 
 def envelope(sender, recipient, subject, text, html):
@@ -130,17 +128,10 @@ def envelope(sender, recipient, subject, text, html):
     mail['From'] = formataddr(('WordShift', sender))
     mail['To'] = recipient
     mail['Subject'] = subject
+    mail['Date'] = formatdate(localtime=False, usegmt=True)
+    mail['Message-ID'] = make_msgid(domain=sender.rsplit('@', 1)[-1])
     mail.set_content(text)
-    images = {}
-    for marker, filename in MAIL_IMAGES.items():
-        if 'cid:' + marker in html:
-            cid = make_msgid()
-            html = html.replace('cid:' + marker, 'cid:' + cid[1:-1])
-            images[cid] = Path(__file__).with_name('mail-assets') / filename
     mail.add_alternative(html, subtype='html')
-    part = mail.get_payload()[-1]
-    for cid, path in images.items():
-        part.add_related(path.read_bytes(), maintype='image', subtype='png', cid=cid, disposition='inline')
     return mail
 
 

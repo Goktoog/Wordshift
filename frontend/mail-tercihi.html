@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>E-posta tercihleri · WordShift</title>
+<script>
+const oldMailKind = new URLSearchParams(location.search).get('tur');
+if (oldMailKind === 'streak' || oldMailKind === 'comeback') {
+  document.documentElement.hidden = true;
+  location.replace('./?mail=' + oldMailKind);
+}
+</script>
 <link rel="stylesheet" href="./assets/css/style.css">
 <style>main{max-width:34rem;margin:8vh auto;padding:1.5rem}main button{display:block;margin:.75rem 0;min-height:44px}button[hidden]{display:none}</style></head>
 <body><main>
