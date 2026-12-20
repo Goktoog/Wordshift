@@ -4,6 +4,7 @@ import time
 import argparse
 import smtplib
 import ssl
+from contextlib import closing
 from email.message import EmailMessage
 from email.utils import formataddr
 from urllib.request import Request, urlopen
@@ -121,6 +122,35 @@ def send_category(smtp, sender, category):
     return failed
 
 
+def connect_gmail(sender, password):
+    context = ssl.create_default_context()
+    for port in (465, 587):
+        smtp = None
+        authenticated = False
+        step = 'bağlantı'
+        try:
+            if port == 465:
+                smtp = smtplib.SMTP_SSL('smtp.gmail.com', port, timeout=30, context=context)
+            else:
+                smtp = smtplib.SMTP('smtp.gmail.com', port, timeout=30)
+                step = 'STARTTLS'
+                smtp.starttls(context=context)
+            step = 'oturum açma'
+            smtp.login(sender, password)
+            authenticated = True
+            return smtp
+        except smtplib.SMTPAuthenticationError as exc:
+            raise SystemExit(f'Gmail oturum açma isteğini reddetti (SMTP {exc.smtp_code}). '
+                             'Proje Gmail adresini ve o hesap için oluşturulan uygulama şifresini kontrol et.') from None
+        except (smtplib.SMTPServerDisconnected, ConnectionError, TimeoutError) as exc:
+            print(f'Gmail {port} / {step}: {type(exc).__name__}.', flush=True)
+        finally:
+            # Before returning a live session keep its socket; close failed attempts.
+            if smtp is not None and not authenticated:
+                smtp.close()
+    raise SystemExit('Her iki bağlantıda da Gmail oturumu tamamlanamadı. Bu denemede e-posta gönderilmedi.')
+
+
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -135,11 +165,7 @@ def main():
         raise SystemExit('Eksik GitHub Actions secret: ' + ', '.join(missing))
     sender = os.environ['WORDSHIFT_GMAIL_ADDRESS'].strip()
     password = os.environ['WORDSHIFT_GMAIL_APP_PASSWORD'].replace(' ', '').strip()
-    with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=30, context=ssl.create_default_context()) as smtp:
-        try:
-            smtp.login(sender, password)
-        except smtplib.SMTPAuthenticationError:
-            raise SystemExit('Gmail oturumu açılamadı. Proje adresini ve o hesaba ait uygulama şifresini kontrol et.')
+    with closing(connect_gmail(sender, password)) as smtp:
         if args.test:
             note = 'WordShift’in Gmail bağlantısı çalışıyor. Bu test yalnızca projenin kendi e-posta adresine gönderildi.'
             smtp.send_message(envelope(sender, sender, 'WordShift · Gmail bağlantı testi', note, '<p>' + note + '</p>'))
