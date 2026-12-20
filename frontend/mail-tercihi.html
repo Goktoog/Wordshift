@@ -1,27 +1,51 @@
-<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>Çalışma e-postaları · WordShift</title>
-<link rel="stylesheet" href="./assets/css/style.css"><main style="max-width:34rem;margin:12vh auto;padding:1.5rem">
-<h1>Çalışma e-postaları</h1><p id="description">Günlük seri hatırlatmalarını ve çalışmaya dönüş davetlerini bu adres için kapatabilirsin. Yalnızca birini değiştirmek istersen WordShift’te Ayarlar’ı aç.</p>
-<button class="primary" id="stop">İkisini de kapat</button><p role="status" id="result"></p><a href="./">WordShift’e dön</a></main>
-<script>
-const requested=new URLSearchParams(location.search).get('tur');
-const category=['streak','comeback'].includes(requested)?requested:null;
-const ticket=location.hash.slice(1),button=document.getElementById('stop'),result=document.getElementById('result');
-if(category){
- const label=category==='streak'?'Günlük seri hatırlatıcısı':'Genel hatırlatıcılar';
- document.querySelector('h1').textContent=label;
- document.getElementById('description').textContent='Bu adrese gelen bu tür e-postaları aşağıdaki düğmeyle kapatabilirsin.';
- button.textContent='Bu hatırlatıcıyı kapat';
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>E-posta tercihleri · WordShift</title>
+<link rel="stylesheet" href="./assets/css/style.css">
+<style>main{max-width:34rem;margin:8vh auto;padding:1.5rem}main button{display:block;margin:.75rem 0;min-height:44px}button[hidden]{display:none}</style></head>
+<body><main>
+<h1>E-posta tercihleri</h1><p>Bu adrese hangi hatırlatıcıların geleceğini seçebilirsin.</p>
+<button type="button" id="one" hidden disabled></button>
+<button type="button" id="all" disabled>Tüm hatırlatma e-postalarını kapat</button>
+<p role="status" id="result"></p>
+<a id="settings" href="./?mail=streak">⚙ WordShift ayarlarını aç</a>
+</main><script>
+const requested = new URLSearchParams(location.search).get('tur');
+const category = ['streak', 'comeback'].includes(requested) ? requested : null;
+const ticket = location.hash.slice(1);
+const one = document.querySelector('#one'), all = document.querySelector('#all');
+const result = document.querySelector('#result');
+if (category) {
+  one.hidden = false;
+  one.textContent = category === 'streak' ? 'Günlük seri hatırlatıcısını kapat' : 'Genel hatırlatıcıları kapat';
+  document.querySelector('#settings').href = './?mail=' + category;
 }
-if(!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ticket)){
- button.disabled=true;result.textContent='E-postandaki bağlantıyı aç veya Ayarlar’dan tercihini değiştir.';
+if (/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ticket)) {
+  all.disabled = false;
+  one.disabled = !category;
+} else {
+  result.textContent = 'E-postandaki bağlantıyı açabilir veya WordShift ayarlarından tercihlerini düzenleyebilirsin.';
 }
-button.onclick=async()=>{
- button.disabled=true;
- try{
-  const response=await fetch('https://ageaooejmhwxpaajelbw.supabase.co/rest/v1/rpc/'+(category?'ws_stop_one_mail':'ws_stop_mail'),{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_l3IkwW8JfvXBkfFQO37b9A_JQxnXyZ6'},body:JSON.stringify(category?{ticket,category}:{ticket})});
-  if(!response.ok)throw Error();
-  result.textContent='Kapatma isteğin işlendi. Güncel tercihini Ayarlar’dan görebilirsin.';
- }catch{button.disabled=false;result.textContent='Kaydedilemedi. Tekrar dene.'}
-};
-</script></html>
+async function stop(single) {
+  const wasDisabled = one.disabled;
+  one.disabled = all.disabled = true;
+  result.textContent = 'Kaydediliyor…';
+  try {
+    const method = single ? 'ws_stop_one_mail' : 'ws_stop_mail';
+    const response = await fetch('https://ageaooejmhwxpaajelbw.supabase.co/rest/v1/rpc/' + method, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json', apikey:'sb_publishable_l3IkwW8JfvXBkfFQO37b9A_JQxnXyZ6'},
+      body: JSON.stringify(single ? {ticket, category} : {ticket})
+    });
+    if (!response.ok) throw new Error();
+    all.disabled = !single;
+    result.textContent = 'Kapatma isteğin işlendi. Tercihlerini WordShift ayarlarından görebilirsin.';
+  } catch {
+    one.disabled = wasDisabled;
+    all.disabled = false;
+    result.textContent = 'Tercihin kaydedilemedi. Tekrar deneyebilirsin.';
+  }
+}
+one.onclick = () => stop(true);
+all.onclick = () => stop(false);
+</script></body></html>

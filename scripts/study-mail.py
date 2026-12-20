@@ -1,3 +1,6 @@
+import random
+from pathlib import Path
+from html import escape
 import json
 import os
 import time
@@ -6,7 +9,7 @@ import smtplib
 import ssl
 from contextlib import closing
 from email.message import EmailMessage
-from email.utils import formataddr
+from email.utils import formataddr, make_msgid
 from urllib.request import Request, urlopen
 
 SITE = 'https://goktoog.github.io/Wordshift/'
@@ -27,59 +30,99 @@ def rpc(name, **params):
     return post(RPC + name, {**params, 'worker': os.environ['WORDSHIFT_MAIL_TOKEN']}, {'apikey': PUBLIC_KEY})
 
 
-QUOTES = (
-    'Bugün hatırladığın bir kelime, yarın kuracağın bir cümlenin parçası.',
-    'Birkaç dakika da bir başlangıçtır.',
-    'Dün zor gelen kelime, bugün tanıdık gelebilir.',
+GREETING_COLORS = ('#836000', '#ad2933', '#245daf', '#7039a1', '#a52b73', '#243766', '#287043')
+ACTIVITIES = (
+    'Birkaç kart çevirerek başlayalım mı?',
+    'Birlikte bir cümledeki boşluğu dolduralım mı?',
+    'Kısa bir dinleme turuna ne dersin?',
+    'Meteor Avı’nda birkaç kelime yakalamaya ne dersin?',
+    'Kelime bloklarıyla küçük bir tur oynayalım mı?',
+    'Bir kelimeyi dinleyip anlamını yazmayı deneyelim mi?',
 )
+DAILY_QUOTES = (
+    'Bugün hatırladığın bir kelime, yarın kuracağın bir cümlenin parçası.',
+    'Dün zor gelen kelime, bugün tanıdık gelebilir.',
+    'Bir şarkıda tanıdığın o kelimeyi de bir gün ilk kez duymuştun.',
+    'Kendi hızında attığın adım da seni ileri taşır.',
+)
+# Each milestone has its own voice and a small pool of sign-off quotes.
 RETURN_NOTES = {
-    4: ('Kaldığın yer seni bekliyor', 'Dört gün geçmiş. Bugün tek bir kelime kartını çevirerek başlayabilirsin. Öğrendiklerin hâlâ seninle.'),
-    7: ('Bir hafta olmuş, yeniden başlayalım mı?', 'Bir haftadır görüşmedik. Sevdiğin bir oyunla ısın, sonra günlük hedefine dön. Belki bugün global sıralamada bir basamak daha çıkarsın.'),
-    12: ('Yeniden merhaba', 'On iki gündür görüşmedik. Arayı kapatmak için on iki günlük ödevin yok. Bugünkü kısa çalışmanla başla; seri ateşini yeniden yakmak için güzel bir gün.'),
-    21: ('Üç hafta sonra ilk kelimen hangisi olsun?', 'En son görüşmemizin üzerinden üç hafta geçti. Sevdiğin bir setten bir kart çevir. İlk kelimeyi hatırlamak bazen yeniden başlamak için yeter.'),
-    30: ('Otuz gün sonra yeniden merhaba', 'Otuz gündür görüşmedik. Kelimelerin seni bekliyor. Bugün birkaç dakikan varsa kısa bir turla bıraktığın yerden devam edebilirsin.'),
+    4: ('Bugün nereden başlayalım?', 'Son görüşmemizden bu yana 4 gün geçmiş.',
+        ('Damlaya damlaya göl olur.', 'Birkaç dakika da bir başlangıçtır.')),
+    7: ('Bu haftanın ilk kelimesini seçelim mi?', '7 gündür görüşmedik. Sevdiğin setten bir kelime düşün. Bakalım anlamı mı önce aklına gelecek, sesi mi?',
+        ('Tanıdık bir kelime, yeni bir cümlenin kapısını açar.', 'Bugün merak ettiğin kelimeyi yarın birine sen anlatabilirsin.')),
+    12: ('Bugünden devam edelim mi?', 'Son ziyaretinden bu yana 12 gün olmuş. Kaçırdığın günleri telafi etmen gerekmiyor. Bugünden başlamak yeter.',
+         ('Yeniden başlarken yanında daha önce öğrendiklerini de getirirsin.', 'Küçük bir adım için doğru zamanı beklemene gerek yok.')),
+    21: ('Aklında hangi kelime kalmış?', '21 gün olmuş. En son çalıştığın setten bir kelime seç. Belki kelimenin kendisini unuttun ama onu gördüğün cümle hâlâ aklındadır.',
+         ('Bir zamanlar zorlandığın şeyi bugün hatırlamak, ne kadar yol aldığını gösterir.', 'Bazen bir cümle, unuttuğunu sandığın kelimeyi sana geri getirir.')),
+    30: ('WordShift’ten küçük bir selam', 'Son görüşmemizden bu yana yaklaşık bir ay olmuş. Nasılsın? Umarım her şey yolundadır. İngilizceye tekrar vakit ayırmak istediğinde seni burada bekliyor olacağız.',
+         ('Kendine küçük bir hedef seç. Biraz zorlanmak, yeni bir şey öğrendiğinin işareti olabilir.', 'Ara vermiş olsan da öğrendiklerin seninle gelir.')),
 }
+LONG_NOTES = (
+    ('Nasılsın, görüşmeyeli?', 'Uzun zamandır görüşmüyoruz. Umarım iyisindir ve kendine biraz zaman ayırabiliyorsundur. İngilizce çalışmak içinden gelirse burada birlikte çevireceğimiz kartlar, oynayacağımız oyunlar var.'),
+    ('Sana bir selam bırakalım dedik', 'Epeydir görüşmedik. Hayat bu aralar nasıl gidiyor? Umarım seni sevindiren şeylere vakit buluyorsundur.'),
+    ('Kaldığın yerden bir merhaba', 'Uzun zaman oldu. Umarım günlerin güzel geçiyordur. Belki bu arada bir filmde ya da şarkıda tanıdık bir İngilizce kelimeye rastlamışsındır.'),
+    ('Bugün aklımıza geldin', 'Görüşmeyeli epey oldu. Umarım keyfin yerindedir. Bugün kendine ayıracak birkaç dakikan varsa, eskiden severek çalıştığın bir seti yeniden açmak güzel gelebilir.'),
+)
+LONG_QUOTES = (
+    'Bir gün çevirdiğin o kart, yarın anlatacağın bir hikâyenin ilk kelimesi olabilir.',
+    'Bugün söylemeye cesaret ettiğin tek bir cümle, bir gün kuracağın sohbetin başlangıcıdır.',
+    'En güzel ilerleme bazen bir şarkının sözünü ilk kez yardım almadan anlamaktır.',
+    'Yeniden başladığın yer sana tanıdık geliyorsa, bu daha önce yürüdüğün yol sayesindedir.',
+    'Küçük bir merakın peşinden git. Öğreneceğin bir kelime seni hiç beklemediğin bir sohbete götürebilir.',
+    'Kelimeler biriktikçe anlatabildiğin dünya da büyür.',
+    'Bir zamanlar tek tek çevirdiğin kelimeler, bir gün kendiliğinden dilinden dökülür.',
+    'Her dönüşünde kendine yeni bir fırsat verirsin.',
+    'Bazen ilerlediğini, birinin esprisine çevirisini düşünmeden güldüğünde anlarsın.',
+    'Bugün yüksek sesle okuduğun bir cümle, yarın kendi sesine biraz daha güvenmeni sağlar.',
+    'Bir dili öğrenmenin en güzel yanı, bir başkasının hikâyesini kendi sesinden duyabilmektir.',
+    'Senin için anlamı olan bir kelime seç. Hatırlamak için güzel bir nedenin olsun.',
+)
 
 
 def message(row):
-    from html import escape
-    from datetime import date
-    name = row['first_name']
-    greeting = f'Selam {name},' if name else 'Selam,'
+    greeting = f"Selam {row['first_name']}," if row['first_name'] else 'Selam,'
     kind = row['kind']
+    signoff = ''
     if kind == 'streak':
-        subject = 'Bugünkü çalışmana birkaç dakika ayıralım mı?'
-        note = f"Bugünkü {row['minutes']} dakikalık hedefine henüz ulaşmamışsın. Birkaç tanıdık kelimeyle başlayalım mı?"
-        quote = QUOTES[date.fromisoformat(row['mail_day']).toordinal() % len(QUOTES)]
-        label = 'Günlük seri hatırlatıcısı'
-    else:
+        subject = 'Bugünkü hedefine birlikte ulaşalım mı?'
+        note = (f"Bugünkü {row['minutes']} dakikalık çalışma hedefini henüz tamamlamadığını gördük. "
+                'Sen dursan da su akmaya devam eder. Her gün var gücünle kürek çekmen gerekmiyor. '
+                'Akıntıya kapılmadan yönünü korumak için bazen birkaç kürek yeter.')
+        quotes = DAILY_QUOTES
+    elif kind == 'comeback':
         days = row['absent_days']
         if days in RETURN_NOTES:
-            subject, note = RETURN_NOTES[days]
-        elif days > 30 and days % 30 == 0:
-            subject = 'WordShift’ten küçük bir merhaba'
-            note = f'En son ziyaretinden bu yana {days} gün geçti. Hazır olduğunda bir kelime seç, sesini dinle ve kendine kısa bir çalışma molası ver. Kaldığın yer burada.'
+            subject, note, quotes = RETURN_NOTES[days]
+        elif days >= 60 and days % 30 == 0:
+            index = days // 30 - 2
+            subject, note = LONG_NOTES[index % len(LONG_NOTES)]
+            quotes = LONG_QUOTES[index % len(LONG_NOTES)::len(LONG_NOTES)]
+            signoff = 'İyi dileklerimizle, WordShift ekibi'
         else:
             raise ValueError('Beklenmeyen hatırlatma günü')
-        quote = ''
-        label = 'Genel hatırlatıcılar'
+    else:
+        raise ValueError('Beklenmeyen hatırlatma türü')
+    note += ' ' + random.choice(ACTIVITIES)
+    quote = f'“{random.choice(quotes)}”'
+    color = random.choice(GREETING_COLORS)
     study = SITE + '?mail=daily'
-    settings = SITE + '?mail=' + kind
-    off = SITE + 'mail-tercihi.html?tur=' + kind + '#' + row['ticket']
-    off_all = SITE + 'mail-tercihi.html#' + row['ticket']
-    footer = f'Bu e-postaları durdurmak için Ayarlar’da “{label}” seçeneğini kapatabilirsin.'
-    lines = [greeting, note]
-    if quote:
-        lines.append(f'“{quote}”')
-    lines += ['Bugünkü çalışmana git: ' + study, footer, 'Ayarları aç: ' + settings, 'Giriş yapmadan bu hatırlatıcıyı kapat: ' + off, 'Tüm hatırlatma e-postalarını kapat: ' + off_all]
+    prefs = SITE + 'mail-tercihi.html?tur=' + kind + '#' + row['ticket']
+    footer = 'Hangi hatırlatmaları alacağını seçmek veya abonelikten çıkmak için e-posta tercihlerini düzenleyebilirsin.'
+    lines = [greeting, note, quote, signoff, 'Bugünkü çalışmana git: ' + study, footer, 'E-posta tercihlerini düzenle: ' + prefs]
     html = (
-        '<div lang="tr" style="max-width:510px;padding:24px;font:16px/1.6 Arial,sans-serif;color:#24271e">'
-        '<b>wordshift.</b><h2>' + escape(greeting) + '</h2><p>' + escape(note) + '</p>'
-        + ('<p><i>“' + escape(quote) + '”</i></p>' if quote else '')
-        + f'<p><a style="background:#d7fb76;color:#182007;padding:10px 16px;border-radius:8px" href="{study}">Bugünkü çalışmana git →</a></p>'
-        + f'<hr><small>{footer} <a href="{settings}">Ayarları aç</a> · <a href="{off}">Bu hatırlatıcıyı kapat</a> · <a href="{off_all}">Tüm hatırlatma e-postalarını kapat</a></small></div>'
+        '<div lang="tr" style="max-width:510px;padding:24px;background:#fff;font:16px/1.6 Arial,sans-serif;color:#24271e">'
+        '<img src="cid:wordshift-logo" width="160" height="38" alt="WordShift" style="display:block;border-radius:6px">'
+        f'<h2 style="color:{color};font-weight:700">{escape(greeting)}</h2><p>{escape(note)}</p>'
+        f'<p><i>{escape(quote)}</i></p>'
+        + (f'<p>{signoff}</p>' if signoff else '')
+        + f'<p><a style="display:inline-block;background:#d7fb76;color:#182007;padding:10px 16px;border-radius:8px" href="{study}">Bugünkü çalışmana git →</a></p>'
+        + f'<hr><small>{footer}<br><a style="color:#384922" href="{escape(prefs)}"><img src="cid:wordshift-gear" alt="" height="15" width="15" style="vertical-align:middle"> E-posta tercihlerini düzenle</a></small></div>'
     )
-    return 'WordShift · ' + subject, '\n\n'.join(lines), html
+    return 'WordShift · ' + subject, '\n\n'.join(filter(None, lines)), html
+
+
+MAIL_IMAGES = {'wordshift-logo': 'wordshift.png', 'wordshift-gear': 'settings.png'}
 
 
 def envelope(sender, recipient, subject, text, html):
@@ -88,7 +131,16 @@ def envelope(sender, recipient, subject, text, html):
     mail['To'] = recipient
     mail['Subject'] = subject
     mail.set_content(text)
+    images = {}
+    for marker, filename in MAIL_IMAGES.items():
+        if 'cid:' + marker in html:
+            cid = make_msgid()
+            html = html.replace('cid:' + marker, 'cid:' + cid[1:-1])
+            images[cid] = Path(__file__).with_name('mail-assets') / filename
     mail.add_alternative(html, subtype='html')
+    part = mail.get_payload()[-1]
+    for cid, path in images.items():
+        part.add_related(path.read_bytes(), maintype='image', subtype='png', cid=cid, disposition='inline')
     return mail
 
 
