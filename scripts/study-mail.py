@@ -1,4 +1,5 @@
 import random
+from uuid import UUID
 from html import escape
 import json
 import os
@@ -107,8 +108,13 @@ def message(row):
     color = random.choice(GREETING_COLORS)
     study = SITE + '?mail=daily'
     prefs = SITE + '?mail=' + kind
-    footer = 'Hangi hatırlatmaları alacağını seçmek veya abonelikten çıkmak için e-posta tercihlerini düzenleyebilirsin.'
-    lines = [greeting, note, quote, signoff, 'Bugünkü çalışmana git: ' + study, footer, 'E-posta tercihlerini düzenle: ' + prefs]
+    ticket = str(UUID(str(row['ticket'])))
+    stop = SITE + 'mail-tercihi.html?tur=' + kind + '#' + ticket
+    reason = 'Günlük seri hatırlatıcısı' if kind == 'streak' else 'Genel hatırlatıcılar'
+    footer = f'Bu iletiyi WordShift’te “{reason}” seçeneği açık olduğu için aldın.'
+    lines = [greeting, note, quote, signoff, 'Bugünkü çalışmana git: ' + study, footer,
+             'E-posta tercihlerini düzenle: ' + prefs, 'Abonelikten çık (giriş gerekmez): ' + stop,
+             'İletişim: wordshift.iletisim@gmail.com']
     html = (
         '<div lang="tr" style="max-width:510px;padding:24px;background:#fff;font:16px/1.6 Arial,sans-serif;color:#24271e">'
         '<span style="display:inline-block;background:#151516;color:#fff;padding:5px 12px;border-radius:6px;'
@@ -118,7 +124,9 @@ def message(row):
         f'<p><i>{escape(quote)}</i></p>'
         + (f'<p>{signoff}</p>' if signoff else '')
         + f'<p><a style="display:inline-block;background:#d7fb76;color:#182007;padding:10px 16px;border-radius:8px" href="{study}">Bugünkü çalışmana git →</a></p>'
-        + f'<hr><small>{footer}<br><a style="color:#384922" href="{escape(prefs)}"><span aria-hidden="true">&#9881;&#xfe0e;</span> E-posta tercihlerini düzenle</a></small></div>'
+        + f'<hr><small>{footer}<br><a style="color:#384922" href="{escape(prefs)}"><span aria-hidden="true">&#9881;&#xfe0e;</span> E-posta tercihlerini düzenle</a>'
+        + f' · <a style="color:#384922" href="{escape(stop)}">Abonelikten çık</a><br>'
+        + 'WordShift · <a style="color:#384922" href="mailto:wordshift.iletisim@gmail.com">wordshift.iletisim@gmail.com</a></small></div>'
     )
     return 'WordShift · ' + subject, '\n\n'.join(filter(None, lines)), html
 

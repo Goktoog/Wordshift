@@ -1,0 +1,53 @@
+.ws-sitefoot {
+  padding: 28px clamp(16px, 4vw, 46px) 78px;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  background: var(--bg);
+}
+.ws-sitefoot__inner {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(125px, .9fr) repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  max-width: 1170px;
+  margin: auto;
+}
+.ws-sitefoot__brand { font-size:1.25rem; font-weight:850; letter-spacing:-.05em; }
+.ws-sitefoot__brand span { color:var(--accent); }
+.ws-sitefoot small { display:block; color:var(--muted); font-size:.8rem; margin-top:5px; }
+.ws-sitefoot nav { display:flex; align-items:flex-start; flex-direction:column; gap:0; }
+.ws-sitefoot nav b { display:block; font-size:.85rem; margin:3px 0 9px; }
+.ws-sitefoot nav a { display:inline-flex; align-items:center; min-height:32px; color:var(--text); text-decoration:none; font-size:.88rem; line-height:1.45; overflow-wrap:anywhere; }
+.ws-sitefoot nav a:hover, .ws-sitefoot nav a:focus-visible { text-decoration:underline; text-underline-offset:.22em; }
+.ws-sitefoot a:focus-visible, .ws-auth-privacy a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+#auth > .ws-sitefoot { grid-column:1/-1; }
+.ws-auth-privacy { margin:.65rem 0; font-size:.87rem; line-height:1.48; color:var(--text); }
+.ws-auth-privacy a, .ws-report a, .ws-privacy-settings a, [data-mail-panel] a, #modalBody .notice a {
+  color:var(--text); text-underline-offset:.2em; text-decoration:underline; overflow-wrap:anywhere;
+}
+#signupMailField:not([hidden]) { display:grid; gap:.55rem; border-top:1px solid var(--line); margin:.6rem 0; padding-top:.9rem; }
+#signupMailField label { display:flex; align-items:flex-start; gap:.7rem; font-size:.93rem; font-weight:500; margin:0; }
+#signupMailField input { width:19px; height:19px; accent-color:var(--accent); flex:none; margin:.15rem 0; }
+#signupMailField p { margin:0; }
+.ws-report { width:min(94vw, 475px); max-height:90dvh; overflow:auto; padding:clamp(18px,4vw,28px); }
+.ws-report form { display:grid; gap:10px; min-width:0; }
+.ws-report p, .ws-report h2, .ws-report label { margin:0; overflow-wrap:anywhere; }
+.ws-report select, .ws-report textarea { width:100%; min-width:0; }
+.ws-report [role=status],.ws-queue article { overflow-wrap:anywhere; }
+.ws-queue article { border-top:1px solid var(--line); margin-top:16px; padding-top:16px; }
+.ws-queue .actions, .ws-privacy-settings .actions { margin-top:12px; display:flex; flex-wrap:wrap; gap:12px; }
+.ws-queue select, .ws-queue input { width:100%; max-width:35rem; }
+.ws-queue small { display:block; margin-bottom:10px; }
+.ws-queue input { margin-top:12px; }
+@media(max-width:1070px){
+ .ws-sitefoot__inner { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .ws-sitefoot__inner > div { grid-column:1/-1; }
+ .ws-sitefoot small { display:inline-block; margin-left:12px; }
+}
+@media(max-width:620px){
+ .ws-sitefoot__inner { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 14px; }
+ .ws-sitefoot nav:last-child { grid-column:1/-1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:14px; }
+ .ws-sitefoot nav:last-child b { grid-column:1/-1; }
+ .ws-sitefoot nav a { min-height:44px; }
+ .ws-sitefoot nav b { margin-bottom:4px; }
+}

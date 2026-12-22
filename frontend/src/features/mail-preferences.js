@@ -68,7 +68,7 @@ export function mailPanel(context){
    </button>
    <p class="muted" id="${prefix}${key}-help">${help}</p>
   </div>`).join('');
- return `<div data-mail-panel>${rows}
+ return `<div data-mail-panel data-place-of-choice="${context}">${rows}
    <fieldset data-clock hidden style="min-width:0;border:0;padding:0;margin:1rem 0">
      <legend>Hatırlatmaları saat kaçta almak istersin?</legend>
      <div class="clock-controls"><div class="reminder-face" role="group" aria-label="Hatırlatma saati">${clockFace()}</div>
@@ -76,6 +76,7 @@ export function mailPanel(context){
      <label data-zones hidden>Saat dilimi <select data-zone></select></label>
      <small data-clock-note class="muted"></small>
    </fieldset>
+   <p class="notice">Hatırlatıcılar isteğe bağlıdır. Bu sayfadan veya e-postanın altındaki bağlantıdan kapatabilirsin. <a href="./bilgi.html#posta" target="_blank" rel="noopener">E-posta tercihleri</a></p>
    <small data-status role="status"></small><button type="button" data-retry hidden>Yeniden dene</button></div>`;
 }
 
@@ -155,7 +156,7 @@ export async function bindMailPanel(panel,onPending=()=>{}){
  }
  for(const b of buttons)b.onclick=()=>save(async()=>{
   const category=b.dataset.mailKey;
-  const {data,error}=await api.rpc('ws_choose_reminder',{category,wanted:!prefs[category],device_zone:deviceZone});
+  const {data,error}=await api.rpc('ws55_choose_reminder',{category,wanted:!prefs[category],device_zone:deviceZone,origin:panel.dataset.placeOfChoice});
   if(error)throw error;
   return data;
  });

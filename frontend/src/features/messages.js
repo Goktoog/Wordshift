@@ -1,5 +1,6 @@
 import { $, escape, uid } from '../core/utils.js';
 import { user } from '../core/state.js';
+import { reportButton } from './content-reports.js';
 import { contacts, conversations, messageThread, sendMessage, sendChatImage, sendCatalogGif, deleteChatMessage, clearChat, unreadSenders, markRead, profilePhotos } from '../services/social.js';
 
 import { popSound } from '../ui/feedback.js';
@@ -249,6 +250,7 @@ function thread(host, peer, alive, open, signal) {
       } catch(e){if(alive())error.textContent=e.message;}
       finally {button.disabled=false;}
     });
+    if (!m.mine) actions.querySelector('div').append(reportButton('message',peer,m.id));
     row.append(actions);
   }
   async function load(background = false) {

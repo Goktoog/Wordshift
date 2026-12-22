@@ -1,3 +1,5 @@
+import { attachReviewQueue } from './content-reports.js';
+import { go } from '../core/router.js';
 import { $ } from '../core/utils.js';
 
 import {mailPanel, bindMailPanel} from './mail-preferences.js';
@@ -48,7 +50,29 @@ export function settings(account) {
       <label for="themeSetting">Tema</label>
       <select id="themeSetting"><option value="dark">Koyu</option><option value="light">Açık</option></select>
       ${account?.guest?'':mailPanel('settings')}
+    </section>
+    <section class="card section ws-privacy-settings">
+      <h2>Gizlilik ve hesap</h2>
+      <p>${account?.guest?'Misafir ilerlemen bu tarayıcıda tutulur. Çıkış yaptığında silinir.':'Kendi çalışma verilerinin bir kopyasını indirebilir, hesap ve veri taleplerini iletebilirsin.'}</p>
+      <div class="actions">
+        ${account?.guest?'':'<button type="button" id="wsExport">Çalışma verilerimi indir</button>'}
+        <a href="./bilgi.html#basvuru" target="_blank" rel="noopener">Veri ve hesap silme talepleri</a>
+        <a href="./bilgi.html#bildirim" target="_blank" rel="noopener">İçerik bildirimi</a>
+      </div>
     </section>`;
+  if (!account?.guest) {
+    const panel = $('view').querySelector('.ws-privacy-settings');
+    $('wsExport').onclick = () => {
+      const {name, level, dailyMinutes, sets, stats, studyDays, xp, placement} = account;
+      const copy = JSON.stringify({name,level,dailyMinutes,sets,stats,studyDays,xp,placement},null,2);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([copy], {type:'application/json'}));
+      link.download = 'WordShift-calismalarim.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    };
+    void attachReviewQueue(panel,account,go);
+  }
   if(!account?.guest)void bindMailPanel($('view').querySelector('[data-mail-panel]'));
   const animation = $('motionSetting'), sound = $('soundSetting'), theme = $('themeSetting');
   animation.value = motion;

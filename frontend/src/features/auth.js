@@ -38,7 +38,8 @@ function setMode(next) {
  $('emailField').hidden=reset; $('email').disabled=reset;
  $('passwordField').hidden=forgot; $('password').disabled=forgot;
  $('confirmPasswordField').hidden=!(signup||reset); $('confirmPassword').disabled=!(signup||reset); $('confirmPassword').required=signup||reset;
- $('password').minLength=signup||reset?6:1;
+ $('password').minLength=signup||reset?8:1;
+ $('password').placeholder=signup||reset?'En az 8 karakter':'Şifren';
  $('password').autocomplete=signup||reset?'new-password':'current-password';
  $('passwordLabel').textContent=reset?'Yeni şifre':'Şifre';
  $('googleAuth').hidden=!normal; $('authDivider').hidden=!normal;
@@ -46,6 +47,8 @@ function setMode(next) {
  $('forgotPassword').hidden=next!=='login'; $('authBack').hidden=normal;
  $('guestBoard').hidden=!normal; $('guest').hidden=!normal; $('authNotice').hidden=!normal;
  $('authTitle').textContent={login:'Hoş geldin.',signup:'Hesabını oluştur.',forgot:'Şifreni sıfırla.',reset:'Yeni şifreni belirle.'}[next];
+ $('wsJoinNotice').hidden=!signup;
+ $('wsGoogleNotice').hidden=!normal;
  $('authInfo').textContent={login:'Hesabınla çalışma alanına devam et.',signup:'Kendi kelimelerin, kendi çalışma alanın.',forgot:'Hesabının e-posta adresine sıfırlama bağlantısı gönderelim.',reset:'Yeni şifreni iki alana da yaz.'}[next];
  $('authSubmit').textContent={login:'Giriş yap',signup:'Üye ol',forgot:'Sıfırlama bağlantısı gönder',reset:'Yeni şifreyi kaydet'}[next];
  concealPasswords(true); message(); setBusy(busy);
@@ -106,10 +109,10 @@ async function login(account, epoch) {
   if(pending){
    window.sessionStorage.removeItem('ws-mail-signup');
    try{
-    const {time,enabled,comeback=false}=JSON.parse(pending);
+    const {time,enabled,comeback=false,wording}=JSON.parse(pending);
     if(account.app_metadata?.provider==='google'&&Date.parse(account.created_at)>=time-5000&&Date.now()-time<1800000){
      const c=await client();
-     const {error}=await c.rpc('ws_signup_mail_choices',{streak:enabled===true,comeback:comeback===true});
+     const {error}=await c.rpc(wording==='2026-12-21.1'?'ws55_google_choices':'ws_signup_mail_choices',{streak:enabled===true,comeback:comeback===true});
      if(error)throw error;
     }
    }catch{alert('E-posta tercihin kaydedilemedi. Ayarlar’dan seçebilirsin.')}
@@ -117,7 +120,7 @@ async function login(account, epoch) {
   if(!valid())return;
   clearGuest();clearAuthUrl(); show(u);document.dispatchEvent(new Event('ws-account-visible')); }
 }
-function leaveWorkspace() { mountChatDock(null); if($('goalDialog')?.open)$('goalDialog').close();watchInvites(null); stopOnline();clearInterval(timer); setSession(null); setSharedSet(null); setPage('home'); }
+function leaveWorkspace() { document.querySelector('dialog.ws-report[open]')?.close(); mountChatDock(null); if($('goalDialog')?.open)$('goalDialog').close();watchInvites(null); stopOnline();clearInterval(timer); setSession(null); setSharedSet(null); setPage('home'); }
 function showAuth() { $('sessionLoading').hidden=true; const wasGuest=user?.guest;leaveWorkspace(); resetCloud(); setUser(null); db.active=null; if(wasGuest){clearGuest();applyTheme()}else save(); $('app').hidden=true; $('auth').hidden=false; }
 function enterRecovery(session) {
  authEpoch++; recoveryReady=!!session; showAuth(); setMode('reset');
@@ -145,16 +148,16 @@ export function initAuth() {
   if(busy)return;authEpoch++;setBusy(true);message('Google hesabına yönlendiriliyorsun…');
   try{
    window.sessionStorage.removeItem('ws-mail-signup');
-   if(mode==='signup')window.sessionStorage.setItem('ws-mail-signup',JSON.stringify({time:Date.now(),enabled:$('signupMail').checked,comeback:$('signupComeback').checked}));
+   if(mode==='signup')window.sessionStorage.setItem('ws-mail-signup',JSON.stringify({time:Date.now(),wording:'2026-12-21.1',enabled:$('signupMail').checked,comeback:$('signupComeback').checked}));
    const c=await client();const {error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:SITE_URL}});if(error)throw error}
-  catch(e){message(authError(e),true)}finally{setBusy(false)}
+  catch(e){window.sessionStorage.removeItem('ws-mail-signup');message(authError(e),true)}finally{setBusy(false)}
  };
  $('authForm').onsubmit=async e=>{
   e.preventDefault();if(busy)return;const action=mode,epoch=++authEpoch;
   const email=$('email').value.trim(),password=$('password').value,name=$('signupName').value.trim();
   message();
   if((action==='signup'||action==='reset')&&password!==$('confirmPassword').value){message('Şifreler eşleşmiyor.',true);$('confirmPassword').focus();return}
-  if((action==='signup'||action==='reset')&&password.length<6){message('Şifre en az 6 karakter olmalı.',true);return}
+  if((action==='signup'||action==='reset')&&password.length<8){message('Şifre en az 8 karakter olmalı.',true);return}
   if(action==='signup'&&!name){message('Kullanıcı adını yaz.',true);return}
   if(action==='reset'&&!recoveryReady){message('Geçerli bir sıfırlama bağlantısı açmalısın.',true);return}
   setBusy(true);message('Bağlanılıyor…');
@@ -173,7 +176,7 @@ export function initAuth() {
     showAuth();message('Şifren güncellendi. Yeni şifrenle giriş yapabilirsin.');return;
    }
    const result=action==='signup'
-    ?await c.auth.signUp({email,password,options:{emailRedirectTo:SITE_URL,data:{display_name:name,study_mail_v1:$('signupMail').checked,comeback_mail_v1:$('signupComeback').checked}}})
+    ?await c.auth.signUp({email,password,options:{emailRedirectTo:SITE_URL,data:{display_name:name,ws_reminder_text:'2026-12-21.1',study_mail_v1:$('signupMail').checked,comeback_mail_v1:$('signupComeback').checked}}})
     :await c.auth.signInWithPassword({email,password});
    if(result.error)throw result.error;
    if(result.data.session){await login(result.data.user,epoch);message()}

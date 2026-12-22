@@ -3,6 +3,7 @@ import { $, escape } from '../core/utils.js';
 import { user, page } from '../core/state.js';
 import { go } from '../core/router.js';
 import { avatar } from '../ui/components.js';
+import { reportButton } from './content-reports.js';
 import { styledName, adminBadge } from '../ui/name-style.js';
 import { toast } from '../ui/feedback.js';
 import { searchPublic } from '../services/community.js';
@@ -98,6 +99,7 @@ function draw(p, request) {
   <p class="notice section">Seviye rozeti, etiketlenen ve tekrar edilen kelimelerden hesaplanan tahmini bir ilerleme göstergesidir; resmi CEFR sonucu değildir.</p>
   <div class="section"><h2>Paylaştığı çalışma setleri</h2><p class="muted">Yalnızca herkesle paylaşılan setler görünür.</p><div id="userSets" class="grid"></div><p id="userSetsStatus" role="status">Yükleniyor…</p><button id="userSetsMore" hidden>Daha fazla göster</button></div>
   <div class="section"><button id="backBoard">← Geri dön</button></div>`;
+  $('backBoard').after(reportButton('profile',p.user_id));
   const refreshCounts=mountFollowStats($('followStats'),p.user_id,state);
   if (!user.guest) {
     const btn=$('followBtn'), message=$('profileMessage'), account=user;

@@ -1,3 +1,4 @@
+import { reportButton } from './content-reports.js';
 import { archiveControls } from './catalog-admin.js';
 import { userProfile } from '../services/social.js';
 import { starterById } from '../data/starter-sets.js';
@@ -21,8 +22,8 @@ const poolNote=s=>{const p=poolForSet(s);return p?`Bu set <strong>${poolLabel(p)
 export function setList(sets){return '<div class="grid">'+(sets.length?sets.map(s=>`<button class="tile" data-set="${escape(s.id)}"><span class="ico">▱</span><strong>${escape(s.name)}</strong><span class="muted">${s.items.length} içerik</span></button>`).join(''):'<div class="card muted">Henüz çalışma seti yok. Yeni bir set oluşturabilir veya Keşfet’te çalışabilirsin.</div>')+'</div>'}
 export function bindSets(){$('view').querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>go('detail',b.dataset.set))}
 function visibilityField(selected,guest){return '<label>Görünürlük</label><select name="visibility" '+(guest?'disabled':'')+'><option value="public" '+(selected==='public'?'selected':'')+'>Herkese açık · Keşfet’te görünür</option><option value="private" '+(selected!=='public'?'selected':'')+'>Gizli · Yalnızca ben görürüm</option></select><p class="notice">'+(guest?'Misafir setleri gizlidir. Herkese açık set için hesapla giriş yap.':'İstediğin zaman değiştirebilirsin. Herkese açık setin en az bir içerik eklendiğinde Keşfet’te görünür.')+'</p>'}
-export function newSet(){if(user.guest)return;modal('<h2>Çalışma seti oluştur</h2><label>Set adı</label><input name="name" maxlength="120" required placeholder="Örn. B1 günlük konuşma">'+visibilityField(user.guest?'private':'public',user.guest),d=>{
- const s={id:uid(),name:d.get('name').trim(),items:[],visibility:user.guest?'private':(d.get('visibility')==='private'?'private':'public')};if(!s.name)return;user.sets.push(s);save();go('detail',s.id);
+export function newSet(){if(user.guest)return;modal('<h2>Çalışma seti oluştur</h2><label>Set adı</label><input name="name" maxlength="120" required placeholder="Örn. B1 günlük konuşma">'+visibilityField('private',user.guest),d=>{
+ const s={id:uid(),name:d.get('name').trim(),items:[],visibility:!user.guest&&d.get('visibility')==='public'?'public':'private'};if(!s.name)return;user.sets.push(s);save();go('detail',s.id);
 })}
 export function detail({query='',archiveSection='set'}={}){
  const s=current();if(!s){go('sets');return}
@@ -81,6 +82,9 @@ export function detail({query='',archiveSection='set'}={}){
  $('studyContent').onchange=()=>{if($('studyContent').value==='source-exam')$('studyLimit').value='0';updateSummary()};
  if(!words.length)$('view').querySelectorAll('[data-action]').forEach(b=>{if((gameModes.includes(b.dataset.action)&&!['sentences','buzzer'].includes(b.dataset.action))||b.dataset.action==='cards')b.disabled=true});
  if(readOnly){
+  if(s.publicSource && s.ownerId && s.ownerId!==user.id && $('authorSets')) {
+   $('authorSets').after(reportButton('set',s.ownerId,s.id));
+  }
   if($('authorSets'))$('authorSets').onclick=()=>go('explore',{owner:s.ownerId,name:s.authorName});
   if(user.guest)return;
   $('copySet').onclick=()=>{if(!confirm('Bu setin bağımsız bir kopyası kütüphanene eklensin mi?'))return;const copy={id:uid(),name:s.name,items:s.items.map(x=>({...x,id:uid(),attempts:0,correct:0})),sourceAuthor:s.authorName};user.sets.push(copy);save();go('detail',copy.id);toast('Kopya kütüphanene eklendi.')};return;
