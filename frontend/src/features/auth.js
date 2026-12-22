@@ -8,7 +8,7 @@ import { applyTheme } from './settings.js';
 import { stopOnline } from '../games/online.js';
 import { room } from '../services/pvp.js';
 import { startGuest, loadGuest, clearGuest, GUEST_KEY } from '../services/local-storage.js';
-import { go } from '../core/router.js';
+import { go, resetSiteInfo, showSiteOnLoad } from '../core/router.js';
 import { client, loadCloud, flushCloud, resetCloud, SITE_URL } from '../services/cloud.js';
 
 const RECOVERY_URL = SITE_URL + '?auth=recovery';
@@ -87,7 +87,9 @@ function show(u, initialPage='home') {
  $('sessionLoading').hidden=true; $('auth').hidden=true; $('app').hidden=false; mountChatDock(u); concealPasswords(true);
  const target=u.guest?null:consumeMailDestination();
  const preferences=target==='streak'||target==='comeback';
- go(preferences?'settings':initialPage);watchInvites(u,()=>go('online'));
+ watchInvites(u,()=>go('online'));
+ if(!target && initialPage==='home' && showSiteOnLoad()) return;
+ go(preferences?'settings':initialPage);
  if(preferences){
   $('mail-'+target)?.closest('.mail-preference')?.scrollIntoView({block:'center'});
   return;
@@ -120,7 +122,7 @@ async function login(account, epoch) {
   if(!valid())return;
   clearGuest();clearAuthUrl(); show(u);document.dispatchEvent(new Event('ws-account-visible')); }
 }
-function leaveWorkspace() { document.querySelector('dialog.ws-report[open]')?.close(); mountChatDock(null); if($('goalDialog')?.open)$('goalDialog').close();watchInvites(null); stopOnline();clearInterval(timer); setSession(null); setSharedSet(null); setPage('home'); }
+function leaveWorkspace() { resetSiteInfo(); document.querySelector('dialog.ws-report[open]')?.close(); mountChatDock(null); if($('goalDialog')?.open)$('goalDialog').close();watchInvites(null); stopOnline();clearInterval(timer); setSession(null); setSharedSet(null); setPage('home'); }
 function showAuth() { $('sessionLoading').hidden=true; const wasGuest=user?.guest;leaveWorkspace(); resetCloud(); setUser(null); db.active=null; if(wasGuest){clearGuest();applyTheme()}else save(); $('app').hidden=true; $('auth').hidden=false; }
 function enterRecovery(session) {
  authEpoch++; recoveryReady=!!session; showAuth(); setMode('reset');

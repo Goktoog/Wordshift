@@ -26,11 +26,119 @@ import { openUser } from '../features/people.js';
 import { mistakesPage } from '../features/mistakes-page.js';
 import { settings, setTheme } from '../features/settings.js';
 import { toast } from '../ui/feedback.js';
+import { initHosting, siteTopic, pageTitle, markTopic, plainPath, clearOffer, renderSiteInfo, addDailyInvite } from '../features/site-info.js';
 export let routeArg=null;
+const baseTitle=document.title;
+let paused=null;
+let formKey=0;
+function scrollTopNow() { window.scrollTo(0,0); }
+function setPublicPane(key) {
+ const pane=$('authDocs'),body=$('publicArticle');
+ $('auth').toggleAttribute('data-reading',!!key);
+ pane.hidden=!key;
+ if(key) {
+   const resume=!$('signupMailField').hidden?'Kayda devam et':document.querySelector('.auth-tabs')?.hidden?'Forma dön':'Giriş yap';
+   $('publicReturn').textContent=resume;
+   renderSiteInfo(body,key);
+ } else {
+   body.replaceChildren();
+   document.title=baseTitle;
+   markTopic(null);
+ }
+}
+function openPublic(key,push=true) {
+ if(push && key!==siteTopic())history.pushState({page:'public',arg:key},'',plainPath()+(key?'#bilgi/'+key:''));
+ setPublicPane(key);
+ if(!key) { scrollTopNow();$('authTitle').tabIndex=-1;$('authTitle').focus({preventScroll:true}); }
+}
+function forgetDialog() {
+ if(!paused) return;
+ if(paused.node.classList.contains('ws-report')) paused.node.remove();
+ delete paused.node.dataset.wsReading;
+ paused=null;
+}
+function pauseForm(link) {
+ const node=link.closest('dialog[open]');
+ if(!node) return;
+ forgetDialog();
+ const id=++formKey;
+ paused={node,id,account:user};
+ history.replaceState({...history.state,wsForm:id},'');
+ node.dataset.wsReading='true';
+ node.close();
+}
+export function resetSiteInfo() {
+ clearOffer();
+ forgetDialog();
+ setPublicPane(null);
+ if(siteTopic())history.replaceState({page:'home'},'',plainPath());
+}
+export function showSiteOnLoad() {
+ const key=siteTopic();
+ setPublicPane(null);
+ if (!key) return false;
+ history.replaceState({page:'info',arg:key},'');
+ go('info',key,false);
+ return true;
+}
+function followSiteLink(event) {
+ if(event.defaultPrevented||event.button>0||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return;
+ const a=event.target.closest?.('a');
+ if(!a)return;
+ if(a.hasAttribute('data-ws-home')){
+   event.preventDefault();
+   if(user){go('home');scrollTopNow();}
+   else openPublic(null);
+   return;
+ }
+ if(a.hasAttribute('data-ws-mail')&&user){
+   event.preventDefault();
+   if(user.guest){
+     const button=$('guestJoin');
+     if(button){button.scrollIntoView({block:'center'});button.focus({preventScroll:true});}
+     return;
+   }
+   go('settings');
+   $('mail-streak')?.closest('.mail-preference')?.scrollIntoView({block:'center'});
+   return;
+ }
+ const key=siteTopic(a.getAttribute('href')||'');
+ if(!key)return;
+ event.preventDefault();
+ if(!user) {
+   if(key===siteTopic()) {scrollTopNow();$('publicArticle').querySelector('h1')?.focus({preventScroll:true});return;}
+   openPublic(key);return;
+ }
+ if(page==='info' && routeArg===key && siteTopic()===key) {
+    scrollTopNow(); $('view').querySelector('.ws-info h1')?.focus({preventScroll:true});return;
+ }
+ pauseForm(a);
+ go('info',key);
+}
+function initSiteLinks() {
+ initHosting();
+ const first=siteTopic();
+ history.replaceState(first?{page:'public',arg:first}:{page:'home'},'');
+ if(first) setPublicPane(first);
+ document.addEventListener('click',followSiteLink);
+ window.addEventListener('popstate',event=>{
+   const key=siteTopic();
+   if(!user){openPublic(key,false);return;}
+   if(key){go('info',key,false);return;}
+   const saved=event.state||{};
+   const resume=paused && paused.id===saved.wsForm && paused.account===user?paused.node:null;
+   if(resume)paused=null;
+   go(saved.page && !['info','public'].includes(saved.page)?saved.page:'home',saved.arg,false);
+   if(resume?.isConnected && !resume.open){
+     delete resume.dataset.wsReading;
+     resume.showModal();
+   }
+ });
+}
+
 let navigation=0;
 export function initNavigation(){
- history.replaceState({page:'home'},'');
- window.addEventListener('popstate',e=>{if(user)go(e.state?.page||'home',e.state?.arg,false)});
+ initSiteLinks();
  // Discard the old navigation item if a previous Pages document was restored.
  document.querySelector('.sidebar [data-page="messages"]')?.remove();
  $('sidebarSet').onclick=newSet;
@@ -56,7 +164,13 @@ export function go(p,arg,push=true){
 }
 function navigate(p,arg,push){
  if(page==='online')stopOnline();
- if(push)history.pushState({page:p,arg},'');
+ const entering=p==='info', leaving=page==='info'&&!entering;
+ if(!entering)forgetDialog();
+ if(push){
+   if(entering||siteTopic())history.pushState({page:p,arg},'',plainPath()+(entering?'#bilgi/'+arg:''));
+   else history.pushState({page:p,arg},'');
+ }
+ if(leaving)scrollTopNow();
  clearInterval(timer);setPage(p);setSession(null);setSharedSet(null);routeArg=arg;
  if(p==='detail')setSetId(arg);
  if(p==='starter'){setSharedSet(starterById(arg)||null);setSetId(arg)}
@@ -72,6 +186,13 @@ function navigate(p,arg,push){
 }
 export function render(){
  header();const v=$('view');
+ if(page==='info'){
+  $('pageLabel').textContent=pageTitle(routeArg).toLocaleUpperCase('tr-TR');
+  renderSiteInfo(v,routeArg);
+  return;
+ }
+ markTopic(null);
+ document.title=baseTitle;
  if(page==='home'){
   const acc=user.stats.total?Math.round(user.stats.correct/user.stats.total*100):0;
   v.innerHTML=`<div class="hero"><p class="eyebrow">ÇALIŞMA PANELİ</p><h1>Merhaba, ${escape(user.name)}.</h1><p class="muted">Bugün nasıl çalışmak istersin?</p>${discoverySearch()}</div>
@@ -80,7 +201,7 @@ export function render(){
   <div class="section"><h2>Bugün nasıl çalışalım?</h2><div class="grid">${tile('▱','Kartlar','Çevir, kaydır, tekrar et','cards')+tile('✎','Öğren','Sorularla pekiştir','learn')+tile('◎','Test','Karma sorular','test')+tile('✦','Oyunlar','Kelimelerle oyna','games')}</div></div>
   ${goalCard(user)}${starterSection()}`;
   if($('startA1'))$('startA1').onclick=()=>openPath(render);
-  bindRewind();bindStreak(user);bindDaily(render);bindGoal(render);bindDiscovery();bindSets();bindStarters();bindActions(m=>m==='games'?go('games'):chooseSet(m));return;
+  bindRewind();bindStreak(user);bindDaily(render);addDailyInvite(user);bindGoal(render);bindDiscovery();bindSets();bindStarters();bindActions(m=>m==='games'?go('games'):chooseSet(m));return;
  }
  if(page==='sets'&&user.guest){v.innerHTML=starterSection();bindStarters();return}
  if(page==='sets'){

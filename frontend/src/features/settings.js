@@ -56,8 +56,8 @@ export function settings(account) {
       <p>${account?.guest?'Misafir ilerlemen bu tarayıcıda tutulur. Çıkış yaptığında silinir.':'Kendi çalışma verilerinin bir kopyasını indirebilir, hesap ve veri taleplerini iletebilirsin.'}</p>
       <div class="actions">
         ${account?.guest?'':'<button type="button" id="wsExport">Çalışma verilerimi indir</button>'}
-        <a href="./bilgi.html#basvuru" target="_blank" rel="noopener">Veri ve hesap silme talepleri</a>
-        <a href="./bilgi.html#bildirim" target="_blank" rel="noopener">İçerik bildirimi</a>
+        <a href="#bilgi/basvuru">Veri ve hesap silme talepleri</a>
+        <a href="#bilgi/bildirim">İçerik bildirimi</a>
       </div>
     </section>`;
   if (!account?.guest) {

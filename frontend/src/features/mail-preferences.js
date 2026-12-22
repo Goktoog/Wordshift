@@ -76,7 +76,7 @@ export function mailPanel(context){
      <label data-zones hidden>Saat dilimi <select data-zone></select></label>
      <small data-clock-note class="muted"></small>
    </fieldset>
-   <p class="notice">Hatırlatıcılar isteğe bağlıdır. Bu sayfadan veya e-postanın altındaki bağlantıdan kapatabilirsin. <a href="./bilgi.html#posta" target="_blank" rel="noopener">E-posta tercihleri</a></p>
+   <p class="notice">Hatırlatıcılar isteğe bağlıdır. Bu sayfadan veya e-postanın altındaki bağlantıdan kapatabilirsin. <a href="#bilgi/posta">E-posta tercihleri</a></p>
    <small data-status role="status"></small><button type="button" data-retry hidden>Yeniden dene</button></div>`;
 }
 

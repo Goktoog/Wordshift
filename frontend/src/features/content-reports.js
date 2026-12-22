@@ -40,7 +40,7 @@ function showForm(kind, subject, ref) {
     <select id="reportReason" required><option value="">Bir neden seç</option>${options}</select>
     <label for="reportText">Açıklama <span class="muted">(isteğe bağlı)</span></label>
     <textarea rows="3" id="reportText" maxlength="800" placeholder="İncelenmesini istediğin kısmı belirt."></textarea>
-    <p class="notice">Gereksiz kişisel bilgileri paylaşma. <a href="./bilgi.html#kvkk" target="_blank" rel="noopener">Verilerin nasıl kullanılır?</a></p>
+    <p class="notice">Gereksiz kişisel bilgileri paylaşma. <a href="#bilgi/kvkk">Verilerin nasıl kullanılır?</a></p>
     <p role="status"></p>
     <div class="actions"><button type="button" data-cancel>Vazgeç</button>
       <button class="primary" type="submit">Bildirimi gönder</button></div>
@@ -89,7 +89,7 @@ function showForm(kind, subject, ref) {
     }
   };
   document.body.append(dialog);
-  dialog.addEventListener('close', () => dialog.remove(), {once: true});
+  dialog.addEventListener('close', () => { if(!dialog.hasAttribute('data-ws-reading'))dialog.remove(); });
   dialog.showModal();
 }
 
