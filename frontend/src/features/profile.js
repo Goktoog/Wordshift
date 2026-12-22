@@ -1,3 +1,4 @@
+import {canWearNewcomer,newcomerBadge,newcomerSetting} from '../ui/newcomer.js';
 import {streakCount} from './daily-streak.js';
 import {streakBadge} from '../ui/campfire.js';
 import { goalCard, bindGoal } from './goals.js';
@@ -66,14 +67,17 @@ function bindNameStyle(account){
  $('profileName').addEventListener('input',draw);draw();
  return()=>cleanNameStyle(st);
 }
-function editProfile(account){
- modal(`<h2>Profili düzenle</h2><p class="notice">Adın, eklediğin görseller ve seçersen şehrin başkalarına görünür. Takma ad kullanabilirsin. <a href="#bilgi/gizlilik">Görünürlük ayrıntıları</a></p><label for="profileName">İsim</label><input id="profileName" name="name" value="${escape(account.name)}" required maxlength="35">${cityPickerMarkup(account.city)}<div class="profile-media-actions"><button type="button" id="editAvatarFromForm">Profil fotoğrafını değiştir</button><button type="button" id="editBannerFromForm">Kapak görselini değiştir</button></div>${nameStyleMarkup(account)}<p class="notice">Görseller kırpma ekranındaki “Kırp ve kaydet” düğmesiyle ayrı kaydedilir.</p><p id="profileError" class="error" role="status"></p>`,d=>{
+function editProfile(account,badgeState){
+ modal(`<h2>Profili düzenle</h2><p class="notice">Adın, eklediğin görseller ve seçersen şehrin başkalarına görünür. Takma ad kullanabilirsin. <a href="#bilgi/gizlilik">Görünürlük ayrıntıları</a></p><label for="profileName">İsim</label><input id="profileName" name="name" value="${escape(account.name)}" required maxlength="35">${cityPickerMarkup(account.city)}<div class="profile-media-actions"><button type="button" id="editAvatarFromForm">Profil fotoğrafını değiştir</button><button type="button" id="editBannerFromForm">Kapak görselini değiştir</button></div><div id="wsBadgeOptions">${newcomerSetting(account,badgeState.granted)}</div>${nameStyleMarkup(account)}<p class="notice">Görseller kırpma ekranındaki “Kırp ve kaydet” düğmesiyle ayrı kaydedilir.</p><p id="profileError" class="error" role="status"></p>`,d=>{
   const name=d.get('name').trim();if(!name){$('profileError').textContent='İsim boş olamaz.';return false}
   if(user!==account){$('profileError').textContent='Oturum değişti. Profilini yeniden aç.';return false}
-  const previous={name:account.name,city:account.city,nameStyle:account.nameStyle,badgeColor:account.badgeColor};account.name=name;account.city=canonicalCity(d.get('city'));if(readNameStyle){account.nameStyle=readNameStyle();account.badgeColor=d.get('badgeColor')}
+  const previous={name:account.name,city:account.city,nameStyle:account.nameStyle,badgeColor:account.badgeColor,hideNewcomerBadge:account.hideNewcomerBadge};
+  if($('wsShowNewcomer')&&canWearNewcomer(account,badgeState.granted))account.hideNewcomerBadge=!d.has('showNewcomer');
+  account.name=name;account.city=canonicalCity(d.get('city'));if(readNameStyle){account.nameStyle=readNameStyle();account.badgeColor=d.get('badgeColor')}
   try{save()}catch(error){Object.assign(account,previous);$('profileError').textContent='Değişiklikler kaydedilemedi.';return false}
   header();profile(account);toast('Profilin güncellendi.');
  });
+ badgeState.options=$('wsBadgeOptions');
  bindCityPicker($('cityPicker'));
  const readNameStyle=isAdminUser?bindNameStyle(account):null;
  $('editAvatarFromForm').onclick=()=>chooseMedia(account,'avatar');$('editBannerFromForm').onclick=()=>chooseMedia(account,'banner');
@@ -91,19 +95,23 @@ export function profile(u){
  isAdminUser=false;
  const banner=`<div class="banner profile-cover">${u.banner?`<img src="${escape(u.banner)}" alt="Profil kapak görseli">`:''}${editable?`<button type="button" id="editBanner" class="media-edit cover-edit" aria-label="Kapak görselini değiştir" title="Kapak görselini değiştir">${pencil}<span>Kapak görselini değiştir</span></button>`:''}</div>`;
  const picture=editable?`<button type="button" id="editAvatar" class="profile-avatar-button" aria-label="Profil fotoğrafını değiştir" title="Profil fotoğrafını değiştir">${avatar(u)}<span class="avatar-edit-overlay">${pencil}</span></button>`:avatar(u);
- $('view').innerHTML=banner+`<div class="profile-info">${picture}<div><h1 style="margin:0">${styledName(u.name,u.nameStyle)}</h1><span id="adminSlot"></span><span class="badge">${escape(u.level)}</span> ${streakBadge(streakCount(u))} <span class="muted">${escape(u.city||'Şehir belirtilmedi')}</span></div>${editable?'<div class="follow-stats" id="followStats"></div>':''}</div>${levelCard(u,own)}<div class="grid"><div class="card stat"><span class="muted">XP</span><strong>${u.xp}</strong></div><div class="card stat"><span class="muted">Çözülen içerik</span><strong>${u.stats.total}</strong></div><div class="card stat"><span class="muted">Set</span><strong>${u.sets.length}</strong></div></div><p class="notice section">Seviye rozeti, etiketlenen ve tekrar edilen kelimelerden hesaplanan tahmini bir ilerleme göstergesidir; resmi CEFR sonucu değildir.</p>`+(own?(editable?'<button id="editProfile" class="primary">Profili düzenle</button> ':'')+'<button id="openSettings">Ayarlar</button> <button id="out">Çıkış yap</button>':'<button id="return">Sıralamaya dön</button>');
+ $('view').innerHTML=banner+`<div class="profile-info">${picture}<div><h1 style="margin:0">${styledName(u.name,u.nameStyle)}<span id="wsBadgeSlot"></span></h1><span id="adminSlot"></span><span class="badge">${escape(u.level)}</span> ${streakBadge(streakCount(u))} <span class="muted">${escape(u.city||'Şehir belirtilmedi')}</span></div>${editable?'<div class="follow-stats" id="followStats"></div>':''}</div>${levelCard(u,own)}<div class="grid"><div class="card stat"><span class="muted">XP</span><strong>${u.xp}</strong></div><div class="card stat"><span class="muted">Çözülen içerik</span><strong>${u.stats.total}</strong></div><div class="card stat"><span class="muted">Set</span><strong>${u.sets.length}</strong></div></div><p class="notice section">Seviye rozeti, etiketlenen ve tekrar edilen kelimelerden hesaplanan tahmini bir ilerleme göstergesidir; resmi CEFR sonucu değildir.</p>`+(own?(editable?'<button id="editProfile" class="primary">Profili düzenle</button> ':'')+'<button id="openSettings">Ayarlar</button> <button id="out">Çıkış yap</button>':'<button id="return">Sıralamaya dön</button>');
  $('view').insertAdjacentHTML('beforeend','<div class="section"><h2>Oluşturduğu çalışma setleri</h2>'+u.sets.map(s=>'<div class="card"><button data-profile-set="'+escape(s.id)+'"><strong>'+escape(s.name)+'</strong></button><p class="muted">'+s.items.length+' içerik</p></div>').join('')+'</div>');
  $('view').querySelectorAll('[data-profile-set]').forEach(b=>b.onclick=()=>go('detail',b.dataset.profileSet));
  if(!own){$('return').onclick=()=>go('leaderboard');return}
  $('out').insertAdjacentHTML('afterend',goalCard(u,true));bindGoal(()=>profile(u));
- const slot=$('adminSlot');
+ const slot=$('adminSlot'),badgeState={granted:false,options:null};
  const refreshCounts=editable&&mountFollowStats($('followStats'),u.id);
- if(editable)void userProfile(u.id).then(p=>{if(!slot.isConnected||user!==u)return;if(p)refreshCounts(p);isAdminUser=!!p?.is_admin;if(isAdminUser)slot.innerHTML=adminBadge(u.badgeColor||p.badge_color)}).catch(()=>{});
+ if(editable)void userProfile(u.id).then(p=>{if(!slot.isConnected||user!==u)return;if(p)refreshCounts(p);
+  badgeState.granted=p?.newcomer_available===true;
+  $('wsBadgeSlot').innerHTML=newcomerBadge(canWearNewcomer(u,badgeState.granted)&&u.hideNewcomerBadge!==true);
+  if(badgeState.options?.isConnected)badgeState.options.innerHTML=newcomerSetting(u,badgeState.granted);
+  isAdminUser=!!p?.is_admin;if(isAdminUser)slot.innerHTML=adminBadge(u.badgeColor||p.badge_color)}).catch(()=>{});
  if($('studyLevel'))$('studyLevel').onclick=()=>go('starter','starter-'+levelProgress(u).level.toLowerCase());
  $('placementBtn').onclick=()=>openPlacement(()=>profile(u));
  $('openSettings').onclick=()=>go('settings');
  $('out').onclick=$('logout').onclick;
  if(!editable){$('view').insertAdjacentHTML('beforeend','<section class="section" id="matchHistory"></section>');mountMatchHistory($('matchHistory'));return}
- $('editProfile').onclick=()=>editProfile(u);$('editAvatar').onclick=()=>chooseMedia(u,'avatar');$('editBanner').onclick=()=>chooseMedia(u,'banner');
+ $('editProfile').onclick=()=>editProfile(u,badgeState);$('editAvatar').onclick=()=>chooseMedia(u,'avatar');$('editBanner').onclick=()=>chooseMedia(u,'banner');
  if(!u.guest){$('view').insertAdjacentHTML('beforeend','<section class="section" id="matchHistory"></section>');mountMatchHistory($('matchHistory'));}
 }
