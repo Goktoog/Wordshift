@@ -76,11 +76,13 @@ export function mailPanel(context){
      <label data-zones hidden>Saat dilimi <select data-zone></select></label>
      <small data-clock-note class="muted"></small>
    </fieldset>
-   <p class="notice">Hatırlatıcılar isteğe bağlıdır. Bu sayfadan veya e-postanın altındaki bağlantıdan kapatabilirsin. <a href="#bilgi/posta">E-posta tercihleri</a></p>
+   <p class="notice">${context==='setup'?'İki seçeneği de kapalı bırakabilirsin. Daha sonra Ayarlar’dan değiştirebilirsin.':'Hatırlatıcıları buradan veya e-postanın altındaki bağlantıdan kapatabilirsin.'} <a href="#bilgi/posta" ${context==='setup'?'data-entry-doc':''}>Ayrıntılar</a></p>
    <small data-status role="status"></small><button type="button" data-retry hidden>Yeniden dene</button></div>`;
 }
 
-export async function bindMailPanel(panel,onPending=()=>{}){
+// An onboarding choice stays in memory until the final button is pressed.
+// The independent switches in Settings continue to save immediately.
+export async function bindMailPanel(panel,onPending=()=>{},setupDraft=null){
  const q=selector=>panel.querySelector(selector);
  const buttons=[...panel.querySelectorAll('[data-mail-key]')];
  const clock=q('[data-clock]'),zone=q('[data-zone]');
@@ -121,6 +123,13 @@ export async function bindMailPanel(panel,onPending=()=>{}){
   retry.hidden=true;
   status.textContent='E-posta tercihleri yükleniyor…';
   try{
+   if(setupDraft){
+    prefs={...setupDraft};
+    draftMinute=prefs.minute;draftZone=prefs.zone||deviceZone;
+    render();
+    status.textContent='';
+    return;
+   }
    api=await client();
    const {data,error}=await api.rpc('ws_prepare_mail_preferences',{device_zone:deviceZone});
    if(error||!data)throw error;
@@ -143,10 +152,11 @@ export async function bindMailPanel(panel,onPending=()=>{}){
   try{
    const updated=await change();
    prefs=updated;
+   if(setupDraft)Object.assign(setupDraft,prefs);
    if(!(prefs.streak||prefs.comeback)){draftMinute=prefs.minute;draftZone=prefs.zone||deviceZone;}
    render();
    retry.hidden=true;
-   status.textContent=dirty()?'Saati kaydetmek için Tamam’a bas.':'Tercihin kaydedildi.';
+   status.textContent=dirty()?'Saati ayarlamak için Tamam’a bas.':setupDraft?'':'Tercihin kaydedildi.';
    return true;
   }catch{
    render();
@@ -156,6 +166,7 @@ export async function bindMailPanel(panel,onPending=()=>{}){
  }
  for(const b of buttons)b.onclick=()=>save(async()=>{
   const category=b.dataset.mailKey;
+  if(setupDraft)return {...prefs,[category]:!prefs[category]};
   const {data,error}=await api.rpc('ws55_choose_reminder',{category,wanted:!prefs[category],device_zone:deviceZone,origin:panel.dataset.placeOfChoice});
   if(error)throw error;
   return data;
@@ -170,7 +181,7 @@ export async function bindMailPanel(panel,onPending=()=>{}){
   stopAnimation();
   render();
   syncPending();
-  status.textContent=dirty()?'Saati kaydetmek için Tamam’a bas.':'';
+  status.textContent=dirty()?'Saati ayarlamak için Tamam’a bas.':'';
  }
  for(const arrow of panel.querySelectorAll('[data-place]'))arrow.onclick=()=>{
   draftMinute=turnDigit(draftMinute,Number(arrow.dataset.place),Number(arrow.dataset.step));
@@ -182,6 +193,7 @@ export async function bindMailPanel(panel,onPending=()=>{}){
   const audio=armAudio();
   stopAnimation();
   const ok=await save(async()=>{
+   if(setupDraft)return {...prefs,minute:draftMinute,zone:draftZone};
    const {error}=await api.rpc('ws_set_reminder_time',{wanted_minute:draftMinute,wanted_zone:draftZone});
    if(error)throw error;
    return {...prefs,minute:draftMinute,zone:draftZone};

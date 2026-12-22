@@ -1,8 +1,9 @@
-import {mailPanel,bindMailPanel} from './mail-preferences.js';
+import {readReminderStep,showReminderStep} from './reminder-setup.js';
+import {flushCloud} from '../services/cloud.js';
 import {openPlacement} from './placement.js';
 import {openPath} from './a1-path.js';
 import { $, escape, levels } from '../core/utils.js';
-import { user, save } from '../core/state.js';
+import { user, page, save } from '../core/state.js';
 import {paceText} from './pace.js';
 import { starterSets } from '../data/starter-sets.js';
 
@@ -337,7 +338,8 @@ function selectedGoals(account) {
  const values = Array.isArray(account.learningGoals) ? account.learningGoals : [account.learningGoal];
  return [...new Set(values.filter(id=>Object.hasOwn(goals,id)))];
 }
-export const hasGoalPreferences = account => levels.includes(account.targetLevel) && [5,10,15,20,30].includes(account.dailyMinutes);
+const validMinutes = value => [5,10,15,20,30].includes(value);
+export const hasGoalPreferences = account => selectedGoals(account).length>0 && levels.includes(account.targetLevel) && validMinutes(account.dailyMinutes);
 
 export function goalCard(account,profile=false,date=new Date()) {
  const selected=selectedGoals(account);
@@ -356,12 +358,65 @@ export function bindGoal(refresh) {
  const button=$('editGoal');
  if(button)button.onclick=()=>editGoal(refresh);
 }
-export function editGoal(refresh) {
+// Resume once per sign-in. Never interrupt someone opening a document, a lesson or an unsubscribe link.
+export async function startSetup(refresh,daily=null){
+ const account=user, dialog=$('goalDialog');
+ const lost=document.querySelector('dialog.lost-camp[open]');
+ if(lost){
+  lost.addEventListener('close',()=>{if(account===user)void startSetup(refresh,daily);},{once:true});
+  return;
+ }
+ const canOpen=()=>account && account===user && page==='home' && dialog && !dialog.open && !document.querySelector('dialog[open]');
+ if(!canOpen())return;
+ if(!hasGoalPreferences(account)){
+  editGoal(refresh,{resume:true,daily});return;
+ }
+ function afterMail(){
+  if(account.offerAfterSetup&&!account.placementOfferAnswered)placementStep(dialog,account,refresh);
+  else{
+   if(dialog.open)dialog.close();
+   daily?.();
+  }
+ }
+ if(account.guest){afterMail();return;}
+ let state;
+ try{state=await readReminderStep();}
+ catch{
+  if(!canOpen())return;
+  // An outage says nothing about the user's decision. Keep a working home screen.
+  const note=document.createElement('div');
+  note.className='notice ws-choice-retry';
+  note.innerHTML='E-posta tercihlerin kontrol edilemedi. <button type="button">Yeniden dene</button>';
+  note.querySelector('button').onclick=()=>{note.remove();void startSetup(refresh);};
+  $('view').prepend(note);
+  daily?.();return;
+ }
+ if(!canOpen())return;
+ if(state.reviewed)afterMail();
+ else showReminderStep(dialog,account,state,afterMail);
+}
+
+export function editGoal(refresh,{resume=false,daily=null}={}) {
  const account=user, dialog=$('goalDialog');
  if(!account || !dialog || dialog.open)return;
- const draft=new Set(selectedGoals(account));
- let includeExams=[...draft].some(isExam), step='purpose';
- let target=account.targetLevel||levels[Math.min(5,levelIndex(account.level)+1)], minutes=account.dailyMinutes||10;
+ const setup=resume||!hasGoalPreferences(account);
+ const saved=setup?account.studyPlanDraft:null;
+ const draft=new Set(Array.isArray(saved?.goals)?selectedGoals({learningGoals:saved.goals}):selectedGoals(account));
+ let includeExams=[...draft].some(isExam)||saved?.exam===true;
+ const steps=()=>includeExams?['purpose','exam','level','time']:['purpose','level','time'];
+ let target=levels.includes(saved?.level)?saved.level:levels.includes(account.targetLevel)?account.targetLevel:levels[Math.min(5,levelIndex(account.level)+1)];
+ let minutes=validMinutes(saved?.minutes)?saved.minutes:validMinutes(account.dailyMinutes)?account.dailyMinutes:10;
+ let step='purpose';
+ if(resume&&selectedGoals(account).length)step=!levels.includes(account.targetLevel)?'level':!validMinutes(account.dailyMinutes)?'time':'purpose';
+ if(saved && steps().includes(saved.step))step=saved.step;
+ if(step!=='purpose'&&!draft.size&&!includeExams)step='purpose';
+ if(step!=='purpose'&&includeExams&&![...draft].some(isExam))step='exam';
+ let pending=false;
+ function remember(next){
+  if(!setup)return;
+  account.studyPlanDraft={goals:[...draft],exam:includeExams,level:target,minutes,step:next};
+  save();
+ }
  const titles={purpose:'İngilizceyi ne için öğreniyorsun?',exam:'Hangi sınavlara hazırlanıyorsun?',level:'Hangi seviyeye ulaşmak istiyorsun?',time:'Günde kaç dakika ayırabilirsin?'};
  const timeHints={
   5:'Günde birkaç kelimeyle başlamak ve kendime küçük bir alışkanlık kazandırmak istiyorum.',
@@ -373,25 +428,18 @@ export function editGoal(refresh) {
  const hints={purpose:'Sana uyan hedefleri seç.',exam:'Birden fazla sınav seçebilirsin.',level:'Günlük görevindeki kelimeleri bu hedefe göre seçeriz.',time:'Günlük görevin uzunluğunu bu seçim belirler.'};
  const descriptions=['Başlangıç','Temel','Orta','Orta üstü','İleri','Ustalık'];
  function renderStep(){
-  const path=includeExams?['purpose','exam','level','time']:['purpose','level','time'];
+  const path=steps();
+  dialog.dataset.step=step;
   const choices=step==='purpose'?categories:step==='exam'?exams:step==='level'?levels.map((l,i)=>[l,l,descriptions[i]]):[5,10,15,20,30].map(m=>[String(m),m,'dakika']);
   const active=id=>step==='level'?target===id:step==='time'?minutes===Number(id):id==='exam'?includeExams:draft.has(id);
-  const reviewMail=step==='time'&&!account.guest&&!hasGoalPreferences(account);
   dialog.innerHTML=`<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">${titles[step]}</h2><p ${step==='time'?'data-time-hint aria-live="polite"':''}>${step==='time'?timeHints[minutes]:hints[step]}</p></div><button class="goal-close" aria-label="Kapat">×</button></header>
    <div class="plan-track" aria-label="Adım ${path.indexOf(step)+1} / ${path.length}">${path.map((_,i)=>'<span class="'+(i<=path.indexOf(step)?'filled':'')+'"></span>').join('')}</div>
-   ${reviewMail?'<div class="plan-choices setup-scroll">':''}<div class="goal-grid ${reviewMail?'time-grid':'plan-choices'}">${choices.map(([id,icon,label])=>`<button class="goal-tile" data-goal="${id}" aria-pressed="${active(id)}"><strong>${icon}</strong><span>${label}</span><i aria-hidden="true">✓</i></button>`).join('')}</div>
-   ${reviewMail?`<section class="setup-mail"><h3>E-posta hatırlatıcıların</h3><p class="muted">Kayıt sırasında seçtiklerini buradan değiştirebilirsin.</p>${mailPanel('setup')}</section></div>`:''}
-   <footer class="goal-footer"><button class="goal-back">${step==='purpose'?'Vazgeç':'Geri'}</button><button class="goal-save primary">${step==='time'?'Planımı kaydet':'Devam et →'}</button></footer><div class="goal-error" role="alert"></div>`;
+   <div class="goal-grid plan-choices">${choices.map(([id,icon,label])=>`<button class="goal-tile" data-goal="${id}" aria-pressed="${active(id)}"><strong>${icon}</strong><span>${label}</span><i aria-hidden="true">✓</i></button>`).join('')}</div>
+   <footer class="goal-footer"><button class="goal-back">${step==='purpose'?(setup?'Daha sonra':'Vazgeç'):'Geri'}</button><button class="goal-save primary">${step==='time'?'Planımı kaydet':'Devam et →'}</button></footer><div class="goal-error" role="alert"></div>`;
   const advance=dialog.querySelector('.goal-save');
-  let writingMail=false;
-  if(reviewMail)void bindMailPanel(dialog.querySelector('[data-mail-panel]'),count=>{
-   writingMail=count>0;
-   advance.disabled=writingMail;
-   dialog.querySelector('.goal-back').disabled=writingMail;
-  });
   function sync(){
    if(step==='time')dialog.querySelector('[data-time-hint]').textContent=timeHints[minutes];
-   advance.disabled=writingMail||(step==='exam'&&![...draft].some(isExam));
+   advance.disabled=pending||(step==='purpose'&&!draft.size&&!includeExams)||(step==='exam'&&![...draft].some(isExam));
    dialog.querySelectorAll('[data-goal]').forEach(b=>b.setAttribute('aria-pressed',String(active(b.dataset.goal))));
   }
   dialog.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{
@@ -409,62 +457,96 @@ export function editGoal(refresh) {
    }
    sync();
   });
-  dialog.querySelector('.goal-close').onclick=()=>dialog.close();
+  const alert=dialog.querySelector('.goal-error');
+  const live=()=>account===user&&advance.isConnected&&dialog.open;
+  function lock(value){
+   pending=value;
+   dialog.querySelectorAll('button').forEach(b=>b.disabled=value);
+   sync();
+  }
+  function move(next){
+   if(pending||!live())return;
+   try{remember(next);}catch{alert.textContent='Seçimlerin kaydedilemedi. Tekrar dene.';return;}
+   step=next;
+   renderStep();
+  }
+  dialog.querySelector('.goal-close').onclick=()=>{if(!pending)dialog.close();};
   dialog.querySelector('.goal-back').onclick=()=>{
-   if(step==='purpose'){dialog.close();return}
-   step=path[path.indexOf(step)-1];renderStep();
+   if(step==='purpose'){dialog.close();return;}
+   move(path[path.indexOf(step)-1]);
   };
-  advance.onclick=()=>{
-   if(user!==account||advance.disabled)return;
-   if(step!=='time'){
-    step=step==='purpose'?(includeExams?'exam':'level'):step==='exam'?'level':'time';
-    renderStep();return;
-   }
+  advance.onclick=async()=>{
+   if(!live()||advance.disabled||pending)return;
+   if(step!=='time'){const order=steps();move(order[order.indexOf(step)+1]);return;}
+   if(!draft.size||!levels.includes(target)||!validMinutes(minutes)){move('purpose');return;}
+   const previous={...account};
    const offerPlacement=!account.placementOfferAnswered;
-   const previousPath=account.a1Path;
-   if(offerPlacement&&(!hasGoalPreferences(account)||account.level==="A1"))account.a1Path||={completed:0,stage:0};
-   const old=account.learningGoals,legacy=account.learningGoal;
-   const previous=[account.targetLevel,account.dailyMinutes];
+   if(offerPlacement&&(!hasGoalPreferences(account)||account.level==='A1'))account.a1Path||={completed:0,stage:0};
+   if(offerPlacement)account.offerAfterSetup=true;
    account.targetLevel=target;account.dailyMinutes=minutes;
    account.learningGoals=[...draft];delete account.learningGoal;
-   try{save()}catch{
-    if(!previousPath)delete account.a1Path;
-    [account.targetLevel,account.dailyMinutes]=previous;
-    if(old===undefined)delete account.learningGoals;else account.learningGoals=old;
-    if(legacy!==undefined)account.learningGoal=legacy;
-    dialog.querySelector('.goal-error').textContent='Hedeflerin kaydedilemedi. Tekrar dene.';return;
+   delete account.studyPlanDraft;
+   alert.textContent='';lock(true);advance.textContent='Kaydediliyor…';
+   const stay=e=>e.preventDefault();
+   dialog.addEventListener('cancel',stay);
+   try{
+    save();
+    if(!account.guest)await flushCloud();
+   }catch{
+    for(const key of ['learningGoals','learningGoal','dailyMinutes','targetLevel','studyPlanDraft','a1Path','offerAfterSetup']){
+     if(Object.hasOwn(previous,key))account[key]=previous[key];else delete account[key];
+    }
+    if(live()){
+     lock(false);advance.textContent='Planımı kaydet';
+     alert.textContent='Planın kaydedilemedi. Bağlantını kontrol edip tekrar dene.';
+    }
+    return;
+   }finally{dialog.removeEventListener('cancel',stay);}
+   if(!live())return;
+   if(setup)refresh?.();
+   function finish(){
+    if(account!==user||!dialog.open)return;
+    if(offerPlacement){placementStep(dialog,account,refresh);return;}
+    if(daily){dialog.close();daily();return;}
+    dialog.dataset.step='done';
+    dialog.innerHTML=`<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">Planın hazır</h2><p>${escape(account.level||'A1')} → ${escape(target)} · Her gün ${minutes} dakika</p></div></header>
+     <p>${escape(paceText(account))}</p>
+     <footer class="goal-footer"><button class="primary">Tamam</button></footer>`;
+    dialog.querySelector('button').onclick=()=>dialog.close();
+    if(!setup)dialog.addEventListener('close',()=>{if(user===account)refresh?.();},{once:true});
+    dialog.querySelector('#goalTitle').focus();
    }
-   if(offerPlacement){
+   if(setup&&!account.guest)showReminderStep(dialog,account,null,finish);
+   else finish();
+  };
+  sync();if(dialog.open)dialog.querySelector('#goalTitle').focus();
+ }
+ renderStep();dialog.showModal();
+}
+
+function placementStep(dialog,account,refresh){
+ dialog.dataset.step='placement';
     dialog.innerHTML='<div class="goal-head"><div><h2 id="goalTitle" tabindex="-1">Seviye tespit sınavına girmek ister misin?</h2><p>Her seviyede 10 kelime sorusu var. Ulaştığın seviyeye göre yaklaşık 1–6 dakika sürer.</p></div></div><p class="muted">Dilersen daha sonra profilinden de sınava girebilirsin. '+(account.a1Path&&!account.a1Path.completed?'Yedi günlük başlangıç derslerin her durumda açık.':'')+'</p><footer class="goal-footer"><button data-later>Şimdilik geç</button><button class="primary" data-start>Sınava başla</button></footer>';
-    let start=false;
+    let start=false,answered=false;
     const lesson=()=>{if(user===account){refresh?.();openPath(refresh)}};
     dialog.addEventListener('close',()=>{
      if(user!==account)return;
+     if(!answered)return;
      if(start){refresh?.();openPlacement(undefined,{fromWelcome:true,onExit:lesson})}
      else lesson();
     },{once:true});
     function choosePlacement(takeTest){
      if(user!==account)return;
-     account.placementOfferAnswered=true;
+     account.placementOfferAnswered=true;delete account.offerAfterSetup;
      try{save()}catch{
-      delete account.placementOfferAnswered;
+      delete account.placementOfferAnswered;account.offerAfterSetup=true;
       dialog.querySelector('[role=alert]').textContent='Seçimin kaydedilemedi. Tekrar dene.';return;
      }
-     start=takeTest;dialog.close();
+     answered=true;start=takeTest;dialog.close();
     }
     dialog.insertAdjacentHTML('beforeend','<p role="alert"></p>');
     dialog.querySelector('[data-later]').onclick=()=>choosePlacement(false);
     dialog.querySelector('[data-start]').onclick=()=>choosePlacement(true);
-    dialog.querySelector('#goalTitle').focus();return;
-   }
-   dialog.innerHTML=`<header class="goal-head"><div><h2 id="goalTitle" tabindex="-1">Planın hazır</h2><p>${escape(account.level||'A1')} → ${escape(target)} · Her gün ${minutes} dakika</p></div></header>
-    <p>${escape(paceText(account))}</p>
-    <footer class="goal-footer"><button class="primary">Tamam</button></footer>`;
-   dialog.querySelector('button').onclick=()=>dialog.close();
-   dialog.addEventListener('close',()=>refresh?.(),{once:true});
-   dialog.querySelector('#goalTitle').focus();
-  };
-  sync();if(dialog.open)dialog.querySelector('#goalTitle').focus();
- }
- renderStep();dialog.showModal();
+ if(!dialog.open)dialog.showModal();
+ dialog.querySelector('#goalTitle').focus();
 }

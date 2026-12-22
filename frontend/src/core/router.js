@@ -37,7 +37,7 @@ function setPublicPane(key) {
  $('auth').toggleAttribute('data-reading',!!key);
  pane.hidden=!key;
  if(key) {
-   const resume=!$('signupMailField').hidden?'Kayda devam et':document.querySelector('.auth-tabs')?.hidden?'Forma dön':'Giriş yap';
+   const resume=!$('signupAgreements').hidden?'Kayda devam et':document.querySelector('.auth-tabs')?.hidden?'Forma dön':'Giriş yap';
    $('publicReturn').textContent=resume;
    renderSiteInfo(body,key);
  } else {
@@ -84,7 +84,7 @@ export function showSiteOnLoad() {
 function followSiteLink(event) {
  if(event.defaultPrevented||event.button>0||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return;
  const a=event.target.closest?.('a');
- if(!a)return;
+ if(!a || a.hasAttribute('data-entry-doc') || a.closest('.ws-doc-reader'))return;
  if(a.hasAttribute('data-ws-home')){
    event.preventDefault();
    if(user){go('home');scrollTopNow();}
@@ -194,6 +194,7 @@ export function render(){
  markTopic(null);
  document.title=baseTitle;
  if(page==='home'){
+  document.dispatchEvent(new Event('ws-home-visible'));
   const acc=user.stats.total?Math.round(user.stats.correct/user.stats.total*100):0;
   v.innerHTML=`<div class="hero"><p class="eyebrow">ÇALIŞMA PANELİ</p><h1>Merhaba, ${escape(user.name)}.</h1><p class="muted">Bugün nasıl çalışmak istersin?</p>${discoverySearch()}</div>
   ${pathCard(user)}${dailyCard(user)}${rewindCard(user)}
